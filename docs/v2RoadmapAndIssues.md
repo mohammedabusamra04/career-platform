@@ -1159,3 +1159,91 @@
   - Update repository `README.md` to reflect V2 architecture, commands, and operational setup.
 - **Test Specifications:**
   - Execute a rehearsed rollback test in staging; verify V1 bot restores within 5 minutes.
+
+---
+
+## Milestone M10: Architecture Hardening, Query Optimization & 10k Scale Verification
+
+- **Repository:** https://github.com/mohammedabusamra04/career-platform
+- **Workflow Rule:** Each task below must be implemented on its own dedicated branch and merged into `main` via Pull Request referencing `Closes #<issue-number>`.
+- **Baseline:** Static & query audit of `career-platform-main` (157 `.ts` files, 73 Prisma call sites) + merged `main` updates (`stages/`, `RedisAdapter`, unified `FirstDigestService`).
+
+### TASK-50: Isolate `@prisma/client` & Direct DB Access Behind Repositories
+- **Suggested Branch:** `refactor/task-50-isolate-prisma`
+- **User Story:**
+  - *As the system architect,*
+  - *I want all 14 non-repository services, classifiers, and dispatchers to stop importing `@prisma/client` or calling `prisma.*` directly,*
+  - *So that ORM coupling drops by ~68% (from 25 files to 11 repository/database files) and domain logic remains decoupled from database schemas.*
+- **Detailed Acceptance Criteria:**
+  - Remove direct `@prisma/client` imports and fallback `this.db` calls from `job-explorer.service.ts`, `first-digest.service.ts`, `chunked-cursor.dispatcher.ts`, `missed-slot-watchdog.service.ts`, `scheduled-digest.runner.ts`, `hard-filter.engine.ts`, and classifier modules.
+  - Inject repository interfaces (`IJobRepository`, `IUserRepository`, `IUserPreferenceRepository`, `ISentJobRepository`, `IDeliverySlotRepository`) from the composition root in `src/app.ts`.
+  - Pass pure domain DTOs instead of Prisma model types across module boundaries.
+- **Test Specifications:**
+  - Verify `grep -rn "@prisma/client" src/` returns only files inside `repositories/`, `shared/database/`, and `testing/subscriber-load-seeder.ts`.
+  - Run full `vitest` suite with zero regressions.
+
+### TASK-51: Decompose Monolithic Services & Unify `job.pipeline.service.ts`
+- **Suggested Branch:** `refactor/task-51-decompose-services`
+- **User Story:**
+  - *As a backend maintainer,*
+  - *I want oversized files (`job.pipeline.service.ts` at 819 LOC, `gemini.provider.ts` at 726 LOC, `job.sanitizer.ts` at 723 LOC) split into cohesive single-responsibility modules,*
+  - *So that every production service file stays under ~220 LOC, duplicated `run()` / `runForUser()` logic is eliminated, and unit testing is isolated.*
+- **Detailed Acceptance Criteria:**
+  - Refactor `job.pipeline.service.ts` into focused stages (`Collect` -> `Match` -> `Cache` -> `Dispatch`) and merge duplicated logic between `run()` and `runForUser()`.
+  - Extract `PromptBuilder` and `ResponseParser` from `gemini.provider.ts` so the provider only handles API transport, retries, and rate limits.
+  - Split `job.sanitizer.ts` into dedicated normalization and HTML/token sanitization helpers.
+- **Test Specifications:**
+  - Verify each refactored module is <= 220 LOC with clear unit tests covering edge cases.
+
+### TASK-52: Fix `/jobs` Shared Specialty Cache & Optimize `JobExplorerService` Queries
+- **Suggested Branch:** `perf/task-52-shared-jobs-cache`
+- **User Story:**
+  - *As a backend engineer,*
+  - *I want `JobExplorerService` to cache filtered job lists by shared specialization/market hash instead of per-user `preferenceHash-userId`,*
+  - *So that users sharing the same stack and region reuse cached results and `/jobs` stops fetching 250 full job rows on every command.*
+- **Detailed Acceptance Criteria:**
+  - Separate the shared specialization cache key (`preferenceHash`) from per-user `sentJob` exclusion in `src/modules/jobs/job-explorer.service.ts`.
+  - Replace full-row `job.findMany({ take: 250 })` queries with targeted `select` projections for only the fields required for scoring and rendering.
+  - Cache `userPreference` lookups in Redis with a short TTL (e.g., `10m`) and invalidate on `/settings` updates.
+- **Test Specifications:**
+  - Integration test confirming two users with identical preferences hit the shared specialty cache (`1` DB miss, `0` DB job queries on second user) while still excluding each user's own `sentJobs`.
+
+### TASK-53: Replace Per-User / Per-Job Redis Loops with Batched `MGET` & Pipeline Calls
+- **Suggested Branch:** `perf/task-53-batch-redis-pipeline`
+- **User Story:**
+  - *As a scalability engineer,*
+  - *I want `job.pipeline.service.ts` to replace nested per-user/per-job `cache.get` and `cache.set` loops with batched Redis `MGET` / pipeline operations,*
+  - *So that evening batch operations scale sub-linearly and drop by ~92% at 10,000 subscribers (from ~120k ops to ~9.5k ops).*
+- **Detailed Acceptance Criteria:**
+  - Add `mget` and `mset` / pipeline support to the `Cache` interface and `RedisAdapter` (with graceful in-memory fallback when Redis is unavailable).
+  - Refactor `cacheJobs()` and `userSentJob` checks in `job.pipeline.service.ts` to batch keys per chunk rather than awaiting Redis inside nested `for` loops.
+  - Ensure composite indexes on `sent_jobs(userId, jobFingerprint)` and `digest_deliveries(slotId, status, id)` are present in Prisma migrations.
+- **Test Specifications:**
+  - Benchmark evening batch execution with 1,000 seeded users and 50 candidate jobs; verify Redis round-trips drop by >= 90% with identical delivery output.
+
+### TASK-54: Automated Architecture Fitness Auditor (`audit:arch` + GitHub Actions)
+- **Suggested Branch:** `ci/task-54-arch-auditor`
+- **User Story:**
+  - *As a release engineer,*
+  - *I want an automated periodic architecture and query-budget auditor running in CI and on a weekly schedule,*
+  - *So that ORM coupling, oversized files, circular dependencies, and N+1 query regressions are caught automatically before reaching `main`.*
+- **Detailed Acceptance Criteria:**
+  - Add `.dependency-cruiser.cjs` forbidding `@prisma/client` or `prisma.service` imports outside `repositories/` and `shared/database/`, and blocking circular dependencies.
+  - Add `npm run audit:arch` checking max file LOC (`<= 350` warning threshold) and max import fan-out (`<= 8`).
+  - Add Prisma query-counter assertions in Vitest integration tests enforcing query budgets (`/jobs <= 3` queries, `FirstDigest <= 3` queries, zero N+1 loops).
+  - Configure `.github/workflows/arch-audit.yml` to run on every `pull_request`, `push` to `main`, and a weekly `cron` schedule.
+- **Test Specifications:**
+  - Intentionally introduce a test `@prisma/client` import in a service file and confirm `npm run audit:arch` fails with a clear boundary violation message.
+
+### TASK-55: 10,000-User Scale Verification (Batch Dispatcher + Bot Command Webhook Load Tests)
+- **Suggested Branch:** `test/task-55-10k-load-verification`
+- **User Story:**
+  - *As a QA & performance engineer,*
+  - *I want to stress-test both the evening batch dispatcher and the `/jobs` & `/start` bot command webhook at 10,000 simulated users in a local/staging environment,*
+  - *So that worst-case p95/p99 latency, memory stability, and PostgreSQL pool behavior are measured without hitting Telegram rate limits or Render production.*
+- **Detailed Acceptance Criteria:**
+  - **Method 1 — Batch & Dispatcher 10k Load Test:** Execute `src/testing/load-test-runner.ts` + `subscriber-load-seeder.ts` + `mock-telegram-server.ts` against local Docker PostgreSQL & Redis with `subscribersCount: 10000` and chaos fault injection (`dbDropDuration`, `telegram429FloodCount`). Verify 0 duplicates, 0 lost deliveries, and bounded memory growth.
+  - **Method 2 — Bot Command Webhook Load Test:** Add a `k6` (https://k6.io/open-source/) or `autocannon` (https://github.com/mcollina/autocannon) script sending 10,000 simulated Telegram `Update` JSON `POST` requests (`/jobs`, `/start`) to a staging/local webhook endpoint with outbound Telegram API calls mocked.
+  - Record baseline vs. post-optimization metrics (`p50`, `p95`, `p99` latency, error rate, PostgreSQL active pool connections, Redis ops/sec) in `docs/architecture-audit.md`.
+- **Test Specifications:**
+  - Run both load tests locally against Docker Postgres + Redis (never targeting `api.telegram.org` or Render free-tier production) and archive the summary report in `docs/architecture-audit.md`.
