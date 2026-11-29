@@ -61,6 +61,8 @@ import {
   parseTelegramError,
   type DigestSendHandler,
 } from '../modules/delivery/chunkedCursor.dispatcher.js';
+
+import { equivalenceMatchingService } from '../modules/matching/equivalenceMatching.service.js';
 export const cache = new RedisAdapter(redisClient);
 
 export const activeJobSources: JobSource[] = [
@@ -141,8 +143,9 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
       include: { preference: true },
     });
 
-    const specs = user?.preference?.specializations ?? [];
-    if (!user || specs.length === 0) {
+    const pref = user?.preference;
+    const specs = pref?.specializations ?? [];
+    if (!user || !pref || specs.length === 0) {
       return { success: true };
     }
 
@@ -150,28 +153,60 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
       where: { userId },
       select: { jobId: true },
     });
-    const sentJobIds = sentRows.map((r) => r.jobId);
+    const sentSet = new Set(sentRows.map((r) => r.jobId));
 
-    const candidateJobs = await prisma.job.findMany({
+    const activeJobs = await prisma.job.findMany({
       where: {
         status: 'ACTIVE',
-        id: sentJobIds.length > 0 ? { notIn: sentJobIds } : undefined,
         OR: [
           { primarySpecialization: { in: specs } },
           { secondarySpecialization: { in: specs } },
         ],
       },
       orderBy: { publishedAt: 'desc' },
-      take: 20,
+      take: 250,
     });
 
-    if (candidateJobs.length === 0) {
+    const unsentJobs = activeJobs.filter((j) => !sentSet.has(j.id));
+    if (unsentJobs.length === 0) {
       return { success: true };
     }
 
-    const lang = 'ar';
-    const message = formatDigestPageMessage(candidateJobs, {
-      language: lang,
+    const matched = equivalenceMatchingService.matchGroup(
+      {
+        preferenceHash: pref.preferenceHash,
+        specializations: specs,
+        regionPreference: pref.regionPreference,
+        experienceLevel: pref.experienceLevel,
+        workType: pref.workType,
+        userIds: [userId],
+      },
+      unsentJobs,
+    );
+
+    const filtered =
+      pref.workType === 'REMOTE'
+        ? matched.filter(
+            (m) =>
+              m.job.workType !== 'ONSITE' &&
+              !/\bon[-\s]?site\b/i.test(m.job.location ?? ''),
+          )
+        : matched;
+
+    const topJobs = filtered.slice(0, 20).map((m) => ({
+      ...m.job,
+      id: m.job.id,
+      title: m.job.title ?? 'Untitled Role',
+      company: (m.job as { company?: string }).company ?? 'Company',
+      score: m.scoring.score,
+    }));
+
+    if (topJobs.length === 0) {
+      return { success: true };
+    }
+
+    const message = formatDigestPageMessage(topJobs, {
+      language: 'ar',
       pageNumber: 1,
       pageSize: 5,
     });
@@ -183,10 +218,13 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
     );
 
     await prisma.sentJob.createMany({
-      data: candidateJobs.slice(0, 5).map((job) => ({
-        userId,
-        jobId: job.id,
-      })),
+      data: topJobs
+        .slice(0, 5)
+        .filter((job): job is typeof job & { id: string } => Boolean(job.id))
+        .map((job) => ({
+          userId,
+          jobId: job.id,
+        })),
       skipDuplicates: true,
     });
 
@@ -214,4 +252,3 @@ export const scheduledDigestRunner = new ScheduledDigestRunner({
 export const missedSlotWatchdogService = new MissedSlotWatchdogService({
   scheduledRunner: scheduledDigestRunner,
 });
-
