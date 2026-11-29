@@ -47,7 +47,20 @@ import { subscriptionService } from '../modules/subscriptions/subscription.servi
 
 import { bot } from '../bot/bot.js';
 import { advisoryLockService } from '../shared/database/advisoryLock.service.js';
+import { ScheduledDigestRunner } from '../modules/delivery/scheduledDigest.runner.js';
+import { MissedSlotWatchdogService } from '../modules/delivery/missedSlotWatchdog.service.js';
+import {
+  formatDigestPageMessage,
+  getTelegramDigestSendOptions,
+} from '../modules/notifications/telegram/digestCard.formatter.js';
 
+import { prisma } from '../shared/database/prisma.service.js';
+
+import {
+  ChunkedCursorDispatcher,
+  parseTelegramError,
+  type DigestSendHandler,
+} from '../modules/delivery/chunkedCursor.dispatcher.js';
 export const cache = new RedisAdapter(redisClient);
 
 export const activeJobSources: JobSource[] = [
@@ -120,10 +133,84 @@ export const jobNotificationScheduler = new JobNotificationScheduler(
   preferenceService,
 );
 
-import { ScheduledDigestRunner } from '../modules/delivery/scheduledDigest.runner.js';
-import { MissedSlotWatchdogService } from '../modules/delivery/missedSlotWatchdog.service.js';
 
-export const scheduledDigestRunner = new ScheduledDigestRunner();
+const digestSendHandler: DigestSendHandler = async (userId: string) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { preference: true },
+    });
+
+    const specs = user?.preference?.specializations ?? [];
+    if (!user || specs.length === 0) {
+      return { success: true };
+    }
+
+    const sentRows = await prisma.sentJob.findMany({
+      where: { userId },
+      select: { jobId: true },
+    });
+    const sentJobIds = sentRows.map((r) => r.jobId);
+
+    const candidateJobs = await prisma.job.findMany({
+      where: {
+        status: 'ACTIVE',
+        id: sentJobIds.length > 0 ? { notIn: sentJobIds } : undefined,
+        OR: [
+          { primarySpecialization: { in: specs } },
+          { secondarySpecialization: { in: specs } },
+        ],
+      },
+      orderBy: { publishedAt: 'desc' },
+      take: 20,
+    });
+
+    if (candidateJobs.length === 0) {
+      return { success: true };
+    }
+
+    const lang = 'ar';
+    const message = formatDigestPageMessage(candidateJobs, {
+      language: lang,
+      pageNumber: 1,
+      pageSize: 5,
+    });
+
+    await bot.api.sendMessage(
+      String(user.telegramId),
+      message,
+      getTelegramDigestSendOptions(),
+    );
+
+    await prisma.sentJob.createMany({
+      data: candidateJobs.slice(0, 5).map((job) => ({
+        userId,
+        jobId: job.id,
+      })),
+      skipDuplicates: true,
+    });
+
+    return { success: true };
+  } catch (err: unknown) {
+    const parsed = parseTelegramError(err);
+    return {
+      success: false,
+      error: parsed.message,
+      isBlocked: parsed.isBlocked,
+      retryAfterSeconds: parsed.retryAfterSeconds,
+      errorCode: parsed.errorCode,
+    };
+  }
+};
+
+const chunkedDispatcher = new ChunkedCursorDispatcher({
+  sender: digestSendHandler,
+});
+
+export const scheduledDigestRunner = new ScheduledDigestRunner({
+  dispatcher: chunkedDispatcher,
+});
+
 export const missedSlotWatchdogService = new MissedSlotWatchdogService({
   scheduledRunner: scheduledDigestRunner,
 });
