@@ -5,9 +5,10 @@ import redisClient from './config/redis.js';
 import env from './config/env.js';
 import { prisma } from './shared/database/prisma.service.js';
 import {
-  jobNotificationScheduler,
+  scheduledDigestRunner,
   missedSlotWatchdogService,
 } from './config/services.js';
+
 import logger from './shared/utils/logger.js';
 
 const server = app.listen(env.port, () => {
@@ -26,7 +27,7 @@ try {
 
 await prisma.connect();
 
-jobNotificationScheduler.start();
+scheduledDigestRunner.start();
 missedSlotWatchdogService.start();
 
 if (env.telegramBotToken && env.telegramBotToken !== 'your_bot_token') {
@@ -73,7 +74,7 @@ if (env.telegramBotToken && env.telegramBotToken !== 'your_bot_token') {
 async function gracefulShutdown(signal: string): Promise<void> {
   logger.info(`Received ${signal}. Starting graceful shutdown...`);
 
-  jobNotificationScheduler.stop();
+  scheduledDigestRunner.stop();
   missedSlotWatchdogService.stop();
 
   try {

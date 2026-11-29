@@ -66,7 +66,9 @@ export function escapeTelegramMarkdown(text: string): string {
 export function cleanAndEscapeTitle(title?: string | null): string {
   if (!title) return 'Untitled Role';
   const cleaned = title
-    .replace(/\\([()\-+.!#=>|{}])/g, '$1')
+    .replace(/\\([()\-+.!#=>|{}\[\]])/g, '$1')
+    .replace(/\[/g, '(')
+    .replace(/\]/g, ')')
     .replace(/\s+/g, ' ')
     .trim();
   return escapeTelegramMarkdown(cleaned || 'Untitled Role');

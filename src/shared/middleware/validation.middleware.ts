@@ -56,7 +56,12 @@ export function validateQuery<T extends ZodTypeAny>(schema: T) {
         next(AppError.badRequest(`Validation error: ${errorDetails}`));
         return;
       }
-      req.query = parsed.data;
+      Object.defineProperty(req, 'query', {
+          value: parsed.data,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+    });
       next();
     } catch (err: unknown) {
       logger.error(`[ValidationMiddleware] Unexpected error validating query: ${(err as Error).message}`);

@@ -30,7 +30,10 @@ app.get('/', (_req, res) => {
 });
 
 export function buildHealthTelemetry(overrides?: {
-  database?: { status: 'connected' | 'disconnected'; pool: { total: number; active: number; idle: number; maxPoolSize: number } };
+  database?: {
+    status: 'connected' | 'disconnected';
+    pool: { total: number; active: number; idle: number; maxPoolSize: number };
+  };
   lastDigestSlot?: Record<string, unknown> | null;
   subscribers?: Record<string, unknown> | null;
 }): Record<string, unknown> {
@@ -48,22 +51,23 @@ export function buildHealthTelemetry(overrides?: {
           },
         });
 
+  const runnerStatus =
+    typeof services.scheduledDigestRunner?.getStatus === 'function'
+      ? services.scheduledDigestRunner.getStatus()
+      : null;
+
   // Last Digest Slot Status
   let lastDigestSlot: Record<string, unknown> | null =
     overrides?.lastDigestSlot !== undefined ? overrides.lastDigestSlot : null;
 
   if (lastDigestSlot === null) {
     try {
-      const runner = 'scheduledDigestRunner' in services ? (services as any).scheduledDigestRunner : undefined;
-      if (runner && typeof runner.getStatus === 'function') {
-        const runnerStatus = runner.getStatus();
-        if (runnerStatus && runnerStatus.lastExecutedSlotKey) {
-          lastDigestSlot = {
-            slotKey: runnerStatus.lastExecutedSlotKey,
-            status: 'COMPLETED',
-            lastRunTime: runnerStatus.lastRunTime ? runnerStatus.lastRunTime.toISOString() : null,
-          };
-        }
+      if (runnerStatus?.lastExecutedSlotKey) {
+        lastDigestSlot = {
+          slotKey: runnerStatus.lastExecutedSlotKey,
+          status: 'COMPLETED',
+          lastRunTime: runnerStatus.lastRunTime ? runnerStatus.lastRunTime.toISOString() : null,
+        };
       }
     } catch (err: unknown) {
       logger.warn(
@@ -74,10 +78,30 @@ export function buildHealthTelemetry(overrides?: {
     }
   }
 
-  const schedulerStatus =
-    typeof services.jobNotificationScheduler?.getSchedulerStatus === 'function'
+  const legacySchedulerStatus =
+    !runnerStatus && typeof services.jobNotificationScheduler?.getSchedulerStatus === 'function'
       ? services.jobNotificationScheduler.getSchedulerStatus()
-      : { isRunning: false, nextRun: null, lastRun: null, notificationTimes: [], timezone: env.timezone };
+      : null;
+
+  const scheduler = runnerStatus
+    ? {
+        isRunning: runnerStatus.isRunning,
+        nextScheduledRun: runnerStatus.nextRunTime ? runnerStatus.nextRunTime.toISOString() : null,
+        lastRun: runnerStatus.lastRunTime ? runnerStatus.lastRunTime.toISOString() : null,
+        notificationTimes: [runnerStatus.dispatchTime],
+        timezone: runnerStatus.timezone,
+      }
+    : {
+        isRunning: legacySchedulerStatus?.isRunning ?? false,
+        nextScheduledRun: legacySchedulerStatus?.nextRun
+          ? legacySchedulerStatus.nextRun.toISOString()
+          : null,
+        lastRun: legacySchedulerStatus?.lastRun
+          ? legacySchedulerStatus.lastRun.toISOString()
+          : null,
+        notificationTimes: legacySchedulerStatus?.notificationTimes ?? [],
+        timezone: legacySchedulerStatus?.timezone ?? env.timezone,
+      };
 
   const lastPipelineStats =
     typeof services.jobPipelineService?.getLastStats === 'function'
@@ -118,13 +142,7 @@ export function buildHealthTelemetry(overrides?: {
     timezone: env.timezone,
     database: dbHealth,
     redis: redisClient.isOpen ? 'connected' : 'disconnected',
-    scheduler: {
-      isRunning: schedulerStatus.isRunning,
-      nextScheduledRun: schedulerStatus.nextRun ? schedulerStatus.nextRun.toISOString() : null,
-      lastRun: schedulerStatus.lastRun ? schedulerStatus.lastRun.toISOString() : null,
-      notificationTimes: schedulerStatus.notificationTimes,
-      timezone: schedulerStatus.timezone,
-    },
+    scheduler,
     pipeline: lastPipelineStats
       ? {
           lastRunAt: lastPipelineStats.lastRunAt.toISOString(),

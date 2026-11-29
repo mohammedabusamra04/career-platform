@@ -29,8 +29,7 @@ describe('DigestCardFormatter (TASK-43.1)', () => {
       expect(cleanAndEscapeTitle('Backend Developer (Node_js / Go)')).toBe(
         'Backend Developer (Node\\_js / Go)',
       );
-      expect(cleanAndEscapeTitle('Senior Engineer [Remote]')).toBe('Senior Engineer \\[Remote\\]');
-    });
+      expect(cleanAndEscapeTitle('Senior Engineer [Remote]')).toBe('Senior Engineer (Remote)');    });
 
     it('should return default title if null or empty', () => {
       expect(cleanAndEscapeTitle('')).toBe('Untitled Role');

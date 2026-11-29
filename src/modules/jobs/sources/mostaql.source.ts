@@ -17,7 +17,7 @@ interface CandidateProject {
 /**
  * Scrapes Mostaql freelance projects.
  * Enforces category scoping, non-technical exclusion, closed project filtering,
- * and concurrency-bounded page enrichment for real skill extraction.
+ * structure-agnostic link fallback, and concurrency-bounded page enrichment.
  */
 export class MostaqlJobSource extends BaseJobSource {
   public readonly type = JobSourceType.MOSTAQEL;
@@ -35,13 +35,14 @@ export class MostaqlJobSource extends BaseJobSource {
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-          Accept: 'text/html,application/xhtml+xml,application/xml',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'Accept-Language': 'ar,en-US;q=0.9,en;q=0.8',
         },
         signal: AbortSignal.timeout(8000),
       });
 
       if (!response.ok) {
+        logger.warn(`[MostaqlJobSource] HTTP ${response.status} from ${url}`);
         return [];
       }
 
@@ -49,6 +50,9 @@ export class MostaqlJobSource extends BaseJobSource {
       const candidates = this.parseCandidates(html, query);
 
       if (candidates.length === 0) {
+        logger.warn(
+          `[MostaqlJobSource] Parsed 0 candidates from ${url} (HTML length: ${html.length})`,
+        );
         return [];
       }
 
@@ -97,55 +101,67 @@ export class MostaqlJobSource extends BaseJobSource {
   private parseCandidates(html: string, _query?: JobSearchQuery): CandidateProject[] {
     const $ = cheerio.load(html);
     const candidates: CandidateProject[] = [];
+    const seenUrls = new Set<string>();
 
-    $('.project-card, .project-row, li.media, tr.project-row').each((_, el) => {
-      if (candidates.length >= MostaqlJobSource.MAX_CANDIDATES) {
-        return;
-      }
+    const pushCandidate = (
+      title: string,
+      rawHref: string | undefined,
+      container: ReturnType<cheerio.CheerioAPI>,
+    ): void => {
+      if (candidates.length >= MostaqlJobSource.MAX_CANDIDATES) return;
+      if (!title || !rawHref) return;
 
-      const titleEl = $(el)
-        .find('h2 a, .project-title a, a.o-card__title, h2.card--title a')
-        .first();
-      const title = titleEl.text().trim();
-      let link = titleEl.attr('href');
-      if (link && !link.startsWith('http')) {
-        link = `https://mostaql.com${link}`;
-      }
-
-      if (!title || !link) {
-        return;
-      }
+      const link = rawHref.startsWith('http') ? rawHref : `https://mostaql.com${rawHref}`;
+      const cleanUrl = link.split('?')[0];
+      if (seenUrls.has(cleanUrl)) return;
 
       // 1. Filter out clearly non-technical freelance projects (translation, voice-over, content writing, etc.)
       const exclusion = negativeExclusionMatcher.evaluate(title);
-      if (exclusion.isExcluded) {
-        return;
-      }
+      if (exclusion.isExcluded) return;
 
       // 2. Filter out closed/completed projects from card badges/status
-      const cardStatus = $(el)
+      const cardStatus = container
         .find('.project__status, .badge, .status, .label, .project-meta .status')
         .text()
         .trim();
-      if (/مغلق|مكتمل|قيد التنفيذ|ملغي|منتهي/i.test(cardStatus)) {
-        return;
-      }
+      if (/مغلق|مكتمل|قيد التنفيذ|ملغي|منتهي/i.test(cardStatus)) return;
 
       const briefDescription =
-        $(el)
+        container
           .find('.project-brief, .project__brief, .o-card__description, .card--desc, p')
           .first()
           .text()
           .trim()
           .slice(0, 400) || title;
 
+      seenUrls.add(cleanUrl);
       candidates.push({
         title,
-        url: link,
+        url: cleanUrl,
         briefDescription,
         experienceLevel: ExperienceLevel.UNKNOWN,
       });
+    };
+
+    // Primary card selectors
+    $('.project-card, .project-row, li.media, tr.project-row').each((_, el) => {
+      const titleEl = $(el)
+        .find('h2 a, .project-title a, a.o-card__title, h2.card--title a, a[href*="/project/"]')
+        .first();
+      pushCandidate(titleEl.text().trim(), titleEl.attr('href'), $(el));
     });
+
+    // Structure-agnostic fallback if Mostaql changed card class names
+    if (candidates.length === 0) {
+      $('a[href*="/project/"]').each((_, el) => {
+        const href = $(el).attr('href') || '';
+        if (!/\/project\/\d+/.test(href)) return;
+        const title = $(el).text().trim();
+        if (title.length < 6) return;
+        const container = $(el).closest('tr, li, article, div');
+        pushCandidate(title, href, container);
+      });
+    }
 
     return candidates;
   }
@@ -174,7 +190,7 @@ export class MostaqlJobSource extends BaseJobSource {
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-          Accept: 'text/html,application/xhtml+xml,application/xml',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'Accept-Language': 'ar,en-US;q=0.9,en;q=0.8',
         },
         signal: AbortSignal.timeout(MostaqlJobSource.ENRICHMENT_TIMEOUT_MS),
