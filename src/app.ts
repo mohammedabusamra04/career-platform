@@ -1,6 +1,7 @@
 import express from 'express';
 import { errorHandler } from './shared/middleware/error.middleware.js';
 import { responseFormatter } from './shared/middleware/response.middleware.js';
+import { requirePipelineAuth } from './shared/middleware/auth.middleware.js';
 import jobPipelineRouter from './modules/jobs/job.pipeline.route.js';
 import jobCollectionRouter from './modules/jobs/job.collection.route.js';
 import jobIngestRouter from './modules/jobs/job.ingest.route.js';
@@ -22,6 +23,18 @@ app.use('/jobs/collection', jobCollectionRouter);
 app.use('/api/internal/jobs', jobIngestRouter);
 app.use('/internal/jobs', jobIngestRouter);
 app.use('/jobs', jobIngestRouter);
+
+app.post('/internal/digest/run', requirePipelineAuth, async (_req, res, next) => {
+  try {
+    const result = await services.scheduledDigestRunner.executeScheduledSlot();
+    res.success({
+      message: 'Scheduled digest slot executed',
+      data: result,
+    });
+  } catch (err: unknown) {
+    next(err);
+  }
+});
 
 app.get('/', (_req, res) => {
   res.success({
