@@ -221,7 +221,8 @@ describe('DigestCardFormatter (TASK-43.1)', () => {
       const card = formatJobCard(job, 1, 'ar');
 
       expect(card).toContain('*1.* 💻 [Backend Node.js Developer](https://acme.com/jobs/node-dev)');
-      expect(card).toContain('🏢 *Acme Corp* | 📍 Riyadh');
+      expect(card).toContain('🏢 *Acme Corp*');
+      expect(card).toContain('📍 Riyadh');
       expect(card).toContain('🌐 المنصة:');
       expect(card).toContain('مستوى متوسط (Mid-Level)');
       expect(card).toContain('تطابق قوي');

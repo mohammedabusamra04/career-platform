@@ -260,11 +260,10 @@ export function formatJobCard(
 
   const applyText = lang === 'en' ? 'Apply Now' : 'تقديم مباشر';
   const titleLink = targetUrl ? `[${safeTitle}](${targetUrl})` : `*${safeTitle}*`;
-  const directLinkLine = targetUrl ? `   🔗 [${applyText}](${targetUrl})` : '';
+  const directLinkLine = targetUrl ? `🔗 [${applyText}](${targetUrl})` : '';
 
   const locationPart = job.location || job.country || 'Remote';
   const safeLocation = escapeTelegramMarkdown(locationPart);
-  const companyAndLocation = `   🏢 *${safeCompany}* | 📍 ${safeLocation}`;
 
   const platformBadge = JobSourceRegistry.formatSourceBadge(
     job.source,
@@ -272,15 +271,15 @@ export function formatJobCard(
     job.applicationUrl || job.url,
   );
   const matchToneLine = formatMatchTone(job.score ?? 70, lang);
-  const platformAndMatchLine = `   🌐 ${escapeTelegramMarkdown(platformBadge)} • ${escapeTelegramMarkdown(matchToneLine)}`;
-
-  const experienceLine = `   💻 ${escapeTelegramMarkdown(formatExperienceLevel(job.experienceLevel, lang))}`;
+  const experienceLine = formatExperienceLevel(job.experienceLevel, lang);
 
   const lines = [
     `*${indexOnPage}.* 💻 ${titleLink}`,
-    companyAndLocation,
-    platformAndMatchLine,
-    experienceLine,
+    `🏢 *${safeCompany}*`,
+    `📍 ${safeLocation}`,
+    `🌐 ${escapeTelegramMarkdown(platformBadge)}`,
+    `💻 ${escapeTelegramMarkdown(experienceLine)}`,
+    `${escapeTelegramMarkdown(matchToneLine)}`,
   ];
 
   if (directLinkLine) {
