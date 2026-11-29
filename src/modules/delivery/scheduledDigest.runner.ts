@@ -163,7 +163,13 @@ export class ScheduledDigestRunner {
         recipientCount,
         slotKey,
       );
-
+      // 4. Seed pending DigestDelivery records for all active recipients
+      if (recipientCount > 0 && slot.status !== 'SENT') {
+        await this.deliverySlotRepo.initializeDeliveries(
+          slot.id,
+          activeRecipients.map((u) => u.id),
+        );
+      }
       this.lastRunDate = new Date();
       this.lastExecutedSlotKey = slotKey;
 
