@@ -12,11 +12,13 @@ import type { FirstDigestService } from '../../src/modules/delivery/firstDigest.
 import type { DigestCardJob } from '../../src/modules/notifications/telegram/digestCard.formatter.js';
 import { UserStatus } from '../../src/modules/users/user.types.js';
 
+type CallbackBtn = { text: string; callback_data?: string };
+
 describe('DigestPaginationHandler (TASK-43.2)', () => {
   describe('buildDigestPaginationKeyboard', () => {
     it('should build Page 1 keyboard with center indicator and Next button only (Arabic)', () => {
       const keyboard = buildDigestPaginationKeyboard(1, 4, 'ar');
-      const buttons = keyboard.inline_keyboard[0];
+      const buttons = keyboard.inline_keyboard[0] as CallbackBtn[];
 
       expect(buttons).toHaveLength(2);
       expect(buttons[0].text).toBe('📄 1/4');
@@ -27,7 +29,7 @@ describe('DigestPaginationHandler (TASK-43.2)', () => {
 
     it('should build Page 1 keyboard with English labels', () => {
       const keyboard = buildDigestPaginationKeyboard(1, 4, 'en');
-      const buttons = keyboard.inline_keyboard[0];
+      const buttons = keyboard.inline_keyboard[0] as CallbackBtn[];
 
       expect(buttons).toHaveLength(2);
       expect(buttons[0].text).toBe('📄 1/4');
@@ -38,7 +40,7 @@ describe('DigestPaginationHandler (TASK-43.2)', () => {
 
     it('should build Page 2 keyboard with Prev, center indicator, and Next buttons', () => {
       const keyboard = buildDigestPaginationKeyboard(2, 4, 'ar');
-      const buttons = keyboard.inline_keyboard[0];
+      const buttons = keyboard.inline_keyboard[0] as CallbackBtn[];
 
       expect(buttons).toHaveLength(3);
       expect(buttons[0].text).toBe('◀️ السابق');
@@ -51,7 +53,7 @@ describe('DigestPaginationHandler (TASK-43.2)', () => {
 
     it('should build last page (Page 4/4) keyboard with Prev and center indicator only', () => {
       const keyboard = buildDigestPaginationKeyboard(4, 4, 'ar');
-      const buttons = keyboard.inline_keyboard[0];
+      const buttons = keyboard.inline_keyboard[0] as CallbackBtn[];
 
       expect(buttons).toHaveLength(2);
       expect(buttons[0].text).toBe('◀️ السابق');
@@ -161,7 +163,7 @@ describe('DigestPaginationHandler (TASK-43.2)', () => {
 
       expect(ctx.editMessageText).toHaveBeenCalledTimes(1);
       expect(ctx.editMessageText).toHaveBeenCalledWith(
-        expect.stringContaining('صفحة 2 من 3'),
+        expect.stringContaining('تجميعة DeployMe المسائية'),
         expect.objectContaining({
           parse_mode: 'Markdown',
           link_preview_options: { is_disabled: true },
@@ -195,9 +197,10 @@ describe('DigestPaginationHandler (TASK-43.2)', () => {
     it('initial confirmation digest attaches pagination controls with the correct total page count', () => {
       // 12 jobs partitioned with pageSize 5 => 3 pages total
       const keyboard = buildDigestPaginationKeyboard(1, 3, 'ar');
-      expect(keyboard.inline_keyboard[0][0].text).toBe('📄 1/3');
-      expect(keyboard.inline_keyboard[0][1].text).toBe('التالي ▶️');
-      expect(keyboard.inline_keyboard[0][1].callback_data).toBe('digest:page:2');
+      const buttons = keyboard.inline_keyboard[0] as CallbackBtn[];
+      expect(buttons[0].text).toBe('📄 1/3');
+      expect(buttons[1].text).toBe('التالي ▶️');
+      expect(buttons[1].callback_data).toBe('digest:page:2');
     });
 
     it('should edit message with English language when user session language is en', async () => {
@@ -212,7 +215,7 @@ describe('DigestPaginationHandler (TASK-43.2)', () => {
       await pageCallbackHandler(ctx);
 
       expect(ctx.editMessageText).toHaveBeenCalledWith(
-        expect.stringContaining('Page 2 of 3'),
+        expect.stringContaining('DeployMe Evening Digest'),
         expect.objectContaining({
           parse_mode: 'Markdown',
           link_preview_options: { is_disabled: true },

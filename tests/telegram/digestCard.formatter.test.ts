@@ -222,7 +222,7 @@ describe('DigestCardFormatter (TASK-43.1)', () => {
 
       expect(card).toContain('*1.* 💻 [Backend Node.js Developer](https://acme.com/jobs/node-dev)');
       expect(card).toContain('🏢 *Acme Corp* | 📍 Riyadh');
-      expect(card).toContain('عن بُعد إقليمياً');
+      expect(card).toContain('🌐 المنصة:');
       expect(card).toContain('مستوى متوسط (Mid-Level)');
       expect(card).toContain('تطابق قوي');
       expect(card).toContain('🔗 [تقديم مباشر](https://acme.com/jobs/node-dev)');
@@ -274,11 +274,10 @@ describe('DigestCardFormatter (TASK-43.1)', () => {
         pageSize: 5,
       });
 
-      expect(message).toContain('تجميعة DeployMe (ديبلوي مي)');
+      expect(message).toContain('تجميعة DeployMe المسائية');
       expect(message).toContain('Fullstack Developer 1');
       expect(message).toContain('Fullstack Developer 5');
       expect(message).not.toContain('Fullstack Developer 6');
-      expect(message).toContain('صفحة 1 من 3');
       expect(message).toContain('/jobs');
     });
   });

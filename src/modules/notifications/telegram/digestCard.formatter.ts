@@ -3,14 +3,12 @@
  *
  * Formats job recommendation cards for Telegram digests:
  * - 5 jobs per page, max 4 pages (20 jobs total).
- * - Developer-centric, witty, and encouraging phrasing (DeployMe persona).
+ * - Developer-centric, concise card layout.
  * - Bilingual support for Arabic (primary) and English.
  * - Direct application hyperlinks with link preview suppression (`disable_web_page_preview: true`).
  */
 
 import { JobSourceRegistry } from '../../jobs/sources/jobSource.registry.js';
-import { SPECIALIZATION_ARABIC_NAMES, SPECIALIZATION_ENGLISH_NAMES } from '../../matching/scoreReason.builder.js';
-import type { Specialization } from '../../preferences/preference.taxonomy.js';
 import logger from '../../../shared/utils/logger.js';
 
 export interface DigestCardJob {
@@ -25,7 +23,7 @@ export interface DigestCardJob {
   remoteScope?: 'WORLDWIDE' | 'REGION' | 'COUNTRY' | 'UNKNOWN' | string | null;
   experienceLevel?: 'JUNIOR' | 'MID' | 'SENIOR' | 'UNKNOWN' | string | null;
   score?: number | null;
-  primarySpecialization?: string | null;  
+  primarySpecialization?: string | null;
   explanationAr?: string | null;
   explanationEn?: string | null;
 }
@@ -61,7 +59,8 @@ export function escapeTelegramMarkdown(text: string): string {
 
 /**
  * Sanitizes and cleans job titles, removing accidental backslash escapes
- * on standard punctuation (-, +, (, ), etc.) and escaping legacy Markdown chars (*, _, [, `, ]).
+ * on standard punctuation (-, +, (, ), etc.) and replacing square brackets
+ * so Telegram Markdown links never break.
  */
 export function cleanAndEscapeTitle(title?: string | null): string {
   if (!title) return 'Untitled Role';
@@ -248,7 +247,7 @@ export function paginateDigestJobs(
 }
 
 /**
- * Formats a single job card.
+ * Formats a single compact 5-line job card.
  */
 export function formatJobCard(
   job: DigestCardJob,
@@ -261,34 +260,27 @@ export function formatJobCard(
 
   const applyText = lang === 'en' ? 'Apply Now' : 'تقديم مباشر';
   const titleLink = targetUrl ? `[${safeTitle}](${targetUrl})` : `*${safeTitle}*`;
-  const directLinkLine = targetUrl ? `🔗 [${applyText}](${targetUrl})` : '';
+  const directLinkLine = targetUrl ? `   🔗 [${applyText}](${targetUrl})` : '';
 
-  const locationPart = job.location || job.country || '';
+  const locationPart = job.location || job.country || 'Remote';
   const safeLocation = escapeTelegramMarkdown(locationPart);
-  const companyAndLocation = safeLocation
-    ? `🏢 *${safeCompany}* | 📍 ${safeLocation}`
-    : `🏢 *${safeCompany}*`;
+  const companyAndLocation = `   🏢 *${safeCompany}* | 📍 ${safeLocation}`;
 
-  const remoteLine = formatRemoteScope(job.remoteScope, job.country, job.location, lang);
-  const experienceLine = formatExperienceLevel(job.experienceLevel, lang);
+  const platformBadge = JobSourceRegistry.formatSourceBadge(
+    job.source,
+    lang,
+    job.applicationUrl || job.url,
+  );
   const matchToneLine = formatMatchTone(job.score ?? 70, lang);
-  const platformBadge = JobSourceRegistry.formatSourceBadge(job.source, lang, job.applicationUrl || job.url);
-  const platformLine = `🌐 ${escapeTelegramMarkdown(platformBadge)}`;
+  const platformAndMatchLine = `   🌐 ${escapeTelegramMarkdown(platformBadge)} • ${escapeTelegramMarkdown(matchToneLine)}`;
 
-  const specMap = lang === 'en' ? SPECIALIZATION_ENGLISH_NAMES : SPECIALIZATION_ARABIC_NAMES;
-  const specLabel = job.primarySpecialization
-    ? specMap[job.primarySpecialization as Specialization] || job.primarySpecialization
-    : '';
-  const specLine = specLabel ? `🎯 ${escapeTelegramMarkdown(specLabel)}` : '';
+  const experienceLine = `   💻 ${escapeTelegramMarkdown(formatExperienceLevel(job.experienceLevel, lang))}`;
 
   const lines = [
     `*${indexOnPage}.* 💻 ${titleLink}`,
     companyAndLocation,
-    platformLine,
-    `${escapeTelegramMarkdown(remoteLine)}`,
-    ...(specLine ? [specLine] : []),
-    `📊 ${escapeTelegramMarkdown(experienceLine)}`,
-    `${escapeTelegramMarkdown(matchToneLine)}`,
+    platformAndMatchLine,
+    experienceLine,
   ];
 
   if (directLinkLine) {
@@ -299,7 +291,7 @@ export function formatJobCard(
 }
 
 /**
- * Formats a full page of digest cards with bilingual headers, footers, and page counters.
+ * Formats a full page of digest cards with compact bilingual headers and footers.
  */
 export function formatDigestPageMessage(
   jobs: DigestCardJob[],
@@ -327,17 +319,12 @@ export function formatDigestPageMessage(
     );
   }
 
-  // Header
+  const count = pagination.pagedJobs.length;
   const headerText =
     lang === 'en'
-      ? `📬 *DeployMe Daily Build*\n` +
-        `Top stack-matched roles ready for your next career deploy:\n` +
-        `────────────────────\n\n`
-      : `📬 *تجميعة DeployMe (ديبلوي مي)*\n` +
-        `هاي أنسب الفرص اللي لقطناها وبتطابق الـ Stack تبعك — جاهز تطلع Production؟\n` +
-        `────────────────────\n\n`;
+      ? `📬 *DeployMe Evening Digest (${count} roles)*\n────────────────────\n\n`
+      : `📬 *تجميعة DeployMe المسائية (${count} ${count === 1 ? 'فرصة' : 'فرص'})*\n────────────────────\n\n`;
 
-  // Cards
   const cardsText = pagination.pagedJobs
     .map((job, idx) => {
       const overallIndex = (pagination.currentPage - 1) * pageSize + (idx + 1);
@@ -345,15 +332,10 @@ export function formatDigestPageMessage(
     })
     .join('\n\n────────────────────\n\n');
 
-  // Footer
   const footerText =
     lang === 'en'
-      ? `\n\n────────────────────\n` +
-        `📄 *Page ${pagination.currentPage} of ${pagination.totalPages}* • Showing ${pagination.pagedJobs.length} roles\n` +
-        `⚡ Tap any role title to apply directly, or browse the full feed via /jobs`
-      : `\n\n────────────────────\n` +
-        `📄 *صفحة ${pagination.currentPage} من ${pagination.totalPages}* • معروض ${pagination.pagedJobs.length} فرص\n` +
-        `⚡ اضغط على اسم الوظيفة للتقديم المباشر، أو تصفح كل الفرص المتاحة عبر /jobs`;
+      ? `\n\n────────────────────\n⚡ Tap any role title to apply directly, or browse all roles via /jobs`
+      : `\n\n────────────────────\n⚡ لتصفح كل الفرص المتاحة والفرز حسب الأنسب اضغط /jobs`;
 
   return `${headerText}${cardsText}${footerText}`;
 }
