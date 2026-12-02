@@ -56,11 +56,14 @@ export function parseTelegramError(err: unknown): ParsedTelegramError {
 
   const isRateLimit =
     errorCode === 429 || errMsg.includes('429') || errMsg.toLowerCase().includes('too many requests');
+  const lowerMsg = errMsg.toLowerCase();
   const isBlocked =
     errorCode === 403 ||
     errMsg.includes('403') ||
-    errMsg.toLowerCase().includes('bot was blocked by the user') ||
-    errMsg.toLowerCase().includes('forbidden');
+    lowerMsg.includes('bot was blocked by the user') ||
+    lowerMsg.includes('forbidden') ||
+    lowerMsg.includes('chat not found') ||
+    lowerMsg.includes('user is deactivated');
 
   return {
     isRateLimit,

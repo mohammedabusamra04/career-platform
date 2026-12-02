@@ -3,9 +3,14 @@ import { z } from 'zod';
 import { jobCollectionService } from '../../config/services.js';
 import { requirePipelineAuth } from '../../shared/middleware/auth.middleware.js';
 import { validateQuery, validateBody } from '../../shared/middleware/validation.middleware.js';
+import logger from '../../shared/utils/logger.js';
 
 export const collectionTriggerQuerySchema = z.object({
   force: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((val) => val === 'true'),
+  async: z
     .enum(['true', 'false'])
     .optional()
     .transform((val) => val === 'true'),
@@ -33,6 +38,24 @@ router.post(
     void (async () => {
       try {
         const force = String(req.query.force) === 'true' || req.body?.force === true;
+        const isAsync = String(req.query.async) === 'true';
+
+        if (isAsync) {
+          void jobCollectionService.executeCollectionCycle({ force }).catch((err: unknown) => {
+            logger.error(
+              `[JobCollectionRoute] Async collection failed: ${
+                err instanceof Error ? err.message : String(err)
+              }`,
+            );
+          });
+          res.status(202).json({
+            status: true,
+            code: 202,
+            message: 'Job collection cycle accepted and running in background',
+          });
+          return;
+        }
+
         const result = await jobCollectionService.executeCollectionCycle({ force });
 
         if (!result.executed) {

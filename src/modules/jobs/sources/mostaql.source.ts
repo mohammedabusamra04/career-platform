@@ -23,9 +23,9 @@ export class MostaqlJobSource extends BaseJobSource {
   public readonly type = JobSourceType.MOSTAQEL;
   public readonly displayName = { ar: 'مستقل (Mostaql)', en: 'Mostaql' };
 
-  private static readonly MAX_CANDIDATES = 15;
-  private static readonly ENRICHMENT_CONCURRENCY = 4;
-  private static readonly ENRICHMENT_TIMEOUT_MS = 4000;
+  private static readonly MAX_CANDIDATES = 6;
+  private static readonly ENRICHMENT_CONCURRENCY = 6;
+  private static readonly ENRICHMENT_TIMEOUT_MS = 2500;
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
     const url = this.buildSearchUrl(query);
@@ -38,7 +38,7 @@ export class MostaqlJobSource extends BaseJobSource {
           Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'Accept-Language': 'ar,en-US;q=0.9,en;q=0.8',
         },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(4500),
       });
 
       if (!response.ok) {

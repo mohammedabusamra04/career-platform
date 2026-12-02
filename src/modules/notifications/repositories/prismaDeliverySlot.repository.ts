@@ -142,13 +142,12 @@ export class PrismaDeliverySlotRepository implements IDeliverySlotRepository {
     const records = await this.db.digestDelivery.findMany({
       where: {
         slotId,
-        status: {
-          in: ['PENDING', 'FAILED'],
-        },
+        OR: [
+          { status: 'PENDING' },
+          { status: 'FAILED', attempts: { lt: 3 } },
+        ],
       },
-      orderBy: {
-        id: 'asc',
-      },
+      orderBy: { id: 'asc' },
       take: limit,
       skip: cursorId ? 1 : 0,
       cursor: cursorId ? { id: cursorId } : undefined,

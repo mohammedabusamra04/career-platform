@@ -20,8 +20,6 @@ import {
   BaytJobSource,
   WuzzufJobSource,
   ForasnaJobSource,
-  LinkedinJobSource,
-  FirecrawlLinkedInSource,
   BaeedJobSource,
   NaukrigulfJobSource,
 } from '../modules/jobs/sources/index.js';
@@ -80,11 +78,6 @@ export const activeJobSources: JobSource[] = [
     ? [new AdzunaJobSource(env.adzunaAppId, env.adzunaAppKey)]
     : []),
   ...(env.joobleApiKey ? [new JoobleJobSource(env.joobleApiKey, { maxAgeDays: 3 })] : []),
-  ...(env.rapidApiKey
-    ? [new LinkedinJobSource(env.rapidApiKey)]
-    : env.firecrawlApiKey
-      ? [new FirecrawlLinkedInSource(env.firecrawlApiKey)]
-      : []),
 ];
 
 import { PrismaJobRepository } from '../modules/jobs/repositories/prismaJob.repository.js';
