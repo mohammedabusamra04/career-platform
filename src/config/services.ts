@@ -186,33 +186,42 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
           )
         : matched;
 
-    const topJobs = filtered.slice(0, 20).map((m) => ({
+    const jobsToSend = filtered.slice(0, 15).map((m) => ({
       ...m.job,
       id: m.job.id,
       title: m.job.title ?? 'Untitled Role',
       company: (m.job as { company?: string }).company ?? 'Company',
       score: m.scoring.score,
-    }));
+    })); 
 
-    if (topJobs.length === 0) {
+    if (jobsToSend.length === 0) {
       return { success: true };
     }
 
-    const message = formatDigestPageMessage(topJobs, {
-      language: 'ar',
-      pageNumber: 1,
-      pageSize: 5,
-    });
+    const pageSize = 5;
+    const totalPages = Math.ceil(jobsToSend.length / pageSize);
 
-    await bot.api.sendMessage(
-      String(user.telegramId),
-      message,
-      getTelegramDigestSendOptions(),
-    );
+    for (let page = 1; page <= totalPages; page++) {
+      if (page > 1) {
+        await new Promise((resolve) => setTimeout(resolve, 45));
+      }
+
+      const message = formatDigestPageMessage(jobsToSend, {
+        language: 'ar',
+        pageNumber: page,
+        pageSize,
+        maxJobs: 15,
+      });
+
+      await bot.api.sendMessage(
+        String(user.telegramId),
+        message,
+        getTelegramDigestSendOptions(),
+      );
+    }
 
     await prisma.sentJob.createMany({
-      data: topJobs
-        .slice(0, 5)
+      data: jobsToSend
         .filter((job): job is typeof job & { id: string } => Boolean(job.id))
         .map((job) => ({
           userId,
