@@ -1,3 +1,4 @@
+import { UserStatus } from '../../modules/users/user.types.js';
 import type { Bot } from 'grammy';
 import type { BotContext } from '../context.js';
 import type { IUserRepository } from '../../modules/users/repositories/user.repository.interface.js';
@@ -142,7 +143,10 @@ export function registerConfirmationHandler(
           username: ctx.from?.username || null,
         });
       }
-
+      if (user.status && user.status !== UserStatus.ACTIVE && typeof userRepo.updateStatusById === 'function') {
+        await userRepo.updateStatusById(user.id, UserStatus.ACTIVE);
+      }
+      
       // 2. Transactionally save preferences (preserving any configured experience level)
       const existingPrefs = await prefRepo.findByUserId(user.id);
       const rawExp =
