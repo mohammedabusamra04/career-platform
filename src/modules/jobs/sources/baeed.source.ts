@@ -53,7 +53,7 @@ export class BaeedJobSource extends BaseJobSource {
       }
 
       const titleEl = $(el).find('h2 a, h3 a, a.job-link, a[href*="/jobs/"]').first();
-      const title = titleEl.text().trim();
+      const title = this.normalizeText(titleEl.text());
       let link = titleEl.attr('href');
 
       if (!title || !link) {
@@ -65,16 +65,17 @@ export class BaeedJobSource extends BaseJobSource {
       }
 
       const company =
-        $(el)
-          .find(
-            '.company-name a, .company-name, .company-title, a[href*="/companies/"], span[class*="company"]',
-          )
-          .first()
-          .text()
-          .trim() || 'شركة في بعيد';
+        this.normalizeText(
+          $(el)
+            .find(
+              '.company-name a, .company-name, .company-title, a[href*="/companies/"], span[class*="company"]',
+            )
+            .first()
+            .text(),
+        ) || 'شركة في بعيد';
 
       const description =
-        $(el).find('.job-snippet, .description, p, .job-desc').first().text().trim() ||
+        this.normalizeText($(el).find('.job-snippet, .description, p, .job-desc').first().text()) ||
         `${title} - وظيفة عن بعد عبر منصة بعيد`;
 
       jobs.push({
@@ -97,5 +98,10 @@ export class BaeedJobSource extends BaseJobSource {
     });
 
     return jobs;
+  }
+
+  /** Collapses HTML line-wraps and repeated whitespace from scraped DOM text. */
+  private normalizeText(raw: string): string {
+    return raw.replace(/\s+/g, ' ').trim();
   }
 }
