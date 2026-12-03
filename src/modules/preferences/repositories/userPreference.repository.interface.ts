@@ -34,4 +34,6 @@ export interface IUserPreferenceRepository {
   }): Promise<Map<string, UserPreferenceGroup>>;
 
   deleteByUserId(userId: string): Promise<void>;
+  count?(): Promise<number>;
+  existsAny?(): Promise<boolean>;
 }

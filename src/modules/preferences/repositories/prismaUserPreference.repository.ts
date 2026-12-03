@@ -115,6 +115,15 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
     });
   }
 
+  public async count(): Promise<number> {
+    return this.db.userPreference.count();
+  }
+
+  public async existsAny(): Promise<boolean> {
+    await this.db.userPreference.findFirst({ select: { id: true } });
+    return true;
+  }
+
   private mapToEntity(row: PrismaUserPreferenceRecord): UserPreferenceEntity {
     return {
       id: row.id,

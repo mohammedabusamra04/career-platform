@@ -24,7 +24,7 @@ export interface FeedbackStats {
 
 export interface ISentJobRepository {
   recordBatchSent(deliveries: DeliveryRecordInput[]): Promise<void>;
-  getSentJobIdsForUser(userId: string): Promise<Set<string>>;
+  getSentJobIdsForUser(userId: string, options?: { sentBefore?: Date }): Promise<Set<string>>;
   isJobSentToUser(userId: string, jobId: string): Promise<boolean>;
   filterUnsentJobsForUser(userId: string, candidateJobIds: string[]): Promise<string[]>;
   countSentJobs(userId?: string): Promise<number>;
@@ -34,4 +34,5 @@ export interface ISentJobRepository {
   recordFeedback(userId: string, jobId: string, feedback: FeedbackType): Promise<SentJobEntity>;
   getFeedback(userId: string, jobId: string): Promise<FeedbackType | null>;
   getFeedbackStats(jobId: string): Promise<FeedbackStats>;
+  existsAny?(): Promise<boolean>;
 }
