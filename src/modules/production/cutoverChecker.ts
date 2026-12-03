@@ -1,5 +1,18 @@
 import ms from 'ms';
-import { prisma, type PrismaService } from '../../shared/database/prisma.service.js';
+import {
+  databaseHealthService,
+  type IDatabaseHealthChecker,
+} from '../../shared/database/databaseHealth.service.js';
+import type { IUserRepository } from '../users/repositories/user.repository.interface.js';
+import { PrismaUserRepository } from '../users/repositories/prismaUser.repository.js';
+import type { IUserPreferenceRepository } from '../preferences/repositories/userPreference.repository.interface.js';
+import { PrismaUserPreferenceRepository } from '../preferences/repositories/prismaUserPreference.repository.js';
+import type { IJobRepository } from '../jobs/repositories/job.repository.interface.js';
+import { PrismaJobRepository } from '../jobs/repositories/prismaJob.repository.js';
+import type { ISentJobRepository } from '../notifications/repositories/sentJob.repository.interface.js';
+import { PrismaSentJobRepository } from '../notifications/repositories/prismaSentJob.repository.js';
+import type { IDeliverySlotRepository } from '../notifications/repositories/deliverySlot.repository.interface.js';
+import { PrismaDeliverySlotRepository } from '../notifications/repositories/prismaDeliverySlot.repository.js';
 import redisClient, { connectRedis } from '../../config/redis.js';
 import logger from '../../shared/utils/logger.js';
 import env from '../../config/env.js';
@@ -27,11 +40,34 @@ export interface CutoverReadinessReport {
   };
 }
 
+export interface CutoverCheckerDependencies {
+  databaseHealth?: IDatabaseHealthChecker;
+  userRepository?: IUserRepository;
+  userPreferenceRepository?: IUserPreferenceRepository;
+  jobRepository?: IJobRepository;
+  sentJobRepository?: ISentJobRepository;
+  deliverySlotRepository?: IDeliverySlotRepository;
+  redis?: typeof redisClient;
+}
+
 export class ProductionCutoverChecker {
-  constructor(
-    private readonly prismaClient: PrismaService = prisma,
-    private readonly redis = redisClient,
-  ) {}
+  private readonly dbHealth: IDatabaseHealthChecker;
+  private readonly userRepo: IUserRepository;
+  private readonly userPrefRepo: IUserPreferenceRepository;
+  private readonly jobRepo: IJobRepository;
+  private readonly sentJobRepo: ISentJobRepository;
+  private readonly deliverySlotRepo: IDeliverySlotRepository;
+  private readonly redis: typeof redisClient;
+
+  constructor(deps: CutoverCheckerDependencies = {}) {
+    this.dbHealth = deps.databaseHealth ?? databaseHealthService;
+    this.userRepo = deps.userRepository ?? new PrismaUserRepository();
+    this.userPrefRepo = deps.userPreferenceRepository ?? new PrismaUserPreferenceRepository();
+    this.jobRepo = deps.jobRepository ?? new PrismaJobRepository();
+    this.sentJobRepo = deps.sentJobRepository ?? new PrismaSentJobRepository();
+    this.deliverySlotRepo = deps.deliverySlotRepository ?? new PrismaDeliverySlotRepository();
+    this.redis = deps.redis ?? redisClient;
+  }
 
   public async checkEnvironment(): Promise<CheckItemResult> {
     const start = Date.now();
@@ -73,10 +109,10 @@ export class ProductionCutoverChecker {
   }> {
     const start = Date.now();
     try {
-      await this.prismaClient.connect();
-      const userCount = await this.prismaClient.user.count();
-      const preferenceCount = await this.prismaClient.userPreference.count();
-      const poolMetrics = await this.prismaClient.getPoolMetrics();
+      await this.dbHealth.connect();
+      const userCount = this.userRepo.count ? await this.userRepo.count() : 0;
+      const preferenceCount = this.userPrefRepo.count ? await this.userPrefRepo.count() : 0;
+      const poolMetrics = await this.dbHealth.getPoolMetrics();
 
       const durationMs = Math.max(1, Date.now() - start);
       return {
@@ -145,13 +181,17 @@ export class ProductionCutoverChecker {
   public async checkTablesIntegrity(): Promise<CheckItemResult> {
     const start = Date.now();
     try {
-      // Probe essential tables
+      // Probe essential tables via repositories
       await Promise.all([
-        this.prismaClient.user.findFirst({ select: { id: true } }),
-        this.prismaClient.userPreference.findFirst({ select: { id: true } }),
-        this.prismaClient.job.findFirst({ select: { id: true } }),
-        this.prismaClient.sentJob.findFirst({ select: { id: true } }),
-        this.prismaClient.deliverySlot.findFirst({ select: { id: true } }),
+        this.userRepo.existsAny ? this.userRepo.existsAny() : Promise.resolve(true),
+        this.userPrefRepo.existsAny ? this.userPrefRepo.existsAny() : Promise.resolve(true),
+        this.jobRepo.existsAny ? this.jobRepo.existsAny() : this.jobRepo.count(),
+        this.sentJobRepo.existsAny
+          ? this.sentJobRepo.existsAny()
+          : this.sentJobRepo.countSentJobs(),
+        this.deliverySlotRepo.existsAny
+          ? this.deliverySlotRepo.existsAny()
+          : this.deliverySlotRepo.findUnfinishedSlots(),
       ]);
 
       const durationMs = Math.max(1, Date.now() - start);

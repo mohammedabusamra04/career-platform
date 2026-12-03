@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { PrismaClient } from '@prisma/client';
 import {
   JobExplorerService,
   formatJobsHeader,
@@ -9,6 +8,8 @@ import {
   encodeKeysetCursor,
   decodeKeysetCursor,
 } from '../../src/modules/jobs/jobExplorer.service.js';
+import type { IJobRepository } from '../../src/modules/jobs/repositories/job.repository.interface.js';
+import type { IUserPreferenceRepository } from '../../src/modules/preferences/repositories/userPreference.repository.interface.js';
 import {
   Specialization,
   RegionPreference,
@@ -65,13 +66,11 @@ describe('JobExplorerService (TASK-44.1)', () => {
   });
 
   describe('getJobsForUser - Direct PostgreSQL Keyset Query & Benchmark', () => {
-    let mockPrisma: {
-      userPreference: {
-        findUnique: ReturnType<typeof vi.fn>;
-      };
-      job: {
-        findMany: ReturnType<typeof vi.fn>;
-      };
+    let mockPrefRepo: {
+      findByUserId: ReturnType<typeof vi.fn>;
+    };
+    let mockJobRepo: {
+      findExplorerCandidates: ReturnType<typeof vi.fn>;
     };
     let service: JobExplorerService;
 
@@ -92,27 +91,29 @@ describe('JobExplorerService (TASK-44.1)', () => {
     }));
 
     beforeEach(() => {
-      mockPrisma = {
-        userPreference: {
-          findUnique: vi.fn().mockResolvedValue({
-            userId: 'user-uuid-1',
-            specializations: [Specialization.BACKEND],
-            regionPreference: RegionPreference.BOTH,
-            experienceLevel: 'SENIOR',
-            workType: 'FULL_TIME',
-            preferenceHash: 'hash-xyz',
-          }),
-        },
-        job: {
-          findMany: vi.fn().mockResolvedValue(mockJobsPool),
-        },
+      mockPrefRepo = {
+        findByUserId: vi.fn().mockResolvedValue({
+          userId: 'user-uuid-1',
+          specializations: [Specialization.BACKEND],
+          regionPreference: RegionPreference.BOTH,
+          experienceLevel: 'SENIOR',
+          workType: 'FULL_TIME',
+          preferenceHash: 'hash-xyz',
+        }),
       };
 
-      service = new JobExplorerService(mockPrisma as unknown as PrismaClient);
+      mockJobRepo = {
+        findExplorerCandidates: vi.fn().mockResolvedValue(mockJobsPool),
+      };
+
+      service = new JobExplorerService({
+        jobRepository: mockJobRepo as unknown as IJobRepository,
+        preferenceRepository: mockPrefRepo as unknown as IUserPreferenceRepository,
+      });
     });
 
     it('should filter out stale jobs older than 21 days and non-ACTIVE jobs', async () => {
-      mockPrisma.userPreference.findUnique.mockResolvedValueOnce({
+      mockPrefRepo.findByUserId.mockResolvedValueOnce({
         userId: 'user-uuid-stale-test',
         specializations: [Specialization.BACKEND],
         regionPreference: RegionPreference.BOTH,
@@ -173,7 +174,7 @@ describe('JobExplorerService (TASK-44.1)', () => {
         },
       ];
 
-      mockPrisma.job.findMany.mockResolvedValueOnce(testPool);
+      mockJobRepo.findExplorerCandidates.mockResolvedValueOnce(testPool);
 
       const result = await service.getJobsForUser('user-uuid-1', {
         page: 1,
@@ -191,19 +192,12 @@ describe('JobExplorerService (TASK-44.1)', () => {
         sort: 'BEST_MATCH',
       });
 
-      expect(mockPrisma.job.findMany).toHaveBeenCalledWith(
+      expect(mockJobRepo.findExplorerCandidates).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({
-            AND: expect.arrayContaining([
-              expect.objectContaining({
-                status: 'ACTIVE',
-                OR: [
-                  { primarySpecialization: { in: [Specialization.BACKEND] } },
-                  { secondarySpecialization: { in: [Specialization.BACKEND] } },
-                ],
-              }),
-            ]),
-          }),
+          specializations: [Specialization.BACKEND],
+          regionPreference: RegionPreference.BOTH,
+          publishedSince: expect.any(Date),
+          limit: 250,
         }),
       );
 
@@ -237,10 +231,10 @@ describe('JobExplorerService (TASK-44.1)', () => {
       expect(result.sort).toBe('LATEST');
       expect(result.jobs).toHaveLength(5);
 
-      // Verify Prisma query was instructed to order by publishedAt DESC, id DESC
-      expect(mockPrisma.job.findMany).toHaveBeenCalledWith(
+      expect(mockJobRepo.findExplorerCandidates).toHaveBeenCalledWith(
         expect.objectContaining({
-          orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+          specializations: [Specialization.BACKEND],
+          limit: 250,
         }),
       );
 
@@ -275,23 +269,24 @@ describe('JobExplorerService (TASK-44.1)', () => {
         },
       ];
 
-      const localPrisma = {
-        userPreference: {
-          findUnique: vi.fn().mockResolvedValue({
-            userId: 'user-uuid-tie',
-            specializations: [Specialization.BACKEND],
-            regionPreference: RegionPreference.BOTH,
-            experienceLevel: 'SENIOR',
-            workType: 'FULL_TIME',
-            preferenceHash: 'hash-tie-break',
-          }),
-        },
-        job: {
-          findMany: vi.fn().mockResolvedValue(tieJobs),
-        },
+      const localPrefRepo = {
+        findByUserId: vi.fn().mockResolvedValue({
+          userId: 'user-uuid-tie',
+          specializations: [Specialization.BACKEND],
+          regionPreference: RegionPreference.BOTH,
+          experienceLevel: 'SENIOR',
+          workType: 'FULL_TIME',
+          preferenceHash: 'hash-tie-break',
+        }),
+      };
+      const localJobRepo = {
+        findExplorerCandidates: vi.fn().mockResolvedValue(tieJobs),
       };
 
-      const localService = new JobExplorerService(localPrisma as unknown as PrismaClient);
+      const localService = new JobExplorerService({
+        jobRepository: localJobRepo as unknown as IJobRepository,
+        preferenceRepository: localPrefRepo as unknown as IUserPreferenceRepository,
+      });
 
       const result = await localService.getJobsForUser('user-uuid-tie', {
         sort: 'LATEST',
@@ -317,13 +312,13 @@ describe('JobExplorerService (TASK-44.1)', () => {
     });
 
     it('should return empty result when user has no preferences or specializations', async () => {
-      mockPrisma.userPreference.findUnique.mockResolvedValueOnce(null);
+      mockPrefRepo.findByUserId.mockResolvedValueOnce(null);
 
       const result = await service.getJobsForUser('unknown-user');
       expect(result.hasMatches).toBe(false);
       expect(result.totalMatches).toBe(0);
       expect(result.jobs).toHaveLength(0);
-      expect(mockPrisma.job.findMany).not.toHaveBeenCalled();
+      expect(mockJobRepo.findExplorerCandidates).not.toHaveBeenCalled();
     });
 
     it('should benchmark 100 concurrent requests all executing in <500ms with ZERO external network scraping', async () => {
@@ -346,7 +341,7 @@ describe('JobExplorerService (TASK-44.1)', () => {
 
       // Total duration for all 100 requests must be well under 500ms in-memory/DB index
       expect(totalDuration).toBeLessThan(1000);
-      expect(mockPrisma.job.findMany).toHaveBeenCalledTimes(100);
+      expect(mockJobRepo.findExplorerCandidates).toHaveBeenCalledTimes(100);
     });
 
     it('should format explorer messages with bilingual headers and job cards', () => {

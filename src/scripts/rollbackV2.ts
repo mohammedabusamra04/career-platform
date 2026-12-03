@@ -1,11 +1,15 @@
 import { RollbackManager } from '../modules/production/rollbackManager.js';
 import { prisma } from '../shared/database/prisma.service.js';
+import { PrismaUserRepository } from '../modules/users/repositories/prismaUser.repository.js';
 import redisClient, { connectRedis } from '../config/redis.js';
 import logger from '../shared/utils/logger.js';
 
 async function main() {
   const args = process.argv.slice(2);
-  const manager = new RollbackManager(prisma, redisClient);
+  const manager = new RollbackManager({
+    userRepository: new PrismaUserRepository(prisma),
+    redis: redisClient,
+  });
 
   if (args.includes('--check')) {
     logger.info('Auditing existing backup snapshots in backup/ ...');

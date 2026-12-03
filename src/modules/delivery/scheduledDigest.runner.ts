@@ -1,6 +1,4 @@
 import { DateTime } from 'luxon';
-import type { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.service.js';
 import type {
   IDeliverySlotRepository,
   DeliverySlotEntity,
@@ -10,7 +8,7 @@ import type { IUserRepository } from '../users/repositories/user.repository.inte
 import { PrismaUserRepository } from '../users/repositories/prismaUser.repository.js';
 import {
   type IAdvisoryLockService,
-  AdvisoryLockService,
+  advisoryLockService,
 } from '../../shared/database/advisoryLock.service.js';
 import {
   ChunkedCursorDispatcher,
@@ -25,7 +23,6 @@ export interface ScheduledDigestRunnerDependencies {
   userRepository?: IUserRepository;
   advisoryLockService?: IAdvisoryLockService;
   dispatcher?: ChunkedCursorDispatcher;
-  db?: PrismaClient;
 }
 
 export interface ScheduledDigestRunnerConfig {
@@ -71,16 +68,14 @@ export class ScheduledDigestRunner {
   private lastExecutedSlotKey: string | null = null;
 
   constructor(deps?: ScheduledDigestRunnerDependencies, config?: ScheduledDigestRunnerConfig) {
-    const db = deps?.db ?? defaultPrisma;
-    this.deliverySlotRepo = deps?.deliverySlotRepository ?? new PrismaDeliverySlotRepository(db);
-    this.userRepo = deps?.userRepository ?? new PrismaUserRepository(db);
-    this.advisoryLock = deps?.advisoryLockService ?? new AdvisoryLockService(db);
+    this.deliverySlotRepo = deps?.deliverySlotRepository ?? new PrismaDeliverySlotRepository();
+    this.userRepo = deps?.userRepository ?? new PrismaUserRepository();
+    this.advisoryLock = deps?.advisoryLockService ?? advisoryLockService;
     this.dispatcher =
       deps?.dispatcher ??
       new ChunkedCursorDispatcher({
         deliverySlotRepository: this.deliverySlotRepo,
         userRepository: this.userRepo,
-        db,
       });
 
     this.timezone = this.validateTimezone(config?.timezone ?? env.timezone);

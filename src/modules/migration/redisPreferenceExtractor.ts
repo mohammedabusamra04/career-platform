@@ -1,6 +1,10 @@
 import ms from 'ms';
-import type { PrismaClient } from '@prisma/client';
 import type { RedisClientType } from 'redis';
+import type { IUserRepository } from '../users/repositories/user.repository.interface.js';
+import { PrismaUserRepository } from '../users/repositories/prismaUser.repository.js';
+import type { UserStatus } from '../users/user.types.js';
+import type { IUserPreferenceRepository } from '../preferences/repositories/userPreference.repository.interface.js';
+import { PrismaUserPreferenceRepository } from '../preferences/repositories/prismaUserPreference.repository.js';
 import {
   TaxonomyMapper,
   type V1PreferenceInput,
@@ -8,6 +12,7 @@ import {
 } from './taxonomyMapper.js';
 import { computePreferenceHash } from '../preferences/preference.hasher.js';
 import { Specialization, RegionPreference } from '../preferences/preference.taxonomy.js';
+import type { UserPreferenceInput } from '../preferences/preference.schema.js';
 import logger from '../../shared/utils/logger.js';
 
 export interface V1RedisSubscriberData {
@@ -170,13 +175,18 @@ export class RedisPreferenceExtractor {
   }
 
   /**
-   * Migrates mapped records into PostgreSQL (User and UserPreference tables).
+   * Migrates mapped records into PostgreSQL (User and UserPreference tables) via repository abstractions.
    */
   public static async migrateToPostgres(
     records: MigrationSubscriberRecord[],
-    prisma: PrismaClient,
+    deps: {
+      userRepository?: IUserRepository;
+      userPreferenceRepository?: IUserPreferenceRepository;
+    } = {},
     options?: { batchSize?: number },
   ): Promise<MigrationExecutionResult> {
+    const userRepo = deps.userRepository ?? new PrismaUserRepository();
+    const prefRepo = deps.userPreferenceRepository ?? new PrismaUserPreferenceRepository();
     const startTime = Date.now();
     const batchSize = options?.batchSize ?? 100;
     let successful = 0;
@@ -197,36 +207,19 @@ export class RedisPreferenceExtractor {
         }
 
         try {
-          // Upsert User record
-          const user = await prisma.user.upsert({
-            where: { telegramId: rec.telegramId },
-            update: {
-              status: rec.status,
-            },
-            create: {
-              telegramId: rec.telegramId,
-              status: rec.status,
-            },
+          // Upsert User record via IUserRepository
+          const user = await userRepo.create({
+            telegramId: rec.telegramId,
+            status: rec.status as UserStatus,
           });
 
-          // Upsert UserPreference record
-          await prisma.userPreference.upsert({
-            where: { userId: user.id },
-            update: {
-              specializations: rec.preferences.specializations,
-              regionPreference: rec.preferences.regionPreference,
-              experienceLevel: rec.preferences.experienceLevel,
-              workType: rec.preferences.workType,
-              preferenceHash: rec.preferences.preferenceHash,
-            },
-            create: {
-              userId: user.id,
-              specializations: rec.preferences.specializations,
-              regionPreference: rec.preferences.regionPreference,
-              experienceLevel: rec.preferences.experienceLevel,
-              workType: rec.preferences.workType,
-              preferenceHash: rec.preferences.preferenceHash,
-            },
+          // Upsert UserPreference record via IUserPreferenceRepository
+          await prefRepo.savePreferences(user.id, {
+            specializations: rec.preferences.specializations,
+            regionPreference: rec.preferences.regionPreference,
+            experienceLevel:
+              (rec.preferences.experienceLevel as UserPreferenceInput['experienceLevel']) ?? null,
+            workType: (rec.preferences.workType as UserPreferenceInput['workType']) ?? null,
           });
 
           successful++;

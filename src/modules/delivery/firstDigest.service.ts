@@ -1,7 +1,5 @@
-import type { PrismaClient } from '@prisma/client';
 import { InlineKeyboard } from 'grammy';
 import ms from 'ms';
-import { prisma } from '../../shared/database/prisma.service.js';
 import { transparentExplanationBuilder } from '../matching/scoreReason.builder.js';
 import type { ScorableJob, ScoringResult } from '../matching/scoring.calculator.js';
 import type { Specialization, RegionPreference } from '../preferences/preference.taxonomy.js';
@@ -16,6 +14,8 @@ import {
   type IJobExplorerService,
   type ExplorerJobItem,
 } from '../jobs/jobExplorer.service.js';
+import type { ISentJobRepository } from '../notifications/repositories/sentJob.repository.interface.js';
+import { PrismaSentJobRepository } from '../notifications/repositories/prismaSentJob.repository.js';
 import { JobSourceRegistry } from '../jobs/sources/jobSource.registry.js';
 import logger from '../../shared/utils/logger.js';
 
@@ -86,22 +86,28 @@ export interface FirstDigestResult {
   deliveredJobIds: string[];
 }
 
+export interface FirstDigestServiceDependencies {
+  sentJobRepository?: ISentJobRepository;
+  jobExplorer?: IJobExplorerService;
+  linkVerifier?: IJobLinkVerifier;
+}
+
 export class FirstDigestService {
+  private readonly sentJobRepo: ISentJobRepository;
+  private readonly linkVerifier: IJobLinkVerifier;
   private jobExplorer?: IJobExplorerService;
 
-  constructor(
-    private readonly db: PrismaClient = prisma,
-    private readonly linkVerifier: IJobLinkVerifier = jobLinkVerifier,
-    jobExplorer?: IJobExplorerService,
-  ) {
-    if (jobExplorer) {
-      this.jobExplorer = jobExplorer;
+  constructor(deps: FirstDigestServiceDependencies = {}) {
+    this.sentJobRepo = deps.sentJobRepository ?? new PrismaSentJobRepository();
+    this.linkVerifier = deps.linkVerifier ?? jobLinkVerifier;
+    if (deps.jobExplorer) {
+      this.jobExplorer = deps.jobExplorer;
     }
   }
 
   private getJobExplorer(): IJobExplorerService {
     if (!this.jobExplorer) {
-      this.jobExplorer = new JobExplorerService(this.db);
+      this.jobExplorer = new JobExplorerService();
     }
     return this.jobExplorer;
   }
@@ -177,12 +183,7 @@ export class FirstDigestService {
     }
 
     // 2. Fetch user's existing sent jobs (if any)
-    const existingSent =
-      (await this.db.sentJob?.findMany?.({
-        where: { userId },
-        select: { jobId: true },
-      })) || [];
-    const sentJobIds = new Set(existingSent.map((s) => s.jobId));
+    const sentJobIds = await this.sentJobRepo.getSentJobIdsForUser(userId);
     const freshJobs = explorerResult.jobs.filter((j) => !sentJobIds.has(j.id));
 
     if (freshJobs.length === 0) {
@@ -308,13 +309,12 @@ export class FirstDigestService {
   public async recordDeliveredJobs(userId: string, jobIds: string[]): Promise<void> {
     if (jobIds.length === 0) return;
 
-    await this.db.sentJob.createMany({
-      data: jobIds.map((jobId) => ({
+    await this.sentJobRepo.recordBatchSent(
+      jobIds.map((jobId) => ({
         userId,
         jobId,
       })),
-      skipDuplicates: true,
-    });
+    );
   }
 
   /**
@@ -333,14 +333,9 @@ export class FirstDigestService {
 
     // Exclude jobs sent in previous cycles while retaining current session jobs
     const cutoffDate = new Date(Date.now() - HISTORICAL_SENT_WINDOW);
-    const historicalSent = await this.db.sentJob.findMany({
-      where: {
-        userId,
-        sentAt: { lt: cutoffDate },
-      },
-      select: { jobId: true },
+    const historicalSentIds = await this.sentJobRepo.getSentJobIdsForUser(userId, {
+      sentBefore: cutoffDate,
     });
-    const historicalSentIds = new Set(historicalSent.map((s) => s.jobId));
 
     const personalized = explorerResult.jobs
       .filter((j) => !historicalSentIds.has(j.id))

@@ -91,6 +91,19 @@ export class PrismaDeliverySlotRepository implements IDeliverySlotRepository {
     return records.map((r) => this.mapSlotToEntity(r));
   }
 
+  public async findLatestSlot(): Promise<DeliverySlotEntity | null> {
+    const latestSlot = await this.db.deliverySlot.findFirst({
+      orderBy: { scheduledTime: 'desc' },
+    });
+
+    return latestSlot ? this.mapSlotToEntity(latestSlot) : null;
+  }
+
+  public async existsAny(): Promise<boolean> {
+    await this.db.deliverySlot.findFirst({ select: { id: true } });
+    return true;
+  }
+
   public async initializeDeliveries(slotId: string, userIds: string[]): Promise<number> {
     if (!userIds || userIds.length === 0) {
       return 0;

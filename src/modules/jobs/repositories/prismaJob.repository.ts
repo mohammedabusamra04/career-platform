@@ -1,12 +1,14 @@
-import type { PrismaClient, Job as PrismaJobRecord, JobStatus } from '@prisma/client';
+import type { PrismaClient, Prisma, Job as PrismaJobRecord, JobStatus } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.service.js';
 import type {
   IJobRepository,
   JobEntity,
   NormalizedJobInput,
   JobFilter,
+  ExplorerJobQuery,
   UpsertResult,
 } from './job.repository.interface.js';
+import { ARAB_COUNTRY_CODES, ARAB_SOURCES } from '../../matching/hardFilter.engine.js';
 import {
   selectPreferredLink,
   mergeDescription,
@@ -194,6 +196,30 @@ export class PrismaJobRepository implements IJobRepository {
     });
   }
 
+  public async existsAny(): Promise<boolean> {
+    await this.db.job.findFirst({ select: { id: true } });
+    return true;
+  }
+
+  public async findActiveJobsForSpecializations(
+    specializations: import('../../../shared/types/domain.types.js').Specialization[],
+    limit: number = 250,
+  ): Promise<JobEntity[]> {
+    const records = await this.db.job.findMany({
+      where: {
+        status: 'ACTIVE',
+        OR: [
+          { primarySpecialization: { in: specializations } },
+          { secondarySpecialization: { in: specializations } },
+        ],
+      },
+      orderBy: { publishedAt: 'desc' },
+      take: limit,
+    });
+
+    return records.map((r) => this.mapToEntity(r));
+  }
+
   public async findActiveJobs(filter?: JobFilter): Promise<JobEntity[]> {
     const where: any = {
       status: 'ACTIVE',
@@ -240,6 +266,107 @@ export class PrismaJobRepository implements IJobRepository {
     });
 
     return records.map((r) => this.mapToEntity(r));
+  }
+
+  public async findExplorerCandidates(query: ExplorerJobQuery): Promise<JobEntity[]> {
+    const excludedTitles = query.excludedTitles ?? [
+      'Reset Filter',
+      'Manage My Jobs',
+      'Jobs with Salaries',
+      'Add Job',
+    ];
+
+    const whereConditions: Prisma.JobWhereInput[] = [
+      {
+        status: 'ACTIVE',
+        title: { notIn: excludedTitles },
+        OR: [
+          { primarySpecialization: { in: query.specializations } },
+          { secondarySpecialization: { in: query.specializations } },
+        ],
+        ...(query.publishedSince
+          ? {
+              AND: [
+                {
+                  publishedAt: { gte: query.publishedSince },
+                },
+              ],
+            }
+          : {}),
+      },
+    ];
+
+    if (query.regionPreference === 'ARAB') {
+      whereConditions.push({
+        OR: [
+          { remoteScope: 'WORLDWIDE' },
+          { country: { in: Array.from(ARAB_COUNTRY_CODES) } },
+          { source: { in: Array.from(ARAB_SOURCES) } },
+        ],
+      });
+    } else if (query.regionPreference === 'INTERNATIONAL') {
+      whereConditions.push({
+        OR: [
+          { remoteScope: 'WORLDWIDE' },
+          { country: { notIn: Array.from(ARAB_COUNTRY_CODES) } },
+          { country: null },
+        ],
+      });
+    }
+
+    const records = await this.db.job.findMany({
+      where: {
+        AND: whereConditions,
+      },
+      select: {
+        id: true,
+        title: true,
+        company: true,
+        source: true,
+        url: true,
+        applicationUrl: true,
+        location: true,
+        country: true,
+        remoteScope: true,
+        primarySpecialization: true,
+        secondarySpecialization: true,
+        experienceLevel: true,
+        workType: true,
+        publishedAt: true,
+        scrapedAt: true,
+        lastSeenAt: true,
+        status: true,
+      },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: query.limit ?? 250,
+    });
+
+    return records.map((row) => ({
+      id: row.id,
+      deduplicationKey: '',
+      semanticKey: '',
+      title: row.title,
+      company: row.company,
+      source: row.source,
+      url: row.url,
+      applicationUrl: row.applicationUrl,
+      location: row.location,
+      country: row.country,
+      remoteScope: row.remoteScope,
+      primarySpecialization: row.primarySpecialization,
+      secondarySpecialization: row.secondarySpecialization,
+      experienceLevel: row.experienceLevel,
+      workType: row.workType,
+      description: '',
+      skills: [],
+      salaryMin: null,
+      salaryMax: null,
+      currency: null,
+      publishedAt: row.publishedAt,
+      scrapedAt: row.scrapedAt,
+      lastSeenAt: row.lastSeenAt,
+      status: row.status,
+    }));
   }
 
   public async expireStaleJobs(

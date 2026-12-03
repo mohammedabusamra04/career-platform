@@ -1,5 +1,9 @@
 import type { Bot } from 'grammy';
 import type { BotContext } from '../context.js';
+import type { IUserRepository } from '../../modules/users/repositories/user.repository.interface.js';
+import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
+import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
+import { PrismaUserPreferenceRepository } from '../../modules/preferences/repositories/prismaUserPreference.repository.js';
 import { RegionPreference, Specialization } from '../../modules/preferences/preference.taxonomy.js';
 import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
 import { buildExperienceKeyboard } from '../keyboards/experience.keyboard.js';
@@ -25,7 +29,20 @@ export function getRegionPromptMessage(lang: SupportedLanguage): string {
   );
 }
 
-export function registerRegionHandler(bot: Bot<BotContext>): void {
+export interface RegionHandlerDependencies {
+  userRepository?: IUserRepository;
+  preferenceRepository?: IUserPreferenceRepository;
+}
+
+const defaultUserRepository = new PrismaUserRepository();
+const defaultPreferenceRepository = new PrismaUserPreferenceRepository();
+
+export function registerRegionHandler(
+  bot: Bot<BotContext>,
+  deps?: RegionHandlerDependencies,
+): void {
+  const userRepo = deps?.userRepository ?? defaultUserRepository;
+  const preferenceRepo = deps?.preferenceRepository ?? defaultPreferenceRepository;
   // 1. Select Region Option: region_select:<REGION>
   bot.callbackQuery(/^region_select:(ARAB|INTERNATIONAL|BOTH)$/, async (ctx) => {
     const rawRegion = ctx.match[1] as RegionPreference;
@@ -108,13 +125,10 @@ export function registerRegionHandler(bot: Bot<BotContext>): void {
       ctx.from?.id
     ) {
       try {
-        const { prisma } = await import('../../shared/database/prisma.service.js');
-        const user = await prisma.user.findUnique({
-          where: { telegramId: BigInt(ctx.from.id) },
-          include: { preference: true },
-        });
-        if (user?.preference?.specializations && user.preference.specializations.length > 0) {
-          ctx.session.selectedSpecializations = user.preference.specializations as Specialization[];
+        const user = await userRepo.findByTelegramId(ctx.from.id);
+        const pref = user ? await preferenceRepo.findByUserId(user.id) : null;
+        if (pref?.specializations && pref.specializations.length > 0) {
+          ctx.session.selectedSpecializations = pref.specializations as Specialization[];
         }
       } catch (err: unknown) {
         logger.info(`[RegionHandler] preference fallback lookup: ${(err as Error).message}`);

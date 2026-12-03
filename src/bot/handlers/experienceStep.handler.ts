@@ -1,5 +1,9 @@
 import type { Bot } from 'grammy';
 import type { BotContext } from '../context.js';
+import type { IUserRepository } from '../../modules/users/repositories/user.repository.interface.js';
+import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
+import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
+import { PrismaUserPreferenceRepository } from '../../modules/preferences/repositories/prismaUserPreference.repository.js';
 import { buildExperienceKeyboard } from '../keyboards/experience.keyboard.js';
 import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
 import { getRegionPromptMessage } from './region.handler.js';
@@ -28,7 +32,20 @@ export function getExperienceStepPromptMessage(lang: SupportedLanguage = 'ar'): 
   );
 }
 
-export function registerExperienceStepHandler(bot: Bot<BotContext>): void {
+export interface ExperienceStepHandlerDependencies {
+  userRepository?: IUserRepository;
+  preferenceRepository?: IUserPreferenceRepository;
+}
+
+const defaultUserRepository = new PrismaUserRepository();
+const defaultPreferenceRepository = new PrismaUserPreferenceRepository();
+
+export function registerExperienceStepHandler(
+  bot: Bot<BotContext>,
+  deps?: ExperienceStepHandlerDependencies,
+): void {
+  const userRepo = deps?.userRepository ?? defaultUserRepository;
+  const preferenceRepo = deps?.preferenceRepository ?? defaultPreferenceRepository;
   // 1. Select Experience Level: exp_step_select:<LEVEL>
   bot.callbackQuery(/^exp_step_select:(JUNIOR|MID|SENIOR|ALL)$/, async (ctx) => {
     const rawLevel = ctx.match[1];
@@ -113,13 +130,10 @@ export function registerExperienceStepHandler(bot: Bot<BotContext>): void {
       ctx.from?.id
     ) {
       try {
-        const { prisma } = await import('../../shared/database/prisma.service.js');
-        const user = await prisma.user.findUnique({
-          where: { telegramId: BigInt(ctx.from.id) },
-          include: { preference: true },
-        });
-        if (user?.preference?.specializations && user.preference.specializations.length > 0) {
-          ctx.session.selectedSpecializations = user.preference.specializations as Specialization[];
+        const user = await userRepo.findByTelegramId(ctx.from.id);
+        const pref = user ? await preferenceRepo.findByUserId(user.id) : null;
+        if (pref?.specializations && pref.specializations.length > 0) {
+          ctx.session.selectedSpecializations = pref.specializations as Specialization[];
         }
       } catch (err: unknown) {
         logger.info(

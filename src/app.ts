@@ -7,7 +7,6 @@ import jobCollectionRouter from './modules/jobs/job.collection.route.js';
 import jobIngestRouter from './modules/jobs/job.ingest.route.js';
 import env from './config/env.js';
 import redisClient from './config/redis.js';
-import { prisma } from './shared/database/prisma.service.js';
 import logger from './shared/utils/logger.js';
 import * as services from './config/services.js';
 
@@ -50,10 +49,11 @@ export function buildHealthTelemetry(overrides?: {
   lastDigestSlot?: Record<string, unknown> | null;
   subscribers?: Record<string, unknown> | null;
 }): Record<string, unknown> {
+  const dbHealthAdapter = 'databaseHealth' in services ? services.databaseHealth : undefined;
   const dbHealth =
     overrides?.database ??
-    (typeof prisma.getHealthSnapshot === 'function'
-      ? prisma.getHealthSnapshot()
+    (typeof dbHealthAdapter?.getHealthSnapshot === 'function'
+      ? dbHealthAdapter.getHealthSnapshot()
       : {
           status: 'connected',
           pool: {
@@ -187,9 +187,14 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
     maxPoolSize: env.databasePoolSize,
   };
 
+  const dbHealthAdapter = 'databaseHealth' in services ? services.databaseHealth : undefined;
+  const slotRepo =
+    'deliverySlotRepository' in services ? services.deliverySlotRepository : undefined;
+  const userRepo = 'userRepository' in services ? services.userRepository : undefined;
+
   try {
-    if (typeof prisma.ping === 'function') {
-      const isDbAlive = await prisma.ping();
+    if (typeof dbHealthAdapter?.ping === 'function') {
+      const isDbAlive = await dbHealthAdapter.ping();
       dbStatus = isDbAlive ? 'connected' : 'disconnected';
       pool = {
         total: isDbAlive ? 1 : 0,
@@ -197,11 +202,11 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
         idle: 0,
         maxPoolSize: env.databasePoolSize,
       };
-      if (isDbAlive && typeof prisma.getPoolMetrics === 'function') {
-        pool = await prisma.getPoolMetrics();
+      if (isDbAlive && typeof dbHealthAdapter.getPoolMetrics === 'function') {
+        pool = await dbHealthAdapter.getPoolMetrics();
       }
-      if (typeof prisma.setHealthSnapshot === 'function') {
-        prisma.setHealthSnapshot({ status: dbStatus, pool });
+      if (typeof dbHealthAdapter.setHealthSnapshot === 'function') {
+        dbHealthAdapter.setHealthSnapshot({ status: dbStatus, pool });
       }
     }
   } catch (err: unknown) {
@@ -209,27 +214,16 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
       `[HealthCheck] Live DB health check probe failed: ${err instanceof Error ? err.message : String(err)}`,
     );
     dbStatus = 'disconnected';
-    if (typeof prisma.setHealthSnapshot === 'function') {
-      prisma.setHealthSnapshot({ status: 'disconnected' });
+    if (typeof dbHealthAdapter?.setHealthSnapshot === 'function') {
+      dbHealthAdapter.setHealthSnapshot({ status: 'disconnected' });
     }
   }
 
-  // Check delivery slot in database if available
+  // Check delivery slot in database via IDeliverySlotRepository
   let lastDigestSlot: Record<string, unknown> | null = null;
   try {
-    if (prisma.deliverySlot && typeof prisma.deliverySlot.findFirst === 'function') {
-      const latestSlot = await prisma.deliverySlot.findFirst({
-        orderBy: { scheduledTime: 'desc' },
-        select: {
-          slotKey: true,
-          status: true,
-          totalRecipients: true,
-          sentCount: true,
-          failedCount: true,
-          startedAt: true,
-          completedAt: true,
-        },
-      });
+    if (typeof slotRepo?.findLatestSlot === 'function') {
+      const latestSlot = await slotRepo.findLatestSlot();
       if (latestSlot) {
         lastDigestSlot = {
           slotKey: latestSlot.slotKey,
@@ -248,59 +242,12 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
     );
   }
 
-  // Retrieve subscribers summary with delivery tracking
+  // Retrieve subscribers summary with delivery tracking via IUserRepository
   let subscribersSummary: Record<string, unknown> | null = null;
   try {
-    if (prisma.user && typeof prisma.user.findMany === 'function') {
-      const users = await prisma.user.findMany({
-        where: { status: { in: ['ACTIVE', 'PAUSED'] } },
-        include: {
-          preference: true,
-          sentJobs: {
-            orderBy: { sentAt: 'desc' },
-            take: 1,
-          },
-          digestDeliveries: {
-            orderBy: { slot: { scheduledTime: 'desc' } },
-            take: 1,
-            include: {
-              slot: true,
-            },
-          },
-          _count: {
-            select: { sentJobs: true },
-          },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-
-      subscribersSummary = {
-        total: users.length,
-        active: users.filter((u) => u.status === 'ACTIVE').length,
-        paused: users.filter((u) => u.status === 'PAUSED').length,
-        list: users.map((u) => {
-          const latestDelivery = u.digestDeliveries[0];
-          let deliveryStatus = 'PENDING';
-          if (latestDelivery) {
-            deliveryStatus = latestDelivery.status;
-          } else if (u._count.sentJobs > 0) {
-            deliveryStatus = 'SENT';
-          } else {
-            deliveryStatus = 'NO_JOBS_YET';
-          }
-
-          return {
-            telegramId: String(u.telegramId),
-            name: u.firstName || u.username || 'User',
-            status: u.status,
-            specializations: u.preference?.specializations || [],
-            experienceLevel: u.preference?.experienceLevel || 'ALL',
-            totalSentJobs: u._count.sentJobs,
-            lastSentAt: u.sentJobs[0]?.sentAt ? u.sentJobs[0].sentAt.toISOString() : null,
-            latestDeliveryStatus: deliveryStatus,
-          };
-        }),
-      };
+    if (typeof userRepo?.getSubscribersHealthSummary === 'function') {
+      const summary = await userRepo.getSubscribersHealthSummary();
+      subscribersSummary = summary as unknown as Record<string, unknown>;
     }
   } catch (err: unknown) {
     logger.warn(

@@ -60,4 +60,6 @@ export interface IDeliverySlotRepository {
 
   completeSlot(slotId: string): Promise<DeliverySlotEntity>;
   markSlotSkippedExpired(slotKey: string, scheduledTime: Date): Promise<DeliverySlotEntity>;
+  findLatestSlot?(): Promise<DeliverySlotEntity | null>;
+  existsAny?(): Promise<boolean>;
 }

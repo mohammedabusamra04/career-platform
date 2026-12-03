@@ -1,7 +1,5 @@
 import { DateTime } from 'luxon';
 import ms from 'ms';
-import type { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.service.js';
 import type {
   IDeliverySlotRepository,
   DeliverySlotEntity,
@@ -9,7 +7,7 @@ import type {
 import { PrismaDeliverySlotRepository } from '../notifications/repositories/prismaDeliverySlot.repository.js';
 import {
   type IAdvisoryLockService,
-  AdvisoryLockService,
+  advisoryLockService,
 } from '../../shared/database/advisoryLock.service.js';
 import {
   ScheduledDigestRunner,
@@ -23,7 +21,6 @@ export interface MissedSlotWatchdogDependencies {
   deliverySlotRepository?: IDeliverySlotRepository;
   scheduledRunner?: ScheduledDigestRunner;
   advisoryLockService?: IAdvisoryLockService;
-  db?: PrismaClient;
 }
 
 export interface MissedSlotWatchdogConfig {
@@ -78,10 +75,14 @@ export class MissedSlotWatchdogService {
   private isRunning: boolean = false;
 
   constructor(deps?: MissedSlotWatchdogDependencies, config?: MissedSlotWatchdogConfig) {
-    const db = deps?.db ?? defaultPrisma;
-    this.deliverySlotRepo = deps?.deliverySlotRepository ?? new PrismaDeliverySlotRepository(db);
-    this.scheduledRunner = deps?.scheduledRunner ?? new ScheduledDigestRunner({ db });
-    this.advisoryLock = deps?.advisoryLockService ?? new AdvisoryLockService(db);
+    this.deliverySlotRepo = deps?.deliverySlotRepository ?? new PrismaDeliverySlotRepository();
+    this.scheduledRunner =
+      deps?.scheduledRunner ??
+      new ScheduledDigestRunner({
+        deliverySlotRepository: this.deliverySlotRepo,
+        advisoryLockService: deps?.advisoryLockService,
+      });
+    this.advisoryLock = deps?.advisoryLockService ?? advisoryLockService;
 
     this.timezone = this.validateTimezone(config?.timezone ?? env.timezone);
     this.dispatchTime = config?.dispatchTime ?? env.dailyDigestTime;

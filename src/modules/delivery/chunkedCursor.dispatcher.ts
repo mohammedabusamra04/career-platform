@@ -1,6 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
 import ms from 'ms';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.service.js';
 import type {
   IDeliverySlotRepository,
   DeliveryStatusUpdate,
@@ -83,7 +81,6 @@ export interface ChunkedCursorDispatcherDependencies {
   userRepository?: IUserRepository;
   rateLimiter?: TokenBucketRateLimiter;
   sender?: DigestSendHandler;
-  db?: PrismaClient;
 }
 
 export interface DispatcherOptions {
@@ -114,9 +111,8 @@ export class ChunkedCursorDispatcher {
   private readonly sender?: DigestSendHandler;
 
   constructor(deps?: ChunkedCursorDispatcherDependencies) {
-    const db = deps?.db ?? defaultPrisma;
-    this.deliverySlotRepo = deps?.deliverySlotRepository ?? new PrismaDeliverySlotRepository(db);
-    this.userRepo = deps?.userRepository ?? new PrismaUserRepository(db);
+    this.deliverySlotRepo = deps?.deliverySlotRepository ?? new PrismaDeliverySlotRepository();
+    this.userRepo = deps?.userRepository ?? new PrismaUserRepository();
     this.rateLimiter =
       deps?.rateLimiter ?? new TokenBucketRateLimiter({ capacity: 25, refillRatePerSecond: 25 });
     this.sender = deps?.sender;
