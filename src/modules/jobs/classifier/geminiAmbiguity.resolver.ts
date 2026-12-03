@@ -10,7 +10,7 @@ import type {
 
 /**
  * Zod Schema for Structured AI Ambiguity Resolution (TASK-31.2 / Issue #95).
- * Enforces strict typing against Prisma Specialization enum with bounded confidence and reasoning.
+ * Enforces strict typing against domain Specialization enum with bounded confidence and reasoning.
  */
 export const AIAmbiguityResolutionSchema = z.object({
   specialization: z.nativeEnum(Specialization),

@@ -1,6 +1,8 @@
-import type { PrismaClient, Prisma } from '@prisma/client';
 import ms from 'ms';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.service.js';
+import type { IJobRepository } from './repositories/job.repository.interface.js';
+import { PrismaJobRepository } from './repositories/prismaJob.repository.js';
+import type { IUserPreferenceRepository } from '../preferences/repositories/userPreference.repository.interface.js';
+import { PrismaUserPreferenceRepository } from '../preferences/repositories/prismaUserPreference.repository.js';
 
 export const EXPLORER_SLA_TARGET_MS = ms('300ms');
 import {
@@ -107,11 +109,15 @@ export function decodeKeysetCursor(token?: string | null): KeysetCursor | null {
   return null;
 }
 
+export interface RegionQueryFilter {
+  OR?: Array<Record<string, unknown>>;
+}
+
 /**
- * Builds Prisma database-level regional eligibility filter matching hard-filter taxonomy.
- * Applies criteria in PostgreSQL directly to prevent truncating candidate results.
+ * Builds database-level regional eligibility filter matching hard-filter taxonomy.
+ * Applies criteria at the repository layer to prevent truncating candidate results.
  */
-export function buildDatabaseRegionFilter(regionPref: RegionPreference): Prisma.JobWhereInput {
+export function buildDatabaseRegionFilter(regionPref: RegionPreference): RegionQueryFilter {
   if (regionPref === RegionPreference.BOTH) {
     return {};
   }
@@ -177,8 +183,19 @@ export function formatJobsHeader(
   return templates[index](count);
 }
 
+export interface JobExplorerServiceDependencies {
+  jobRepository?: IJobRepository;
+  preferenceRepository?: IUserPreferenceRepository;
+}
+
 export class JobExplorerService {
-  constructor(private readonly db: PrismaClient = defaultPrisma) {}
+  private readonly jobRepo: IJobRepository;
+  private readonly preferenceRepo: IUserPreferenceRepository;
+
+  constructor(deps: JobExplorerServiceDependencies = {}) {
+    this.jobRepo = deps.jobRepository ?? new PrismaJobRepository();
+    this.preferenceRepo = deps.preferenceRepository ?? new PrismaUserPreferenceRepository();
+  }
 
   /**
    * Queries active matching jobs directly from PostgreSQL shared pool.
@@ -198,11 +215,7 @@ export class JobExplorerService {
     const sort = options?.sort || 'BEST_MATCH';
 
     // 1. Fetch user's active preferences
-    const userPref =
-      options?.preferences ||
-      (await this.db.userPreference.findUnique({
-        where: { userId },
-      }));
+    const userPref = options?.preferences || (await this.preferenceRepo.findByUserId(userId));
 
     if (!userPref || !userPref.specializations || userPref.specializations.length === 0) {
       return {
@@ -220,55 +233,17 @@ export class JobExplorerService {
     const specs = userPref.specializations as Specialization[];
     const regionPref = userPref.regionPreference as RegionPreference;
 
-    // 2. Direct query against PostgreSQL shared pool using composite index:
+    // 2. Query repository against PostgreSQL shared pool using composite index:
     // (primarySpecialization, remoteScope, status) and (status, publishedAt DESC).
-    // Push regional eligibility directly into database query to avoid truncating candidates.
     // Strictly filter out non-ACTIVE jobs and jobs older than MAX_JOB_AGE_DAYS (21 days).
-    const regionFilter = buildDatabaseRegionFilter(regionPref);
     const maxAgeMs = MAX_JOB_AGE_DAYS * 24 * 60 * 60 * 1000;
     const cutoffDate = new Date(Date.now() - maxAgeMs);
 
-    const whereConditions: Prisma.JobWhereInput[] = [
-      {
-        status: 'ACTIVE',
-        title: { notIn: ['Reset Filter', 'Manage My Jobs', 'Jobs with Salaries', 'Add Job'] },
-        OR: [{ primarySpecialization: { in: specs } }, { secondarySpecialization: { in: specs } }],
-        AND: [
-          {
-            publishedAt: { gte: cutoffDate },
-          },
-        ],
-      },
-    ];
-
-    if (regionFilter.OR) {
-      whereConditions.push({ OR: regionFilter.OR });
-    }
-
-    const rawJobs = await this.db.job.findMany({
-      where: {
-        AND: whereConditions,
-      },
-      select: {
-        id: true,
-        title: true,
-        company: true,
-        source: true,
-        url: true,
-        applicationUrl: true,
-        location: true,
-        country: true,
-        remoteScope: true,
-        primarySpecialization: true,
-        secondarySpecialization: true,
-        experienceLevel: true,
-        workType: true,
-        publishedAt: true,
-        scrapedAt: true,
-        status: true,
-      },
-      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
-      take: 250,
+    const rawJobs = await this.jobRepo.findExplorerCandidates({
+      specializations: specs,
+      regionPreference: regionPref,
+      publishedSince: cutoffDate,
+      limit: 250,
     });
 
     // 3. Filter jobs by regional and experience level compatibility (strictly ACTIVE, not stale, excluding navigation URLs and non-technical roles)
