@@ -319,10 +319,13 @@ export function formatDigestPageMessage(
   }
 
   const count = pagination.pagedJobs.length;
+  const totalAvailable = options?.totalAvailableMatches;
+  const displayTotal = totalAvailable && totalAvailable > count ? totalAvailable : count;
+
   const headerText =
     lang === 'en'
-      ? `📬 *DeployMe Evening Digest (${count} roles)*\n────────────────────\n\n`
-      : `📬 *تجميعة DeployMe المسائية (${count} ${count === 1 ? 'فرصة' : 'فرص'})*\n────────────────────\n\n`;
+      ? `📬 *DeployMe Evening Digest (${displayTotal} ${displayTotal === 1 ? 'role' : 'roles'})*\n────────────────────\n\n`
+      : `📬 *تجميعة DeployMe المسائية (${displayTotal} ${displayTotal === 1 ? 'فرصة' : 'فرص'})*\n────────────────────\n\n`;
 
   const cardsText = pagination.pagedJobs
     .map((job, idx) => {
@@ -331,14 +334,21 @@ export function formatDigestPageMessage(
     })
     .join('\n\n────────────────────\n\n');
 
+  const remainingCount =
+    totalAvailable && totalAvailable > pagination.totalDigestJobs
+      ? totalAvailable - pagination.totalDigestJobs
+      : 0;
+
   const footerText =
-    lang === 'en'
-      ? `\n\n────────────────────\n⚡ Tap any role title to apply directly, or browse all roles via /jobs`
-      : `\n\n────────────────────\n⚡ لتصفح كل الفرص المتاحة والفرز حسب الأنسب اضغط /jobs`;
-
-  return `${headerText}${cardsText}${footerText}`;
-}
-
+    remainingCount > 0
+      ? lang === 'en'
+        ? `\n\n────────────────────\n⚡ ${remainingCount} more matching roles are waiting — tap /jobs to view and sort all remaining jobs`
+        : `\n\n────────────────────\n⚡ متبقي ${remainingCount} ${remainingCount === 1 ? 'فرصة إضافية' : 'فرص إضافية'} مطابقة — اضغط /jobs لعرض باقي الوظائف وفرزها حسب الأنسب`
+      : lang === 'en'
+        ? `\n\n────────────────────\n⚡ Tap any role title to apply directly, or browse all roles via /jobs`
+        : `\n\n────────────────────\n⚡ لتصفح كل الفرص المتاحة والفرز حسب الأنسب اضغط /jobs`;
+        return `${headerText}${cardsText}${footerText}`;
+  }
 /**
  * Standard Telegram send options for digests (disables link previews to keep chat clean).
  */
