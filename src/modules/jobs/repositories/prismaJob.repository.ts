@@ -1,8 +1,4 @@
-import type {
-  PrismaClient,
-  Job as PrismaJobRecord,
-  JobStatus,
-} from '@prisma/client';
+import type { PrismaClient, Job as PrismaJobRecord, JobStatus } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.service.js';
 import type {
   IJobRepository,
@@ -124,9 +120,7 @@ export class PrismaJobRepository implements IJobRepository {
           : existing.experienceLevel;
 
       const mergedWorkType =
-        jobData.workType && jobData.workType !== 'UNKNOWN'
-          ? jobData.workType
-          : existing.workType;
+        jobData.workType && jobData.workType !== 'UNKNOWN' ? jobData.workType : existing.workType;
 
       const updated = await tx.job.update({
         where: {
@@ -137,7 +131,8 @@ export class PrismaJobRepository implements IJobRepository {
           company: jobData.company || existing.company,
           source: jobData.source || existing.source,
           url: preferredUrl || jobData.url || existing.url,
-          applicationUrl: preferredApplicationUrl || (jobData.applicationUrl ?? existing.applicationUrl),
+          applicationUrl:
+            preferredApplicationUrl || (jobData.applicationUrl ?? existing.applicationUrl),
           location: jobData.location ?? existing.location,
           country: jobData.country ?? existing.country,
           remoteScope: mergedRemoteScope,
@@ -271,10 +266,7 @@ export class PrismaJobRepository implements IJobRepository {
   public async markJobAsClosed(idOrDeduplicationKey: string): Promise<JobEntity> {
     const existing = await this.db.job.findFirst({
       where: {
-        OR: [
-          { id: idOrDeduplicationKey },
-          { deduplicationKey: idOrDeduplicationKey },
-        ],
+        OR: [{ id: idOrDeduplicationKey }, { deduplicationKey: idOrDeduplicationKey }],
       },
     });
 

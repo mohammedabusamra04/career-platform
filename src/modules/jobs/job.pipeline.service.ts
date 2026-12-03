@@ -8,14 +8,8 @@ import {
   type IAdvisoryLockService,
 } from '../../shared/database/advisoryLock.service.js';
 
-import type {
-  Job,
-  JobSearchQuery,
-} from './job.types.js';
-import {
-  type IJobLinkVerifier,
-  jobLinkVerifier,
-} from './job.linkVerifier.js';
+import type { Job, JobSearchQuery } from './job.types.js';
+import { type IJobLinkVerifier, jobLinkVerifier } from './job.linkVerifier.js';
 
 import type { MatchedJob } from '../matching/matching.service.js';
 import { MAX_DIGEST_TOTAL_JOBS } from '../notifications/telegram/digestCard.formatter.js';
@@ -25,9 +19,7 @@ import type { UserPreferences } from '../preferences/preference.types.js';
 import type { JobAnalysis } from '../matching/matching.types.js';
 
 interface JobCollector {
-  collectJobs(
-    query: JobSearchQuery,
-  ): Promise<Job[]>;
+  collectJobs(query: JobSearchQuery): Promise<Job[]>;
 }
 
 interface JobDeduplicator {
@@ -47,15 +39,11 @@ interface SubscriptionReader {
 }
 
 interface PreferenceReader {
-  getPreferences(
-    userId: number,
-  ): Promise<UserPreferences | null>;
+  getPreferences(userId: number): Promise<UserPreferences | null>;
 }
 
 interface JobMatcher {
-  analyzeJobs(
-    jobs: Job[],
-  ): Promise<Map<string, JobAnalysis>>;
+  analyzeJobs(jobs: Job[]): Promise<Map<string, JobAnalysis>>;
 
   matchJobs(
     jobs: Job[],
@@ -65,14 +53,10 @@ interface JobMatcher {
 }
 
 interface JobNotifier {
-  sendJobs(
-    chatId: number,
-    matchedJobs: MatchedJob[],
-  ): Promise<void>;
+  sendJobs(chatId: number, matchedJobs: MatchedJob[]): Promise<void>;
 }
 
-const MINIMUM_MATCH_SCORE =
-  env.minMatchScore;
+const MINIMUM_MATCH_SCORE = env.minMatchScore;
 
 export interface PipelineRunResult {
   subscribers: number;
@@ -96,12 +80,7 @@ export interface LastPipelineStats {
   totalJobsCollected: number;
 }
 
-type UserOutcome =
-  | 'sent_jobs'
-  | 'no_match'
-  | 'skipped_no_preferences'
-  | 'skipped'
-  | 'error';
+type UserOutcome = 'sent_jobs' | 'no_match' | 'skipped_no_preferences' | 'skipped' | 'error';
 
 /**
  * Enforces fair source diversity so that no single source (e.g. Jooble or Adzuna)
@@ -135,9 +114,7 @@ export function balanceMatchesBySource(
 }
 
 export class JobPipelineService {
-  private lastStats:
-    | LastPipelineStats
-    | null = null;
+  private lastStats: LastPipelineStats | null = null;
 
   constructor(
     private readonly jobCollectionService: JobCollector,
@@ -177,12 +154,9 @@ export class JobPipelineService {
     }
 
     try {
-      const subscribers =
-        await this.subscriptionService.getSubscribedUsers();
+      const subscribers = await this.subscriptionService.getSubscribedUsers();
 
-      logger.info(
-        `Job pipeline started. Found ${subscribers.length} subscribed users.`,
-      );
+      logger.info(`Job pipeline started. Found ${subscribers.length} subscribed users.`);
 
       const result: PipelineRunResult = {
         subscribers: subscribers.length,
@@ -195,315 +169,251 @@ export class JobPipelineService {
         executed: true,
       };
 
-    /*
-     * ---------------------------------------------------------
-     * STEP 1
-     * Load preferences and collect jobs for every user.
-     * ---------------------------------------------------------
-     */
+      /*
+       * ---------------------------------------------------------
+       * STEP 1
+       * Load preferences and collect jobs for every user.
+       * ---------------------------------------------------------
+       */
 
-    const userPreferences =
-      new Map<number, UserPreferences>();
+      const userPreferences = new Map<number, UserPreferences>();
 
-    const userJobs =
-      new Map<number, Job[]>();
+      const userJobs = new Map<number, Job[]>();
 
-    /*
-     * All unique jobs across ALL users.
-     *
-     * Key:
-     *   fingerprint
-     *
-     * Value:
-     *   Job
-     *
-     * Average lookup/insertion:
-     *   O(1)
-     */
-    const uniqueJobsMap =
-      new Map<string, Job>();
+      /*
+       * All unique jobs across ALL users.
+       *
+       * Key:
+       *   fingerprint
+       *
+       * Value:
+       *   Job
+       *
+       * Average lookup/insertion:
+       *   O(1)
+       */
+      const uniqueJobsMap = new Map<string, Job>();
 
-    for (const userId of subscribers) {
-      try {
-        const isSubscribed =
-          await this.subscriptionService.isSubscribed(
-            userId,
-          );
+      for (const userId of subscribers) {
+        try {
+          const isSubscribed = await this.subscriptionService.isSubscribed(userId);
 
-        if (!isSubscribed) {
-          logger.info(
-            `User ${userId} is not subscribed. Skipping.`,
-          );
+          if (!isSubscribed) {
+            logger.info(`User ${userId} is not subscribed. Skipping.`);
 
-          continue;
-        }
+            continue;
+          }
 
-        const preferences =
-          await this.preferenceService.getPreferences(
-            userId,
-          );
+          const preferences = await this.preferenceService.getPreferences(userId);
 
-        if (!preferences) {
-          logger.info(
-            `User ${userId} has no saved preferences. Skipping.`,
-          );
+          if (!preferences) {
+            logger.info(`User ${userId} has no saved preferences. Skipping.`);
 
-          result.skippedNoPreferences += 1;
-          
+            result.skippedNoPreferences += 1;
 
-          continue;
-        }
+            continue;
+          }
 
-        userPreferences.set(
-          userId,
-          preferences,
-        );
+          userPreferences.set(userId, preferences);
 
-        const jobs =
-          await this.jobCollectionService.collectJobs({
+          const jobs = await this.jobCollectionService.collectJobs({
             jobTitle: preferences.jobTitle,
             workType: preferences.workType,
-            experienceLevel:
-              preferences.experienceLevel,
+            experienceLevel: preferences.experienceLevel,
             location: preferences.location,
             skills: preferences.skills,
           });
 
-        result.totalJobsCollected +=
-          jobs.length;
+          result.totalJobsCollected += jobs.length;
 
-        if (jobs.length === 0) {
-          userJobs.set(userId, []);
+          if (jobs.length === 0) {
+            userJobs.set(userId, []);
 
-          logger.info(
-            `No jobs collected for user ${userId}.`,
-          );
+            logger.info(`No jobs collected for user ${userId}.`);
 
-          continue;
-        }
-
-        /*
-         * Deduplicate jobs for this user.
-         */
-        const { uniqueJobs } =
-          await this.deduplicationService.deduplicate(
-            jobs,
-          );
-
-        /*
-         * Verify link liveness for deduplicated candidate jobs (e.g. adzuna, jooble)
-         * before caching, matching, and notifying.
-         */
-        const liveCandidateJobs = await this.linkVerifier.filterLiveJobs(uniqueJobs, this.cache);
-
-        userJobs.set(
-          userId,
-          liveCandidateJobs,
-        );
-
-        /*
-         * Add the jobs to the global Map.
-         *
-         * If another user already collected the same job,
-         * Map.set() is avoided.
-         */
-        for (const job of liveCandidateJobs) {
-          const fingerprint =
-            this.fingerprintService.generate(job);
-
-          if (!uniqueJobsMap.has(fingerprint)) {
-            uniqueJobsMap.set(
-              fingerprint,
-              job,
-            );
+            continue;
           }
+
+          /*
+           * Deduplicate jobs for this user.
+           */
+          const { uniqueJobs } = await this.deduplicationService.deduplicate(jobs);
+
+          /*
+           * Verify link liveness for deduplicated candidate jobs (e.g. adzuna, jooble)
+           * before caching, matching, and notifying.
+           */
+          const liveCandidateJobs = await this.linkVerifier.filterLiveJobs(uniqueJobs, this.cache);
+
+          userJobs.set(userId, liveCandidateJobs);
+
+          /*
+           * Add the jobs to the global Map.
+           *
+           * If another user already collected the same job,
+           * Map.set() is avoided.
+           */
+          for (const job of liveCandidateJobs) {
+            const fingerprint = this.fingerprintService.generate(job);
+
+            if (!uniqueJobsMap.has(fingerprint)) {
+              uniqueJobsMap.set(fingerprint, job);
+            }
+          }
+        } catch (error) {
+          result.errors += 1;
+
+          logger.error(
+            `Failed to collect jobs for user ${userId}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
         }
-      } catch (error) {
-        result.errors += 1;
-        
-
-        logger.error(
-          `Failed to collect jobs for user ${userId}: ${
-            error instanceof Error
-              ? error.message
-              : String(error)
-          }`,
-        );
       }
-    }
 
-    /*
-     * ---------------------------------------------------------
-     * STEP 2
-     * Convert the Map into an array.
-     *
-     * We need an array because:
-     * - cacheJobs expects an array
-     * - analyzeJobs expects an array
-     *
-     * At this point every job is globally unique.
-     * ---------------------------------------------------------
-     */
-
-    const allUniqueJobs =
-      Array.from(uniqueJobsMap.values());
-
-    logger.info(
-      `Collected ${result.totalJobsCollected} jobs. Found ${allUniqueJobs.length} unique jobs across all users.`,
-    );
-
-    /*
-     * ---------------------------------------------------------
-     * STEP 3
-     * Cache jobs.
-     * ---------------------------------------------------------
-     */
-
-    if (allUniqueJobs.length > 0) {
-      await this.cacheJobs(
-        allUniqueJobs,
-      );
-    }
-
-    /*
-     * ---------------------------------------------------------
-     * STEP 4
-     * Analyze each unique job ONLY ONCE.
-     *
-     * This is the important architectural change.
-     *
-     * Example:
-     *
-     * 100 jobs × 3 users
-     *
-     * Before:
-     * 300 possible AI analyses
-     *
-     * Now:
-     * 100 analyses maximum.
-     * ---------------------------------------------------------
-     */
-
-    let analyses =
-      new Map<string, JobAnalysis>();
-
-    if (allUniqueJobs.length > 0) {
-      analyses =
-        await this.matchingService.analyzeJobs(
-          allUniqueJobs,
-        );
-    }
-
-    logger.info(
-      `AI analysis completed. ${analyses.size}/${allUniqueJobs.length} jobs have analysis data.`,
-    );
-
-    /*
-     * ---------------------------------------------------------
-     * STEP 5
-     * Process each user using the SAME analysis Map.
-     * ---------------------------------------------------------
-     */
-
-    for (const userId of subscribers) {
       /*
-       * User had no preferences or collection failed.
+       * ---------------------------------------------------------
+       * STEP 2
+       * Convert the Map into an array.
+       *
+       * We need an array because:
+       * - cacheJobs expects an array
+       * - analyzeJobs expects an array
+       *
+       * At this point every job is globally unique.
+       * ---------------------------------------------------------
        */
-      const preferences =
-        userPreferences.get(userId);
 
-      if (!preferences) {
+      const allUniqueJobs = Array.from(uniqueJobsMap.values());
+
+      logger.info(
+        `Collected ${result.totalJobsCollected} jobs. Found ${allUniqueJobs.length} unique jobs across all users.`,
+      );
+
+      /*
+       * ---------------------------------------------------------
+       * STEP 3
+       * Cache jobs.
+       * ---------------------------------------------------------
+       */
+
+      if (allUniqueJobs.length > 0) {
+        await this.cacheJobs(allUniqueJobs);
+      }
+
+      /*
+       * ---------------------------------------------------------
+       * STEP 4
+       * Analyze each unique job ONLY ONCE.
+       *
+       * This is the important architectural change.
+       *
+       * Example:
+       *
+       * 100 jobs × 3 users
+       *
+       * Before:
+       * 300 possible AI analyses
+       *
+       * Now:
+       * 100 analyses maximum.
+       * ---------------------------------------------------------
+       */
+
+      let analyses = new Map<string, JobAnalysis>();
+
+      if (allUniqueJobs.length > 0) {
+        analyses = await this.matchingService.analyzeJobs(allUniqueJobs);
+      }
+
+      logger.info(
+        `AI analysis completed. ${analyses.size}/${allUniqueJobs.length} jobs have analysis data.`,
+      );
+
+      /*
+       * ---------------------------------------------------------
+       * STEP 5
+       * Process each user using the SAME analysis Map.
+       * ---------------------------------------------------------
+       */
+
+      for (const userId of subscribers) {
         /*
-         * If we already counted this user as processed
-         * because of missing preferences, do not count twice.
+         * User had no preferences or collection failed.
          */
-        if (!userJobs.has(userId)) {
+        const preferences = userPreferences.get(userId);
+
+        if (!preferences) {
+          /*
+           * If we already counted this user as processed
+           * because of missing preferences, do not count twice.
+           */
+          if (!userJobs.has(userId)) {
+            continue;
+          }
+
           continue;
         }
 
-        continue;
+        try {
+          const jobs = userJobs.get(userId) ?? [];
+
+          if (jobs.length === 0) {
+            logger.info(`No jobs available for user ${userId}. Sending no-match notification.`);
+
+            await this.notificationService.sendJobs(userId, []);
+
+            result.notifiedNoMatch += 1;
+
+            continue;
+          }
+
+          /*
+           * Match locally.
+           *
+           * No Gemini request happens here.
+           *
+           * We only use the already-created analysis Map.
+           */
+          const matchedJobs = await this.matchingService.matchJobs(jobs, preferences, analyses);
+
+          const qualityMatches = matchedJobs.filter(
+            (matchedJob) => matchedJob.score >= MINIMUM_MATCH_SCORE,
+          );
+
+          const outcome = await this.deliverMatchesToUser(userId, qualityMatches, {
+            balanceSource: true,
+          });
+
+          if (outcome === 'sent_jobs') {
+            result.notifiedWithJobs += 1;
+          } else {
+            result.notifiedNoMatch += 1;
+          }
+        } catch (error) {
+          result.errors += 1;
+
+          logger.error(
+            `Failed to process user ${userId}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        }
       }
 
+      this.lastStats = {
+        lastRunAt: new Date(),
+        subscribers: result.subscribers,
+        notifiedWithJobs: result.notifiedWithJobs,
+        notifiedNoMatch: result.notifiedNoMatch,
+        skippedNoPreferences: result.skippedNoPreferences,
+        errors: result.errors,
+        totalJobsCollected: result.totalJobsCollected,
+      };
 
-      try {
-        const jobs =
-          userJobs.get(userId) ?? [];
-
-        if (jobs.length === 0) {
-          logger.info(
-            `No jobs available for user ${userId}. Sending no-match notification.`,
-          );
-
-          await this.notificationService.sendJobs(
-            userId,
-            [],
-          );
-
-          result.notifiedNoMatch += 1;
-
-          continue;
-        }
-
-        /*
-         * Match locally.
-         *
-         * No Gemini request happens here.
-         *
-         * We only use the already-created analysis Map.
-         */
-        const matchedJobs =
-          await this.matchingService.matchJobs(
-            jobs,
-            preferences,
-            analyses,
-          );
-
-        const qualityMatches =
-          matchedJobs.filter(
-            (matchedJob) =>
-              matchedJob.score >=
-              MINIMUM_MATCH_SCORE,
-          );
-
-        const outcome = await this.deliverMatchesToUser(userId, qualityMatches, {
-          balanceSource: true,
-        });
-
-        if (outcome === 'sent_jobs') {
-          result.notifiedWithJobs += 1;
-        } else {
-          result.notifiedNoMatch += 1;
-        }
-      } catch (error) {
-        result.errors += 1;
-
-        logger.error(
-          `Failed to process user ${userId}: ${
-            error instanceof Error
-              ? error.message
-              : String(error)
-          }`,
-        );
-      }
-    }
-
-    this.lastStats = {
-      lastRunAt: new Date(),
-      subscribers: result.subscribers,
-      notifiedWithJobs:
-        result.notifiedWithJobs,
-      notifiedNoMatch:
-        result.notifiedNoMatch,
-      skippedNoPreferences:
-        result.skippedNoPreferences,
-      errors: result.errors,
-      totalJobsCollected:
-        result.totalJobsCollected,
-    };
-
-    logger.info(
-      `Job pipeline finished. subscribers=${result.subscribers}, processed=${result.processed}, notifiedWithJobs=${result.notifiedWithJobs}, notifiedNoMatch=${result.notifiedNoMatch}, skippedNoPrefs=${result.skippedNoPreferences}, errors=${result.errors}, totalJobsCollected=${result.totalJobsCollected}`,
-    );
+      logger.info(
+        `Job pipeline finished. subscribers=${result.subscribers}, processed=${result.processed}, notifiedWithJobs=${result.notifiedWithJobs}, notifiedNoMatch=${result.notifiedNoMatch}, skippedNoPrefs=${result.skippedNoPreferences}, errors=${result.errors}, totalJobsCollected=${result.totalJobsCollected}`,
+      );
 
       return result;
     } finally {
@@ -517,32 +427,20 @@ export class JobPipelineService {
    * Kept as a public-ish helper because it may still be useful
    * for manual processing/testing.
    */
-  async runForUser(
-    userId: number,
-  ): Promise<UserOutcome> {
+  async runForUser(userId: number): Promise<UserOutcome> {
     try {
-      const isSubscribed =
-        await this.subscriptionService.isSubscribed(
-          userId,
-        );
+      const isSubscribed = await this.subscriptionService.isSubscribed(userId);
 
       if (!isSubscribed) {
-        logger.info(
-          `User ${userId} is not subscribed. Skipping.`,
-        );
+        logger.info(`User ${userId} is not subscribed. Skipping.`);
 
         return 'skipped';
       }
 
-      const preferences =
-        await this.preferenceService.getPreferences(
-          userId,
-        );
+      const preferences = await this.preferenceService.getPreferences(userId);
 
       if (!preferences) {
-        logger.info(
-          `User ${userId} has no saved preferences. Skipping.`,
-        );
+        logger.info(`User ${userId} has no saved preferences. Skipping.`);
 
         return 'skipped_no_preferences';
       }
@@ -554,37 +452,24 @@ export class JobPipelineService {
        * because run() performs global job analysis once.
        */
 
-      const jobs =
-        await this.jobCollectionService.collectJobs({
-          jobTitle: preferences.jobTitle,
-          workType: preferences.workType,
-          experienceLevel:
-            preferences.experienceLevel,
-          location: preferences.location,
-          skills: preferences.skills,
-        });
+      const jobs = await this.jobCollectionService.collectJobs({
+        jobTitle: preferences.jobTitle,
+        workType: preferences.workType,
+        experienceLevel: preferences.experienceLevel,
+        location: preferences.location,
+        skills: preferences.skills,
+      });
 
       if (jobs.length === 0) {
-        await this.notificationService.sendJobs(
-          userId,
-          [],
-        );
+        await this.notificationService.sendJobs(userId, []);
 
         return 'no_match';
       }
 
-      const {
-        uniqueJobs,
-      } =
-        await this.deduplicationService.deduplicate(
-          jobs,
-        );
+      const { uniqueJobs } = await this.deduplicationService.deduplicate(jobs);
 
       if (uniqueJobs.length === 0) {
-        await this.notificationService.sendJobs(
-          userId,
-          [],
-        );
+        await this.notificationService.sendJobs(userId, []);
 
         return 'no_match';
       }
@@ -592,36 +477,24 @@ export class JobPipelineService {
       const liveCandidateJobs = await this.linkVerifier.filterLiveJobs(uniqueJobs, this.cache);
 
       if (liveCandidateJobs.length === 0) {
-        await this.notificationService.sendJobs(
-          userId,
-          [],
-        );
+        await this.notificationService.sendJobs(userId, []);
 
         return 'no_match';
       }
 
-      await this.cacheJobs(
+      await this.cacheJobs(liveCandidateJobs);
+
+      const analyses = await this.matchingService.analyzeJobs(liveCandidateJobs);
+
+      const matchedJobs = await this.matchingService.matchJobs(
         liveCandidateJobs,
+        preferences,
+        analyses,
       );
 
-      const analyses =
-        await this.matchingService.analyzeJobs(
-          liveCandidateJobs,
-        );
-
-      const matchedJobs =
-        await this.matchingService.matchJobs(
-          liveCandidateJobs,
-          preferences,
-          analyses,
-        );
-
-      const qualityMatches =
-        matchedJobs.filter(
-          (matchedJob) =>
-            matchedJob.score >=
-            MINIMUM_MATCH_SCORE,
-        );
+      const qualityMatches = matchedJobs.filter(
+        (matchedJob) => matchedJob.score >= MINIMUM_MATCH_SCORE,
+      );
 
       return await this.deliverMatchesToUser(userId, qualityMatches, {
         balanceSource: false,
@@ -629,9 +502,7 @@ export class JobPipelineService {
     } catch (error) {
       logger.error(
         `Failed to process job pipeline for user ${userId}: ${
-          error instanceof Error
-            ? error.message
-            : String(error)
+          error instanceof Error ? error.message : String(error)
         }`,
       );
 
@@ -663,9 +534,7 @@ export class JobPipelineService {
       }),
     );
 
-    const unsentMatches = sentChecks
-      .filter((item) => !item.alreadySent)
-      .map((item) => item.match);
+    const unsentMatches = sentChecks.filter((item) => !item.alreadySent).map((item) => item.match);
 
     if (unsentMatches.length === 0) {
       logger.info(
@@ -704,24 +573,13 @@ export class JobPipelineService {
     return 'sent_jobs';
   }
 
-  private async cacheJobs(
-    jobs: Job[],
-  ): Promise<void> {
+  private async cacheJobs(jobs: Job[]): Promise<void> {
     await Promise.all(
-      jobs.map(
-        async (job) => {
-          const fingerprint =
-            this.fingerprintService.generate(
-              job,
-            );
+      jobs.map(async (job) => {
+        const fingerprint = this.fingerprintService.generate(job);
 
-          await this.cache.set(
-            cacheKeys.job(fingerprint),
-            job,
-            CACHE_TTL.JOB,
-          );
-        },
-      ),
+        await this.cache.set(cacheKeys.job(fingerprint), job, CACHE_TTL.JOB);
+      }),
     );
   }
 }

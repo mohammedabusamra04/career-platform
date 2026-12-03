@@ -5,15 +5,9 @@ export function buildStopKeyboard(lang: SupportedLanguage = 'ar'): InlineKeyboar
   const keyboard = new InlineKeyboard();
 
   if (lang === 'ar') {
-    keyboard
-      .text('نعم، حذف البيانات ❌', 'stop_confirm')
-      .row()
-      .text('تراجع ↩️', 'stop_cancel');
+    keyboard.text('نعم، حذف البيانات ❌', 'stop_confirm').row().text('تراجع ↩️', 'stop_cancel');
   } else {
-    keyboard
-      .text('Yes, Delete My Data ❌', 'stop_confirm')
-      .row()
-      .text('Cancel ↩️', 'stop_cancel');
+    keyboard.text('Yes, Delete My Data ❌', 'stop_confirm').row().text('Cancel ↩️', 'stop_cancel');
   }
 
   return keyboard;

@@ -99,11 +99,7 @@ export const jobCollectionService = new JobCollectionService(
 
 const aiProvider = new GeminiProvider();
 
-const matchingService = new MatchingService(
-  aiProvider,
-  cache,
-  fingerprintService,
-)
+const matchingService = new MatchingService(aiProvider, cache, fingerprintService);
 
 const telegramNotificationService = new TelegramNotificationService(bot.api);
 
@@ -128,7 +124,6 @@ export const jobNotificationScheduler = new JobNotificationScheduler(
   preferenceService,
 );
 
-
 const digestSendHandler: DigestSendHandler = async (userId: string) => {
   try {
     const user = await prisma.user.findUnique({
@@ -151,10 +146,7 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
     const activeJobs = await prisma.job.findMany({
       where: {
         status: 'ACTIVE',
-        OR: [
-          { primarySpecialization: { in: specs } },
-          { secondarySpecialization: { in: specs } },
-        ],
+        OR: [{ primarySpecialization: { in: specs } }, { secondarySpecialization: { in: specs } }],
       },
       orderBy: { publishedAt: 'desc' },
       take: 250,
@@ -180,9 +172,7 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
     const filtered =
       pref.workType === 'REMOTE'
         ? matched.filter(
-            (m) =>
-              m.job.workType !== 'ONSITE' &&
-              !/\bon[-\s]?site\b/i.test(m.job.location ?? ''),
+            (m) => m.job.workType !== 'ONSITE' && !/\bon[-\s]?site\b/i.test(m.job.location ?? ''),
           )
         : matched;
 
@@ -192,7 +182,7 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
       title: m.job.title ?? 'Untitled Role',
       company: (m.job as { company?: string }).company ?? 'Company',
       score: m.scoring.score,
-    })); 
+    }));
 
     if (jobsToSend.length === 0) {
       return { success: true };
@@ -213,11 +203,7 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
         maxJobs: 15,
       });
 
-      await bot.api.sendMessage(
-        String(user.telegramId),
-        message,
-        getTelegramDigestSendOptions(),
-      );
+      await bot.api.sendMessage(String(user.telegramId), message, getTelegramDigestSendOptions());
     }
 
     await prisma.sentJob.createMany({

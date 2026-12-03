@@ -56,10 +56,7 @@ describe('PrismaSentJobRepository - Delivery History & Feedback (TASK-23)', () =
 
   describe('getSentJobIdsForUser (TASK-23.1)', () => {
     it('returns a Set of job IDs sent to the specified user', async () => {
-      mockPrisma.sentJob.findMany.mockResolvedValue([
-        { jobId: 'job-1' },
-        { jobId: 'job-2' },
-      ]);
+      mockPrisma.sentJob.findMany.mockResolvedValue([{ jobId: 'job-1' }, { jobId: 'job-2' }]);
 
       const sentSet = await repository.getSentJobIdsForUser('user-1');
 

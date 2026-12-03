@@ -4,10 +4,7 @@ import type { IUserRepository } from '../../modules/users/repositories/user.repo
 import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
 import { PrismaUserPreferenceRepository } from '../../modules/preferences/repositories/prismaUserPreference.repository.js';
-import {
-  RegionPreference,
-  Specialization,
-} from '../../modules/preferences/preference.taxonomy.js';
+import { RegionPreference, Specialization } from '../../modules/preferences/preference.taxonomy.js';
 import type { ExperienceLevel } from '../../shared/types/job.js';
 import { buildSettingsKeyboard } from '../keyboards/settings.keyboard.js';
 import {
@@ -173,7 +170,7 @@ export function registerSettingsHandler(
       if (!user) {
         const notFoundMsg =
           lang === 'en'
-            ? "⚠️ Stack config not found. Send /start to set up your DeployMe pipeline."
+            ? '⚠️ Stack config not found. Send /start to set up your DeployMe pipeline.'
             : '⚠️ لسا ما عملت إعداد لحسابك على DeployMe! ابعت /start عشان تضبط الـ Stack تبعك.';
         await ctx.reply(notFoundMsg);
         return;
@@ -181,7 +178,8 @@ export function registerSettingsHandler(
 
       const prefs = await prefRepo.findByUserId(user.id);
       const specs = prefs?.specializations || ctx.session?.selectedSpecializations || [];
-      const region = prefs?.regionPreference || ctx.session?.selectedRegion || RegionPreference.BOTH;
+      const region =
+        prefs?.regionPreference || ctx.session?.selectedRegion || RegionPreference.BOTH;
       const expLevel = prefs?.experienceLevel || null;
 
       // Update session state

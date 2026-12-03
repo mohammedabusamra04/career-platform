@@ -138,10 +138,7 @@ export function formatMatchTone(score: number = 70, lang: 'ar' | 'en' = 'ar'): s
 /**
  * Formats seniority experience level in clean, dev-friendly terms.
  */
-export function formatExperienceLevel(
-  level?: string | null,
-  lang: 'ar' | 'en' = 'ar',
-): string {
+export function formatExperienceLevel(level?: string | null, lang: 'ar' | 'en' = 'ar'): string {
   const norm = level ? level.toUpperCase() : 'UNKNOWN';
 
   if (lang === 'en') {
@@ -186,13 +183,9 @@ export function formatRemoteScope(
       case 'WORLDWIDE':
         return '🌍 Remote (Worldwide)';
       case 'REGION':
-        return displayLocation
-          ? `🌐 Regional Remote (${displayLocation})`
-          : '🌐 Regional Remote';
+        return displayLocation ? `🌐 Regional Remote (${displayLocation})` : '🌐 Regional Remote';
       case 'COUNTRY':
-        return displayLocation
-          ? `📍 Remote (${displayLocation})`
-          : '📍 In-Country Remote';
+        return displayLocation ? `📍 Remote (${displayLocation})` : '📍 In-Country Remote';
       default:
         return displayLocation
           ? `🏢 On-site / Hybrid (${displayLocation})`
@@ -204,17 +197,11 @@ export function formatRemoteScope(
     case 'WORLDWIDE':
       return '🌍 عن بُعد (عالمي - Remote)';
     case 'REGION':
-      return displayLocation
-        ? `🌐 عن بُعد إقليمياً (${displayLocation})`
-        : '🌐 عن بُعد إقليمياً';
+      return displayLocation ? `🌐 عن بُعد إقليمياً (${displayLocation})` : '🌐 عن بُعد إقليمياً';
     case 'COUNTRY':
-      return displayLocation
-        ? `📍 عن بُعد محلياً (${displayLocation})`
-        : '📍 عن بُعد محلياً';
+      return displayLocation ? `📍 عن بُعد محلياً (${displayLocation})` : '📍 عن بُعد محلياً';
     default:
-      return displayLocation
-        ? `🏢 حضوري / هجين (${displayLocation})`
-        : '🏢 حضوري أو مرن';
+      return displayLocation ? `🏢 حضوري / هجين (${displayLocation})` : '🏢 حضوري أو مرن';
   }
 }
 

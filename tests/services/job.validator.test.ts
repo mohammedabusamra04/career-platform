@@ -32,7 +32,9 @@ describe('validateJob', () => {
     expect(validateJob(createValidJob({ applicationUrl: 'http://example.com/job' }))).toBe(true);
     expect(validateJob(createValidJob({ applicationUrl: 'https://example.com/job' }))).toBe(true);
     expect(validateJob(createValidJob({ applicationUrl: '', url: '' }))).toBe(false);
-    expect(validateJob(createValidJob({ applicationUrl: 'invalid-url', url: 'invalid-url' }))).toBe(false);
+    expect(validateJob(createValidJob({ applicationUrl: 'invalid-url', url: 'invalid-url' }))).toBe(
+      false,
+    );
   });
 
   it('should reject jobs older than MAX_JOB_AGE_DAYS (21 days)', () => {

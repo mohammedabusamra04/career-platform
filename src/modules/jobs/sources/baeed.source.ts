@@ -52,9 +52,7 @@ export class BaeedJobSource extends BaseJobSource {
         return;
       }
 
-      const titleEl = $(el)
-        .find('h2 a, h3 a, a.job-link, a[href*="/jobs/"]')
-        .first();
+      const titleEl = $(el).find('h2 a, h3 a, a.job-link, a[href*="/jobs/"]').first();
       const title = titleEl.text().trim();
       let link = titleEl.attr('href');
 
@@ -68,17 +66,16 @@ export class BaeedJobSource extends BaseJobSource {
 
       const company =
         $(el)
-          .find('.company-name a, .company-name, .company-title, a[href*="/companies/"], span[class*="company"]')
+          .find(
+            '.company-name a, .company-name, .company-title, a[href*="/companies/"], span[class*="company"]',
+          )
           .first()
           .text()
           .trim() || 'شركة في بعيد';
 
       const description =
-        $(el)
-          .find('.job-snippet, .description, p, .job-desc')
-          .first()
-          .text()
-          .trim() || `${title} - وظيفة عن بعد عبر منصة بعيد`;
+        $(el).find('.job-snippet, .description, p, .job-desc').first().text().trim() ||
+        `${title} - وظيفة عن بعد عبر منصة بعيد`;
 
       jobs.push({
         title,

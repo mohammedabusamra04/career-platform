@@ -9,9 +9,7 @@ import {
   DEFAULT_FAILURE_THRESHOLD,
   DEFAULT_COOLDOWN_MS,
 } from '../../src/modules/jobs/sources/circuitBreaker.js';
-import {
-  JobSourceManager,
-} from '../../src/modules/jobs/sources/jobSource.manager.js';
+import { JobSourceManager } from '../../src/modules/jobs/sources/jobSource.manager.js';
 import type { JobSource } from '../../src/modules/jobs/sources/jobSource.interface.js';
 import { JobSourceType, type Job } from '../../src/modules/jobs/job.types.js';
 

@@ -1,12 +1,6 @@
 import env from '../../config/env.js';
-import {
-  Specialization,
-  RegionPreference,
-} from '../preferences/preference.taxonomy.js';
-import {
-  hardFilterEngine,
-  type FilterableJob,
-} from './hardFilter.engine.js';
+import { Specialization, RegionPreference } from '../preferences/preference.taxonomy.js';
+import { hardFilterEngine, type FilterableJob } from './hardFilter.engine.js';
 
 export const MIN_DIGEST_SCORE_THRESHOLD = env.minDigestScoreThreshold ?? 55;
 
@@ -88,10 +82,7 @@ export class DeterministicScoringCalculator {
       return 50;
     }
 
-    if (
-      job.secondarySpecialization &&
-      userSpecsSet.has(job.secondarySpecialization)
-    ) {
+    if (job.secondarySpecialization && userSpecsSet.has(job.secondarySpecialization)) {
       return 30;
     }
 
@@ -104,11 +95,12 @@ export class DeterministicScoringCalculator {
    * - Candidate specified no level or 'ANY': +10 points
    * - Mismatch: 0 points
    */
-  public calculateExperienceLevelScore(
-    job: ScorableJob,
-    candidateLevel?: string | null,
-  ): number {
-    if (!candidateLevel || candidateLevel.trim().toUpperCase() === 'ANY' || candidateLevel.trim().toUpperCase() === 'ALL') {
+  public calculateExperienceLevelScore(job: ScorableJob, candidateLevel?: string | null): number {
+    if (
+      !candidateLevel ||
+      candidateLevel.trim().toUpperCase() === 'ANY' ||
+      candidateLevel.trim().toUpperCase() === 'ALL'
+    ) {
       return 10;
     }
 
@@ -131,10 +123,7 @@ export class DeterministicScoringCalculator {
    * - Worldwide remote or direct geographic market fit: +15 points
    * - Mismatch or non-aligned: 0 points
    */
-  public calculateRegionFitScore(
-    job: ScorableJob,
-    preference: RegionPreference,
-  ): number {
+  public calculateRegionFitScore(job: ScorableJob, preference: RegionPreference): number {
     if (hardFilterEngine.isWorldwideJob(job)) {
       return 15;
     }
@@ -163,10 +152,7 @@ export class DeterministicScoringCalculator {
    * - 5 days old: +5 points
    * - >= 10 days old: 0 points
    */
-  public calculateFreshnessScore(
-    job: ScorableJob,
-    referenceDate: Date = new Date(),
-  ): number {
+  public calculateFreshnessScore(job: ScorableJob, referenceDate: Date = new Date()): number {
     const publishedAt = job.publishedAt ?? job.publicationDate;
     if (!publishedAt) {
       return 0;
@@ -207,27 +193,13 @@ export class DeterministicScoringCalculator {
     preferences: ScoringCandidatePreferences,
     referenceDate: Date = new Date(),
   ): ScoringResult {
-    const specializationScore = this.calculateSpecializationScore(
-      job,
-      preferences.specializations,
-    );
-    const levelScore = this.calculateExperienceLevelScore(
-      job,
-      preferences.experienceLevel,
-    );
-    const regionScore = this.calculateRegionFitScore(
-      job,
-      preferences.regionPreference,
-    );
+    const specializationScore = this.calculateSpecializationScore(job, preferences.specializations);
+    const levelScore = this.calculateExperienceLevelScore(job, preferences.experienceLevel);
+    const regionScore = this.calculateRegionFitScore(job, preferences.regionPreference);
     const freshnessScore = this.calculateFreshnessScore(job, referenceDate);
     const atsScore = this.calculateAtsScore(job);
 
-    const rawTotal =
-      specializationScore +
-      levelScore +
-      regionScore +
-      freshnessScore +
-      atsScore;
+    const rawTotal = specializationScore + levelScore + regionScore + freshnessScore + atsScore;
 
     // Clamped strictly between 0 and 100
     const totalScore = Math.min(100, Math.max(0, rawTotal));
@@ -250,4 +222,3 @@ export class DeterministicScoringCalculator {
 }
 
 export const deterministicScoringCalculator = new DeterministicScoringCalculator();
-

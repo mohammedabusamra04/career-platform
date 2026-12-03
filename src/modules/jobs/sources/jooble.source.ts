@@ -84,10 +84,7 @@ export function isValidSpecificLink(link?: string): boolean {
 /**
  * Validates that an item's URL parameters (e.g. jobAge) do not exceed the allowed maximum age.
  */
-export function isJobAgeFresh(
-  url?: string,
-  maxAgeDays: number = DEFAULT_MAX_AGE_DAYS,
-): boolean {
+export function isJobAgeFresh(url?: string, maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): boolean {
   if (!url || typeof url !== 'string') return true;
   try {
     const parsed = new URL(url);
@@ -122,7 +119,8 @@ export async function isJobLinkActive(
     const response = await fetch(url, {
       method: 'GET',
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       },
       signal: AbortSignal.timeout(timeoutMs),
@@ -135,7 +133,9 @@ export async function isJobLinkActive(
     }
 
     if (!response.ok) {
-      logger.debug(`[JoobleJobSource] Non-fatal HTTP status ${response.status} when verifying ${url}`);
+      logger.debug(
+        `[JoobleJobSource] Non-fatal HTTP status ${response.status} when verifying ${url}`,
+      );
       return true;
     }
 
@@ -144,9 +144,7 @@ export async function isJobLinkActive(
 
     for (const phrase of EXPIRED_JOB_PHRASES) {
       if (lowerHtml.includes(phrase)) {
-        logger.info(
-          `[JoobleJobSource] Filtering soft-404 expired job ("${phrase}"): ${url}`,
-        );
+        logger.info(`[JoobleJobSource] Filtering soft-404 expired job ("${phrase}"): ${url}`);
         return false;
       }
     }
@@ -173,24 +171,21 @@ export async function filterConcurrent<T>(
   const results: boolean[] = new Array(items.length);
   let index = 0;
 
-  const workers = Array.from(
-    { length: Math.min(concurrency, items.length) },
-    async () => {
-      while (index < items.length) {
-        const i = index++;
-        try {
-          results[i] = await predicate(items[i]);
-        } catch (err: unknown) {
-          logger.debug(
-            `[JoobleJobSource] Predicate exception: ${
-              err instanceof Error ? err.message : String(err)
-            }`,
-          );
-          results[i] = true;
-        }
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (index < items.length) {
+      const i = index++;
+      try {
+        results[i] = await predicate(items[i]);
+      } catch (err: unknown) {
+        logger.debug(
+          `[JoobleJobSource] Predicate exception: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+        results[i] = true;
       }
-    },
-  );
+    }
+  });
 
   await Promise.all(workers);
   return items.filter((_, i) => results[i]);
@@ -289,10 +284,8 @@ export class JoobleJobSource extends BaseJobSource {
         return candidateJobs;
       }
 
-      return await filterConcurrent(
-        candidateJobs,
-        this.concurrency,
-        async (job) => isJobLinkActive(job.applicationUrl, this.linkTimeoutMs),
+      return await filterConcurrent(candidateJobs, this.concurrency, async (job) =>
+        isJobLinkActive(job.applicationUrl, this.linkTimeoutMs),
       );
     } catch (err: unknown) {
       logger.warn(`[JoobleJobSource] Fetch error: ${(err as Error).message}`);
@@ -301,9 +294,7 @@ export class JoobleJobSource extends BaseJobSource {
   }
 
   private mapToJob(item: JoobleJobItem, query: JobSearchQuery): Job {
-    const cleanTitle = (item.title || query.jobTitle)
-      .replace(/<[^>]*>?/gm, '')
-      .trim();
+    const cleanTitle = (item.title || query.jobTitle).replace(/<[^>]*>?/gm, '').trim();
 
     const cleanSnippet = (item.snippet || '')
       .replace(/<[^>]*>?/gm, ' ')
@@ -311,8 +302,7 @@ export class JoobleJobSource extends BaseJobSource {
       .trim();
 
     const location = item.location || 'Remote';
-    const isRemote =
-      /remote|عن بعد|telecommute/i.test(`${cleanTitle} ${location} ${cleanSnippet}`);
+    const isRemote = /remote|عن بعد|telecommute/i.test(`${cleanTitle} ${location} ${cleanSnippet}`);
 
     const pubDate = item.updated ? new Date(item.updated) : new Date();
     const validPubDate = Number.isNaN(pubDate.getTime()) ? new Date() : pubDate;

@@ -133,4 +133,3 @@ describe('TASK-48.1: RedisPreferenceExtractor Unit Tests (#134)', () => {
     expect(mockPrisma.userPreference.upsert).toHaveBeenCalled();
   });
 });
-

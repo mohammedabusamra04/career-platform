@@ -196,4 +196,3 @@ describe('Job Source Fixture Testing & Mock Harness (TASK-25.2)', () => {
     expect(jobs[0].applicationUrl).toMatch(/^https:\/\/www\.naukrigulf\.com/);
   });
 });
-

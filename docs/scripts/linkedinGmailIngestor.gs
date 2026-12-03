@@ -49,7 +49,8 @@
 
 // Configuration Defaults
 var CONFIG = {
-  SEARCH_QUERY: 'from:(jobalerts-noreply@linkedin.com OR jobs-noreply@linkedin.com) newer_than:1d -label:Processed-DeployMe',
+  SEARCH_QUERY:
+    'from:(jobalerts-noreply@linkedin.com OR jobs-noreply@linkedin.com) newer_than:1d -label:Processed-DeployMe',
   LABEL_NAME: 'Processed-DeployMe',
   MAX_THREADS: 15,
   REQUEST_TIMEOUT_MS: 30000,
@@ -65,7 +66,9 @@ function ingestLinkedInAlerts() {
   var apiToken = scriptProps.getProperty('API_BEARER_TOKEN');
 
   if (!apiUrl || !apiToken) {
-    Logger.log('[DeployMe] ERROR: Missing API_URL or API_BEARER_TOKEN in Script Properties. Ingestion aborted.');
+    Logger.log(
+      '[DeployMe] ERROR: Missing API_URL or API_BEARER_TOKEN in Script Properties. Ingestion aborted.',
+    );
     return;
   }
 
@@ -109,7 +112,9 @@ function ingestLinkedInAlerts() {
   Logger.log('[DeployMe] Total unique LinkedIn jobs extracted: ' + collectedJobs.length);
 
   if (collectedJobs.length === 0) {
-    Logger.log('[DeployMe] No valid job items could be extracted from messages. Marking threads as processed.');
+    Logger.log(
+      '[DeployMe] No valid job items could be extracted from messages. Marking threads as processed.',
+    );
     for (var k = 0; k < threads.length; k++) {
       threads[k].addLabel(label);
       threads[k].markRead();
@@ -121,7 +126,11 @@ function ingestLinkedInAlerts() {
   var success = sendJobsToBackend(apiUrl, apiToken, collectedJobs);
 
   if (success) {
-    Logger.log('[DeployMe] Ingestion API call successful! Tagging threads with label "' + CONFIG.LABEL_NAME + '".');
+    Logger.log(
+      '[DeployMe] Ingestion API call successful! Tagging threads with label "' +
+        CONFIG.LABEL_NAME +
+        '".',
+    );
     for (var t = 0; t < threads.length; t++) {
       threads[t].addLabel(label);
       threads[t].markRead();
@@ -142,7 +151,8 @@ function extractJobsFromHtml(html, messageDate) {
   // Examples:
   // href="https://www.linkedin.com/comm/jobs/view/1234567890?..."
   // href="https://www.linkedin.com/jobs/view/1234567890/..."
-  var linkRegex = /<a[^>]+href=["'](https?:\/\/[^"']*(?:linkedin\.com\/(?:comm\/)?jobs\/view\/|currentJobId=)(\d+)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  var linkRegex =
+    /<a[^>]+href=["'](https?:\/\/[^"']*(?:linkedin\.com\/(?:comm\/)?jobs\/view\/|currentJobId=)(\d+)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
 
   var match;
   var jobMap = {};
@@ -172,8 +182,11 @@ function extractJobsFromHtml(html, messageDate) {
       company: metadata.company || 'Company',
       location: metadata.location || 'Remote',
       url: cleanUrl,
-      description: title + (metadata.company ? ' at ' + metadata.company : '') + (metadata.location ? ' - ' + metadata.location : ''),
-      publishedAt: messageDate ? messageDate.toISOString() : new Date().toISOString()
+      description:
+        title +
+        (metadata.company ? ' at ' + metadata.company : '') +
+        (metadata.location ? ' - ' + metadata.location : ''),
+      publishedAt: messageDate ? messageDate.toISOString() : new Date().toISOString(),
     };
   }
 
@@ -191,9 +204,14 @@ function extractJobsFromHtml(html, messageDate) {
  */
 function extractCompanyAndLocation(contextHtml, title) {
   var plainText = cleanHtmlText(contextHtml);
-  var lines = plainText.split('\n')
-    .map(function(l) { return l.trim(); })
-    .filter(function(l) { return l.length > 0; });
+  var lines = plainText
+    .split('\n')
+    .map(function (l) {
+      return l.trim();
+    })
+    .filter(function (l) {
+      return l.length > 0;
+    });
 
   var company = '';
   var location = '';
@@ -211,7 +229,7 @@ function extractCompanyAndLocation(contextHtml, title) {
 
   return {
     company: company || 'Company',
-    location: location || 'Remote'
+    location: location || 'Remote',
   };
 }
 
@@ -251,7 +269,7 @@ function isGenericText(text) {
     'view more',
     'see more',
     'linkedin',
-    'learn more'
+    'learn more',
   ];
   for (var i = 0; i < genericPhrases.length; i++) {
     if (lower === genericPhrases[i] || lower.indexOf(genericPhrases[i]) !== -1) {
@@ -287,17 +305,17 @@ function extractSurroundingContext(html, index, length) {
  */
 function sendJobsToBackend(apiUrl, apiToken, jobs) {
   var payload = {
-    jobs: jobs
+    jobs: jobs,
   };
 
   var options = {
     method: 'post',
     contentType: 'application/json',
     headers: {
-      Authorization: 'Bearer ' + apiToken
+      Authorization: 'Bearer ' + apiToken,
     },
     payload: JSON.stringify(payload),
-    muteHttpExceptions: true
+    muteHttpExceptions: true,
   };
 
   try {
@@ -356,4 +374,3 @@ function createDailyTrigger() {
 
   Logger.log('[DeployMe] Daily trigger successfully created for 20:30 Asia/Gaza.');
 }
-

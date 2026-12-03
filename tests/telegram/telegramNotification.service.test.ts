@@ -71,9 +71,7 @@ describe('TelegramNotificationService', () => {
     expect(api.sendMessage.mock.calls.length).toBeGreaterThanOrEqual(1);
     expect(api.sendMessage.mock.calls.length).toBeLessThanOrEqual(2);
 
-    const combinedText = api.sendMessage.mock.calls
-      .map((call) => call[1] as string)
-      .join('\n');
+    const combinedText = api.sendMessage.mock.calls.map((call) => call[1] as string).join('\n');
     const [, , options] = api.sendMessage.mock.calls[0];
 
     expect(combinedText).toContain('Backend Role 1');

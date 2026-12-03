@@ -9,4 +9,3 @@ export interface Cache {
 }
 
 export type ICache = Cache;
-

@@ -1,8 +1,5 @@
 import type { RemoteScope, WorkType } from '../../shared/types/domain.types.js';
-import {
-  Specialization,
-  RegionPreference,
-} from '../preferences/preference.taxonomy.js';
+import { Specialization, RegionPreference } from '../preferences/preference.taxonomy.js';
 
 export const ARAB_COUNTRY_CODES = new Set<string>([
   'EG', // Egypt
@@ -126,18 +123,13 @@ export class HardFilterEngine {
     userSpecializations: Specialization[] | Set<Specialization>,
   ): boolean {
     const userSpecsSet =
-      userSpecializations instanceof Set
-        ? userSpecializations
-        : new Set(userSpecializations);
+      userSpecializations instanceof Set ? userSpecializations : new Set(userSpecializations);
 
     if (job.primarySpecialization && userSpecsSet.has(job.primarySpecialization)) {
       return true;
     }
 
-    if (
-      job.secondarySpecialization &&
-      userSpecsSet.has(job.secondarySpecialization)
-    ) {
+    if (job.secondarySpecialization && userSpecsSet.has(job.secondarySpecialization)) {
       return true;
     }
 
@@ -150,10 +142,7 @@ export class HardFilterEngine {
    * - ARAB: Excludes non-worldwide roles restricted to non-Arab countries.
    * - INTERNATIONAL: Excludes on-site local roles restricted to Arab countries.
    */
-  public isRegionCompatible(
-    job: FilterableJob,
-    preference: RegionPreference,
-  ): boolean {
+  public isRegionCompatible(job: FilterableJob, preference: RegionPreference): boolean {
     if (preference === RegionPreference.BOTH) {
       return true;
     }
@@ -191,10 +180,7 @@ export class HardFilterEngine {
    * - If candidate is 'SENIOR': strictly excludes 'JUNIOR', 'INTERN', 'ENTRY-LEVEL'.
    * - If candidate is 'MID': excludes pure intern / trainee roles.
    */
-  public isExperienceCompatible(
-    job: FilterableJob,
-    candidateLevel?: string | null,
-  ): boolean {
+  public isExperienceCompatible(job: FilterableJob, candidateLevel?: string | null): boolean {
     if (!candidateLevel) {
       return true;
     }

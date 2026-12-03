@@ -82,10 +82,7 @@ export class NotificationScheduleService {
           continue;
         }
 
-        const slot = current
-          .startOf('day')
-          .plus({ days: dayOffset })
-          .set({ hour, minute });
+        const slot = current.startOf('day').plus({ days: dayOffset }).set({ hour, minute });
 
         if (slot.toMillis() > current.toMillis()) {
           continue;

@@ -1,8 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import {
-  PrismaService,
-  buildDatabaseUrl,
-} from '../../../src/shared/database/prisma.service.js';
+import { PrismaService, buildDatabaseUrl } from '../../../src/shared/database/prisma.service.js';
 
 describe('TASK-20.2: PrismaService & Connection Pooling', () => {
   afterEach(async () => {

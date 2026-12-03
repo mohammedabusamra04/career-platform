@@ -52,7 +52,9 @@ export class TanqeebJobSource extends BaseJobSource {
       }
 
       const titleEl = $(el)
-        .find('.search-job-title a, h2 a, .card-title a, a[href*=".html"], a[href*="/jobs/"], a[href*="/job/"]')
+        .find(
+          '.search-job-title a, h2 a, .card-title a, a[href*=".html"], a[href*="/jobs/"], a[href*="/job/"]',
+        )
         .first();
       const title = titleEl.text().trim();
       let link = titleEl.attr('href');
@@ -62,8 +64,14 @@ export class TanqeebJobSource extends BaseJobSource {
       }
 
       // Filter out non-job navigation links, category pages, search filters, and share URLs
-      const isNavOrCategory = /job_list|with-salaries|search\?|create_job|create_widget|change_lang|order_by|sharer|\/s\/jobs\//i.test(link);
-      const isNavTitle = /^(manage my jobs|reset filter|jobs with salaries|add job|العربية|most recent|relevance)$/i.test(title);
+      const isNavOrCategory =
+        /job_list|with-salaries|search\?|create_job|create_widget|change_lang|order_by|sharer|\/s\/jobs\//i.test(
+          link,
+        );
+      const isNavTitle =
+        /^(manage my jobs|reset filter|jobs with salaries|add job|العربية|most recent|relevance)$/i.test(
+          title,
+        );
       if (isNavOrCategory || isNavTitle) {
         return;
       }
@@ -79,14 +87,18 @@ export class TanqeebJobSource extends BaseJobSource {
 
       const company =
         $(el)
-          .find('.search-job-company-name, .card-company, .company, span[class*="company"], .t-company')
+          .find(
+            '.search-job-company-name, .card-company, .company, span[class*="company"], .t-company',
+          )
           .first()
           .text()
           .trim() || 'Tanqeeb Employer';
 
       const location =
         $(el)
-          .find('.search-job-workplace-location, .card-location, .location, span[class*="location"], .t-location')
+          .find(
+            '.search-job-workplace-location, .card-location, .location, span[class*="location"], .t-location',
+          )
           .first()
           .text()
           .trim() ||

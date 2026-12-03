@@ -32,25 +32,14 @@ import type {
   ClassificationMethod,
   StageContext,
 } from './classificationTypes.js';
-import {
-  NegativeExclusionStage,
-} from './stages/negativeExclusionStage.js';
-import {
-  TitleRoleLockStage,
-  titleRoleLockStage,
-} from './stages/titleRoleLockStage.js';
+import { NegativeExclusionStage } from './stages/negativeExclusionStage.js';
+import { TitleRoleLockStage, titleRoleLockStage } from './stages/titleRoleLockStage.js';
 import {
   ContextualDescriptionStage,
   contextualDescriptionStage,
 } from './stages/contextualDescriptionStage.js';
-import {
-  GeminiFallbackStage,
-  geminiFallbackStage,
-} from './stages/geminiFallbackStage.js';
-import {
-  TAXONOMY_TOKEN_MAP,
-  SPECIALIZATION_TAXONOMY_RULES,
-} from './specializationTaxonomy.js';
+import { GeminiFallbackStage, geminiFallbackStage } from './stages/geminiFallbackStage.js';
+import { TAXONOMY_TOKEN_MAP, SPECIALIZATION_TAXONOMY_RULES } from './specializationTaxonomy.js';
 import logger from '../../../shared/utils/logger.js';
 
 export {
@@ -127,7 +116,10 @@ export class DeterministicJobClassifier {
   /**
    * Scores job description and skills against specialization rules.
    */
-  public scoreDescription(description: string, skillsText: string = ''): Map<Specialization, number> {
+  public scoreDescription(
+    description: string,
+    skillsText: string = '',
+  ): Map<Specialization, number> {
     return this.descriptionStage.scoreDescription(description, skillsText);
   }
 
@@ -235,7 +227,9 @@ export class DeterministicJobClassifier {
       nonBackendPrimaries.includes(primarySpecialization) &&
       secondarySpecialization === Specialization.BACKEND
     ) {
-      const hasExplicitBackendInTitle = /\b(?:back[- ]?end|خلفي|خلفية|server[- ]side)\b/i.test(cleanTitle);
+      const hasExplicitBackendInTitle = /\b(?:back[- ]?end|خلفي|خلفية|server[- ]side)\b/i.test(
+        cleanTitle,
+      );
       if (!hasExplicitBackendInTitle) {
         secondarySpecialization = null;
       }
@@ -275,7 +269,10 @@ export class DeterministicJobClassifier {
     }
 
     // 2. Trigger Condition 1: Deterministic rules return UNRESOLVED (null specialization or DEFAULT method)
-    if (!classification.primarySpecialization || classification.classificationMethod === 'DEFAULT') {
+    if (
+      !classification.primarySpecialization ||
+      classification.classificationMethod === 'DEFAULT'
+    ) {
       return true;
     }
 
@@ -339,7 +336,10 @@ export class DeterministicJobClassifier {
     }
 
     try {
-      const activeStage = resolver === geminiAmbiguityResolver ? this.fallbackStage : new GeminiFallbackStage(resolver);
+      const activeStage =
+        resolver === geminiAmbiguityResolver
+          ? this.fallbackStage
+          : new GeminiFallbackStage(resolver);
       const stageResult = await activeStage.execute({
         job,
         title: job.title || '',

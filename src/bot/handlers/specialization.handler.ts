@@ -1,6 +1,9 @@
 import type { Bot } from 'grammy';
 import type { BotContext } from '../context.js';
-import { Specialization, isApprovedSpecialization } from '../../modules/preferences/preference.taxonomy.js';
+import {
+  Specialization,
+  isApprovedSpecialization,
+} from '../../modules/preferences/preference.taxonomy.js';
 import { buildSpecializationKeyboard } from '../keyboards/specialization.keyboard.js';
 import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
 import { getRegionPromptMessage } from './region.handler.js';

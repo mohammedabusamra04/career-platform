@@ -4,7 +4,10 @@ import {
   MigrationReconciler,
   type MigrationSubscriberRecord,
 } from '../../../src/modules/migration/index.js';
-import { Specialization, RegionPreference } from '../../../src/modules/preferences/preference.taxonomy.js';
+import {
+  Specialization,
+  RegionPreference,
+} from '../../../src/modules/preferences/preference.taxonomy.js';
 
 describe('TASK-48.2: MigrationReconciler Unit Tests (#135)', () => {
   const sampleRecords: MigrationSubscriberRecord[] = [
@@ -145,4 +148,3 @@ describe('TASK-48.2: MigrationReconciler Unit Tests (#135)', () => {
     expect(markdown).toContain('MISMATCH');
   });
 });
-

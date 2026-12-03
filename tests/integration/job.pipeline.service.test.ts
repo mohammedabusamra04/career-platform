@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { JobPipelineService, balanceMatchesBySource } from '../../src/modules/jobs/job.pipeline.service.js';
+import {
+  JobPipelineService,
+  balanceMatchesBySource,
+} from '../../src/modules/jobs/job.pipeline.service.js';
 import type { Job } from '../../src/modules/jobs/job.types.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 import { WorkType, ExperienceLevel } from '../../src/shared/types/job.js';

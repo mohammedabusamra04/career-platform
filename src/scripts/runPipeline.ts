@@ -67,7 +67,7 @@ export async function executePipelineWorker(
 ): Promise<PipelineWorkerExecutionOutcome> {
   const lock = deps?.advisoryLock ?? advisoryLockService;
   const runner = deps?.pipelineService ?? jobPipelineService;
-  const forceRun = deps?.forceRun ?? (process.env.FORCE_RUN === 'true');
+  const forceRun = deps?.forceRun ?? process.env.FORCE_RUN === 'true';
 
   // 1. Guard against concurrent worker runs using PostgreSQL advisory locks
   const acquired = await lock.tryAcquire(JOB_PIPELINE_ADVISORY_LOCK_ID);
@@ -83,9 +83,7 @@ export async function executePipelineWorker(
     logger.info('Daily job pipeline started');
 
     const scheduleService = deps?.scheduleService ?? new NotificationScheduleService();
-    const slot = scheduleService.getLatestDueSlot(env.timezone, [
-      env.dailyDigestTime,
-    ]);
+    const slot = scheduleService.getLatestDueSlot(env.timezone, [env.dailyDigestTime]);
 
     await connectRedis();
 
@@ -147,7 +145,12 @@ export async function executePipelineWorker(
 
     logger.info(`Daily job pipeline finished: ${JSON.stringify(result)}`);
 
-    if (result && typeof result === 'object' && 'subscribers' in result && result.subscribers === 0) {
+    if (
+      result &&
+      typeof result === 'object' &&
+      'subscribers' in result &&
+      result.subscribers === 0
+    ) {
       logger.warn('No subscribed users found in Redis. Nothing was sent.');
     }
 
@@ -173,7 +176,9 @@ async function main(): Promise<void> {
 // Only run main() if invoked directly from CLI (e.g. node / tsx runPipeline.ts)
 const isDirectCliExecution =
   typeof process.argv[1] === 'string' &&
-  fileURLToPath(import.meta.url).replace(/\\/g, '/').endsWith(process.argv[1].replace(/\\/g, '/'));
+  fileURLToPath(import.meta.url)
+    .replace(/\\/g, '/')
+    .endsWith(process.argv[1].replace(/\\/g, '/'));
 
 if (isDirectCliExecution) {
   main().catch(async (error: unknown) => {

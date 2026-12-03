@@ -72,9 +72,7 @@ describe('TASK-26.2: Collector Execution Metrics & Telemetry Integration', () =>
 
   const getHealthHandler = () => {
     const stack = (app as any).router?.stack || (app as any)._router?.stack || [];
-    const healthRoute = stack.find(
-      (layer: any) => layer.route && layer.route.path === '/health',
-    );
+    const healthRoute = stack.find((layer: any) => layer.route && layer.route.path === '/health');
     if (!healthRoute || !healthRoute.route) {
       throw new Error('Route /health not found on app router');
     }

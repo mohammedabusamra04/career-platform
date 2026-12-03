@@ -29,4 +29,4 @@ export interface JobAnalysisResult {
   experienceLevel: ExperienceLevel | string;
   workType: WorkType;
   summary: string;
-}
+}

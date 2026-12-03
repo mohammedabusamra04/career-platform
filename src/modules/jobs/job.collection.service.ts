@@ -3,7 +3,10 @@ import { JobSourceType, type Job, type JobSearchQuery } from './job.types.js';
 import { JobSourceManager } from './sources/jobSource.manager.js';
 import { validateJob } from './job.validator.js';
 import { normalizeJob, type RawJob } from './job.normalizer.js';
-import type { IJobRepository, NormalizedJobInput } from './repositories/job.repository.interface.js';
+import type {
+  IJobRepository,
+  NormalizedJobInput,
+} from './repositories/job.repository.interface.js';
 import { DeduplicationService } from '../deduplication/deduplication.service.js';
 import { FingerprintService } from '../deduplication/fingerprint.service.js';
 import {

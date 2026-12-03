@@ -14,7 +14,8 @@ export const SHARED_ROLE_PATTERNS = [
 export const DOMAIN_QUALIFIERS: Array<{ spec: Specialization; regex: RegExp }> = [
   {
     spec: Specialization.AI_ENGINEER,
-    regex: /\b(?:ai|ml|machine learning|deep learning|nlp|llm|computer vision|artificial intelligence|ذكاء اصطناعي|تعلم الآلة)\b/i,
+    regex:
+      /\b(?:ai|ml|machine learning|deep learning|nlp|llm|computer vision|artificial intelligence|ذكاء اصطناعي|تعلم الآلة)\b/i,
   },
   {
     spec: Specialization.DATA,
@@ -224,8 +225,12 @@ export class TitleRoleLockStage implements IClassificationStage {
     const hasBackend = scores.has(Specialization.BACKEND);
     const hasMobile = scores.has(Specialization.MOBILE);
     if (hasBackend && hasMobile) {
-      const hasExplicitBackendToken = matchedTokens.some((t) =>
-        t.includes('backend') || t.includes('back-end') || t.includes('back end') || t.includes('خلفي')
+      const hasExplicitBackendToken = matchedTokens.some(
+        (t) =>
+          t.includes('backend') ||
+          t.includes('back-end') ||
+          t.includes('back end') ||
+          t.includes('خلفي'),
       );
       if (hasExplicitBackendToken) {
         sortedSpecs = sortedSpecs.filter(([spec]) => spec !== Specialization.MOBILE);
@@ -249,24 +254,24 @@ export class TitleRoleLockStage implements IClassificationStage {
       const second = sortedSpecs[1];
       if (second[1] >= 60 && second[0] !== primarySpecialization) {
         if (primarySpecialization === Specialization.FULLSTACK) {
-          const distinct = sortedSpecs.slice(1).find(
-            ([spec, score]) =>
-              spec !== Specialization.FRONTEND &&
-              spec !== Specialization.BACKEND &&
-              score >= 60,
-          );
+          const distinct = sortedSpecs
+            .slice(1)
+            .find(
+              ([spec, score]) =>
+                spec !== Specialization.FRONTEND && spec !== Specialization.BACKEND && score >= 60,
+            );
           secondarySpecialization = distinct ? distinct[0] : null;
         } else if (
           nonBackendPrimaries.includes(primarySpecialization) &&
           second[0] === Specialization.BACKEND &&
           !hasExplicitBackendInTitle
         ) {
-          const distinct = sortedSpecs.slice(1).find(
-            ([spec, score]) =>
-              spec !== Specialization.BACKEND &&
-              spec !== primarySpecialization &&
-              score >= 60,
-          );
+          const distinct = sortedSpecs
+            .slice(1)
+            .find(
+              ([spec, score]) =>
+                spec !== Specialization.BACKEND && spec !== primarySpecialization && score >= 60,
+            );
           secondarySpecialization = distinct ? distinct[0] : null;
         } else {
           secondarySpecialization = second[0];

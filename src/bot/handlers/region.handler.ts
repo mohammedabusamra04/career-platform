@@ -1,9 +1,6 @@
 import type { Bot } from 'grammy';
 import type { BotContext } from '../context.js';
-import {
-  RegionPreference,
-  Specialization,
-} from '../../modules/preferences/preference.taxonomy.js';
+import { RegionPreference, Specialization } from '../../modules/preferences/preference.taxonomy.js';
 import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
 import { buildExperienceKeyboard } from '../keyboards/experience.keyboard.js';
 import { getExperienceStepPromptMessage } from './experienceStep.handler.js';
@@ -106,7 +103,10 @@ export function registerRegionHandler(bot: Bot<BotContext>): void {
     }
 
     // If session lost specializations (e.g. after deployment restart), restore from DB or fallback safely
-    if ((!ctx.session.selectedSpecializations || ctx.session.selectedSpecializations.length === 0) && ctx.from?.id) {
+    if (
+      (!ctx.session.selectedSpecializations || ctx.session.selectedSpecializations.length === 0) &&
+      ctx.from?.id
+    ) {
       try {
         const { prisma } = await import('../../shared/database/prisma.service.js');
         const user = await prisma.user.findUnique({
@@ -140,7 +140,9 @@ export function registerRegionHandler(bot: Bot<BotContext>): void {
         });
         return;
       } catch (err: unknown) {
-        logger.info(`[RegionHandler] region_submit editMessageText fallback: ${(err as Error).message}`);
+        logger.info(
+          `[RegionHandler] region_submit editMessageText fallback: ${(err as Error).message}`,
+        );
       }
     }
 

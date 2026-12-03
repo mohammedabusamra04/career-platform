@@ -50,7 +50,9 @@ export function registerDigestPaginationHandler(
     try {
       await ctx.answerCallbackQuery();
     } catch (err: unknown) {
-      logger.warn(`[DigestPaginationHandler] Failed acknowledging page callback: ${(err as Error).message}`);
+      logger.warn(
+        `[DigestPaginationHandler] Failed acknowledging page callback: ${(err as Error).message}`,
+      );
     }
 
     const rawPage = ctx.match?.[1];
@@ -117,4 +119,3 @@ export function registerDigestPaginationHandler(
     }
   });
 }
-

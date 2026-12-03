@@ -1,5 +1,8 @@
 import type { UserPreferences } from '../modules/preferences/preference.types.js';
-import type { Specialization, RegionPreference } from '../modules/preferences/preference.taxonomy.js';
+import type {
+  Specialization,
+  RegionPreference,
+} from '../modules/preferences/preference.taxonomy.js';
 
 export type SupportedLanguage = 'ar' | 'en';
 

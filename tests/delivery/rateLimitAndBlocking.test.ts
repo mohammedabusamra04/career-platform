@@ -244,9 +244,7 @@ describe('TASK-42.1: Telegram 429 Retry-After Handling & Blocked User Flagging (
         },
       ];
 
-      mockSlotRepo.getPendingDeliveriesChunk
-        .mockResolvedValueOnce(items)
-        .mockResolvedValueOnce([]);
+      mockSlotRepo.getPendingDeliveriesChunk.mockResolvedValueOnce(items).mockResolvedValueOnce([]);
 
       const sendHandler: DigestSendHandler = vi.fn().mockImplementation(async (userId: string) => {
         if (userId === 'user-who-blocked-bot') {
@@ -311,9 +309,7 @@ describe('TASK-42.1: Telegram 429 Retry-After Handling & Blocked User Flagging (
         },
       ];
 
-      mockSlotRepo.getPendingDeliveriesChunk
-        .mockResolvedValueOnce(items)
-        .mockResolvedValueOnce([]);
+      mockSlotRepo.getPendingDeliveriesChunk.mockResolvedValueOnce(items).mockResolvedValueOnce([]);
 
       let attempts = 0;
       const sendHandler: DigestSendHandler = vi.fn().mockImplementation(async () => {
@@ -339,9 +335,7 @@ describe('TASK-42.1: Telegram 429 Retry-After Handling & Blocked User Flagging (
       expect(summary.totalFailed).toBe(0);
       expect(mockSlotRepo.updateBatchDeliveryStatus).toHaveBeenCalledWith(
         'slot-421',
-        expect.arrayContaining([
-          expect.objectContaining({ userId: 'user-flaky', status: 'SENT' }),
-        ]),
+        expect.arrayContaining([expect.objectContaining({ userId: 'user-flaky', status: 'SENT' })]),
       );
     });
 
@@ -358,9 +352,7 @@ describe('TASK-42.1: Telegram 429 Retry-After Handling & Blocked User Flagging (
         },
       ];
 
-      mockSlotRepo.getPendingDeliveriesChunk
-        .mockResolvedValueOnce(items)
-        .mockResolvedValueOnce([]);
+      mockSlotRepo.getPendingDeliveriesChunk.mockResolvedValueOnce(items).mockResolvedValueOnce([]);
 
       let attempts = 0;
       const sendHandler: DigestSendHandler = vi.fn().mockImplementation(async () => {
@@ -398,10 +390,42 @@ describe('TASK-42.1: Telegram 429 Retry-After Handling & Blocked User Flagging (
   describe('Comprehensive Resiliency: Mixed Batch', () => {
     it('successfully processes mixed batch with normal, 429-paused, 403-blocked, and 3-retry failed users', async () => {
       const mixedItems: DigestDeliveryEntity[] = [
-        { id: 'd-1', slotId: 'slot-421', userId: 'u-success', status: 'PENDING', lastError: null, deliveredAt: null, attempts: 0 },
-        { id: 'd-2', slotId: 'slot-421', userId: 'u-429', status: 'PENDING', lastError: null, deliveredAt: null, attempts: 0 },
-        { id: 'd-3', slotId: 'slot-421', userId: 'u-403', status: 'PENDING', lastError: null, deliveredAt: null, attempts: 0 },
-        { id: 'd-4', slotId: 'slot-421', userId: 'u-fail', status: 'PENDING', lastError: null, deliveredAt: null, attempts: 0 },
+        {
+          id: 'd-1',
+          slotId: 'slot-421',
+          userId: 'u-success',
+          status: 'PENDING',
+          lastError: null,
+          deliveredAt: null,
+          attempts: 0,
+        },
+        {
+          id: 'd-2',
+          slotId: 'slot-421',
+          userId: 'u-429',
+          status: 'PENDING',
+          lastError: null,
+          deliveredAt: null,
+          attempts: 0,
+        },
+        {
+          id: 'd-3',
+          slotId: 'slot-421',
+          userId: 'u-403',
+          status: 'PENDING',
+          lastError: null,
+          deliveredAt: null,
+          attempts: 0,
+        },
+        {
+          id: 'd-4',
+          slotId: 'slot-421',
+          userId: 'u-fail',
+          status: 'PENDING',
+          lastError: null,
+          deliveredAt: null,
+          attempts: 0,
+        },
       ];
 
       mockSlotRepo.getPendingDeliveriesChunk
@@ -457,4 +481,3 @@ describe('TASK-42.1: Telegram 429 Retry-After Handling & Blocked User Flagging (
     });
   });
 });
-

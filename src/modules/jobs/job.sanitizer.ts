@@ -37,7 +37,9 @@ export const urlSchema = z
         const parsed = new URL(val);
         return parsed.protocol === 'http:' || parsed.protocol === 'https:';
       } catch (err: unknown) {
-        logger.debug(`[JobSanitizer] Invalid URL protocol parse for ${val}: ${(err as Error).message}`);
+        logger.debug(
+          `[JobSanitizer] Invalid URL protocol parse for ${val}: ${(err as Error).message}`,
+        );
         return false;
       }
     },
@@ -101,16 +103,14 @@ const NAMED_HTML_ENTITIES: Record<string, string> = {
 /**
  * HTML block-level elements that represent structural paragraph/line separation.
  */
-const CLOSING_BLOCK_TAGS_RE =
-  /<\/(p|div|li|h[1-6]|tr|blockquote|section|article)>/gi;
+const CLOSING_BLOCK_TAGS_RE = /<\/(p|div|li|h[1-6]|tr|blockquote|section|article)>/gi;
 
 const BR_TAGS_RE = /<br\s*\/?>/gi;
 
 /**
  * Regex matching `<script>`, `<style>`, and `<noscript>` blocks including their inner contents.
  */
-const SCRIPT_STYLE_BLOCKS_RE =
-  /<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi;
+const SCRIPT_STYLE_BLOCKS_RE = /<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi;
 
 /**
  * Dangerous control characters (excluding newline \n, carriage return \r, and tab \t).
@@ -238,7 +238,9 @@ export function stripUtmParams(rawUrl: string): string {
     // Clean up empty query string delimiter
     return parsed.toString().replace(/\?$/, '');
   } catch (err: unknown) {
-    logger.debug(`[JobSanitizer] URL normalization fallback for ${trimmed}: ${(err as Error).message}`);
+    logger.debug(
+      `[JobSanitizer] URL normalization fallback for ${trimmed}: ${(err as Error).message}`,
+    );
     return trimmed;
   }
 }
@@ -460,7 +462,8 @@ const LOCATION_TAXONOMY: LocationMetadata[] = [
   {
     countryCode: 'AE',
     countryName: 'United Arab Emirates',
-    countryPattern: /(?:\b(uae|united\s*arab\s*emirates|emirates)\b|(?:الإمارات|الامارات|دولة الإمارات العربية المتحدة))/i,
+    countryPattern:
+      /(?:\b(uae|united\s*arab\s*emirates|emirates)\b|(?:الإمارات|الامارات|دولة الإمارات العربية المتحدة))/i,
     cities: [
       { name: 'Dubai', pattern: /(?:\bdubai\b|دبي)/i },
       { name: 'Abu Dhabi', pattern: /(?:\babu\s*dhabi\b|(?:أبوظبي|ابوظبي))/i },
@@ -512,17 +515,13 @@ const LOCATION_TAXONOMY: LocationMetadata[] = [
     countryCode: 'BH',
     countryName: 'Bahrain',
     countryPattern: /(?:\bbahrain\b|(?:البحرين|مملكة البحرين))/i,
-    cities: [
-      { name: 'Manama', pattern: /(?:\bmanama\b|المنامة)/i },
-    ],
+    cities: [{ name: 'Manama', pattern: /(?:\bmanama\b|المنامة)/i }],
   },
   {
     countryCode: 'OM',
     countryName: 'Oman',
     countryPattern: /(?:\boman\b|(?:عُمان|عمان|سلطنة عُمان|سلطنة عمان))/i,
-    cities: [
-      { name: 'Muscat', pattern: /(?:\bmuscat\b|مسقط)/i },
-    ],
+    cities: [{ name: 'Muscat', pattern: /(?:\bmuscat\b|مسقط)/i }],
   },
   {
     countryCode: 'LB',

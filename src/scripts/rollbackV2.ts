@@ -20,7 +20,9 @@ async function main() {
     console.log('| Filename | Created At | Records | Size | Valid |');
     console.log('| :--- | :--- | :---: | :---: | :---: |');
     for (const s of snapshots) {
-      console.log(`| \`${s.filename}\` | ${s.createdAt} | ${s.subscriberCount} | ${s.sizeBytes} bytes | ${s.valid ? '✅ YES' : '❌ NO'} |`);
+      console.log(
+        `| \`${s.filename}\` | ${s.createdAt} | ${s.subscriberCount} | ${s.sizeBytes} bytes | ${s.valid ? '✅ YES' : '❌ NO'} |`,
+      );
     }
     console.log('\nUse --restore-snapshot <path> to restore a snapshot.\n');
     process.exit(0);
@@ -80,4 +82,3 @@ main().catch((err: unknown) => {
   logger.error(`[Rollback CLI] Fatal error: ${(err as Error).message}`);
   process.exit(1);
 });
-

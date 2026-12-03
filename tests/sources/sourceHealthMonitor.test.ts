@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Request, Response } from 'express';
 import app from '../../src/app.js';
-import {
-  SourceHealthMonitor,
-} from '../../src/modules/jobs/sources/sourceHealthMonitor.js';
+import { SourceHealthMonitor } from '../../src/modules/jobs/sources/sourceHealthMonitor.js';
 import { CircuitState, CircuitBreaker } from '../../src/modules/jobs/sources/circuitBreaker.js';
 import { JobSourceManager } from '../../src/modules/jobs/sources/jobSource.manager.js';
 import type { JobSource } from '../../src/modules/jobs/sources/jobSource.interface.js';
@@ -34,9 +32,7 @@ describe('TASK-29.2: Consecutive Failure Detection & Source Health Telemetry (#9
 
   const getHealthHandler = () => {
     const stack = (app as any).router?.stack || (app as any)._router?.stack || [];
-    const healthRoute = stack.find(
-      (layer: any) => layer.route && layer.route.path === '/health',
-    );
+    const healthRoute = stack.find((layer: any) => layer.route && layer.route.path === '/health');
     if (!healthRoute || !healthRoute.route) {
       throw new Error('Route /health not found on app router');
     }
@@ -308,8 +304,16 @@ describe('TASK-29.2: Consecutive Failure Detection & Source Health Telemetry (#9
       // Fail >= 50% of sources
       const majorityCount = Math.ceil(allSources.length / 2);
       for (let i = 0; i < majorityCount; i++) {
-        monitor.recordRun(allSources[i], { success: false, jobCount: 0, error: 'Widespread Outage' });
-        monitor.recordRun(allSources[i], { success: false, jobCount: 0, error: 'Widespread Outage' });
+        monitor.recordRun(allSources[i], {
+          success: false,
+          jobCount: 0,
+          error: 'Widespread Outage',
+        });
+        monitor.recordRun(allSources[i], {
+          success: false,
+          jobCount: 0,
+          error: 'Widespread Outage',
+        });
       }
 
       const healthHandler = getHealthHandler();

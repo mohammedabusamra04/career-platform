@@ -2,11 +2,7 @@ import ms from 'ms';
 import type { Job, JobSearchQuery } from '../job.types.js';
 import type { JobSource } from './jobSource.interface.js';
 import { JobSourceError } from './jobSource.error.js';
-import {
-  CircuitBreaker,
-  CircuitState,
-  type CircuitBreakerOptions,
-} from './circuitBreaker.js';
+import { CircuitBreaker, CircuitState, type CircuitBreakerOptions } from './circuitBreaker.js';
 import { JobSourceRegistry } from './jobSource.registry.js';
 import {
   SourceHealthMonitor,
@@ -47,15 +43,11 @@ export class JobSourceManager {
     circuitBreakerOptions?: CircuitBreakerOptions,
     healthMonitor?: SourceHealthMonitor,
   ) {
-    this.healthMonitor =
-      healthMonitor ?? new SourceHealthMonitor(this.sources.map((s) => s.type));
+    this.healthMonitor = healthMonitor ?? new SourceHealthMonitor(this.sources.map((s) => s.type));
 
     for (const source of this.sources) {
       JobSourceRegistry.registerSource(source);
-      this.circuitBreakers.set(
-        source.type,
-        new CircuitBreaker(source.type, circuitBreakerOptions),
-      );
+      this.circuitBreakers.set(source.type, new CircuitBreaker(source.type, circuitBreakerOptions));
     }
   }
 
@@ -174,8 +166,7 @@ export class JobSourceManager {
         return jobs;
       } catch (err: unknown) {
         const durationMs = Date.now() - startTime;
-        const isTimeout =
-          err instanceof JobSourceError && err.message.includes('timed out');
+        const isTimeout = err instanceof JobSourceError && err.message.includes('timed out');
         const errorMessage = err instanceof Error ? err.message : String(err);
 
         breaker?.recordFailure(err);

@@ -1,8 +1,4 @@
-import type {
-  PrismaClient,
-  SentJob as PrismaSentJobRecord,
-  FeedbackType,
-} from '@prisma/client';
+import type { PrismaClient, SentJob as PrismaSentJobRecord, FeedbackType } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.service.js';
 import type {
   ISentJobRepository,

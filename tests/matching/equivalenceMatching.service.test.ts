@@ -227,9 +227,18 @@ describe('EquivalenceMatchingService (TASK-39.1)', () => {
 
     it('personalizes group rankings across multiple members via personalizeGroupForMembers', () => {
       const rankedJobs = [
-        { job: { id: 'job-1', primarySpecialization: Specialization.BACKEND }, scoring: { score: 90, isEligibleForDigest: true } as any },
-        { job: { id: 'job-2', primarySpecialization: Specialization.BACKEND }, scoring: { score: 80, isEligibleForDigest: true } as any },
-        { job: { id: 'job-3', primarySpecialization: Specialization.BACKEND }, scoring: { score: 70, isEligibleForDigest: true } as any },
+        {
+          job: { id: 'job-1', primarySpecialization: Specialization.BACKEND },
+          scoring: { score: 90, isEligibleForDigest: true } as any,
+        },
+        {
+          job: { id: 'job-2', primarySpecialization: Specialization.BACKEND },
+          scoring: { score: 80, isEligibleForDigest: true } as any,
+        },
+        {
+          job: { id: 'job-3', primarySpecialization: Specialization.BACKEND },
+          scoring: { score: 70, isEligibleForDigest: true } as any,
+        },
       ];
 
       const membersSent = new Map<string, Set<string>>([
@@ -262,4 +271,3 @@ describe('EquivalenceMatchingService (TASK-39.1)', () => {
     expect(equivalenceMatchingService).toBeInstanceOf(EquivalenceMatchingService);
   });
 });
-

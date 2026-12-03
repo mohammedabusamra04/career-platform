@@ -1,7 +1,4 @@
-import type {
-  Specialization,
-  RegionPreference,
-} from '../preference.taxonomy.js';
+import type { Specialization, RegionPreference } from '../preference.taxonomy.js';
 import type { UserPreferenceInput } from '../preference.schema.js';
 
 export interface UserPreferenceEntity {
@@ -25,10 +22,7 @@ export interface UserPreferenceGroup {
 }
 
 export interface IUserPreferenceRepository {
-  savePreferences(
-    userId: string,
-    data: UserPreferenceInput,
-  ): Promise<UserPreferenceEntity>;
+  savePreferences(userId: string, data: UserPreferenceInput): Promise<UserPreferenceEntity>;
 
   findByUserId(userId: string): Promise<UserPreferenceEntity | null>;
 

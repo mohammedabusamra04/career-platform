@@ -3,7 +3,10 @@ import type { Bot } from 'grammy';
 import type { BotContext } from '../context.js';
 import type { SupportedLanguage } from '../session.js';
 
-import { buildConfirmationKeyboard, confirmationKeyboard } from '../keyboards/confirmation.keyboard.js';
+import {
+  buildConfirmationKeyboard,
+  confirmationKeyboard,
+} from '../keyboards/confirmation.keyboard.js';
 import { experienceKeyboard } from '../keyboards/experience.keyboard.js';
 import { workTypeKeyboard } from '../keyboards/workType.keyboard.js';
 
@@ -210,7 +213,9 @@ export function registerPreferencesHandler(bot: Bot<BotContext>): void {
 
     if (!userId) {
       await ctx.answerCallbackQuery({
-        text: isAr ? '❌ تعذر التعرف على حساب تيليجرام.' : '❌ Unable to identify your Telegram account.',
+        text: isAr
+          ? '❌ تعذر التعرف على حساب تيليجرام.'
+          : '❌ Unable to identify your Telegram account.',
         show_alert: true,
       });
 
@@ -221,7 +226,9 @@ export function registerPreferencesHandler(bot: Bot<BotContext>): void {
 
     if (!preferences.jobTitle || !preferences.workType || !preferences.experienceLevel) {
       await ctx.answerCallbackQuery({
-        text: isAr ? '❌ يرجى إكمال جميع الحقول المطلوبة أولاً.' : '❌ Please complete all required preferences.',
+        text: isAr
+          ? '❌ يرجى إكمال جميع الحقول المطلوبة أولاً.'
+          : '❌ Please complete all required preferences.',
         show_alert: true,
       });
 
@@ -265,7 +272,7 @@ export function registerPreferencesHandler(bot: Bot<BotContext>): void {
     await ctx.reply(
       isAr
         ? '🔄 يلا نبدأ من جديد.\n\nشو المسمى الوظيفي اللي بتدور عليه؟'
-        : "🔄 Resetting config.\n\nWhat role are you targeting?",
+        : '🔄 Resetting config.\n\nWhat role are you targeting?',
     );
   });
 

@@ -2,10 +2,7 @@
  * Approved technical specializations for SmartJobsBot V2.
  * Exactly 10 closed, curated domains.
  */
-import {
-  Specialization,
-  RegionPreference,
-} from '../../shared/types/domain.types.js';
+import { Specialization, RegionPreference } from '../../shared/types/domain.types.js';
 
 export { Specialization, RegionPreference };
 

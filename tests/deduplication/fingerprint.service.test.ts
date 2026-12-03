@@ -81,7 +81,8 @@ describe('TASK-28: Two-Tier Deduplication & Rich Data Merger', () => {
       it('generates identical fingerprints for URLs differing only by tracking parameters', () => {
         const job1 = {
           ...baseJob,
-          applicationUrl: 'https://google.com/jobs/123?utm_source=adzuna&utm_medium=cpc&fbclid=xyz123',
+          applicationUrl:
+            'https://google.com/jobs/123?utm_source=adzuna&utm_medium=cpc&fbclid=xyz123',
         };
         const job2 = {
           ...baseJob,
@@ -115,7 +116,9 @@ describe('TASK-28: Two-Tier Deduplication & Rich Data Merger', () => {
       it('strips common noise tags from job titles', () => {
         expect(service.canonicalizeTitle('Software Engineer (m/f/d)')).toBe('software engineer');
         expect(service.canonicalizeTitle('DevOps Engineer [Remote]')).toBe('devops engineer');
-        expect(service.canonicalizeTitle('Backend Developer (Remote) [Urgent]')).toBe('backend developer');
+        expect(service.canonicalizeTitle('Backend Developer (Remote) [Urgent]')).toBe(
+          'backend developer',
+        );
       });
 
       it('strips common corporate entity suffixes from companies', () => {
@@ -208,12 +211,20 @@ describe('TASK-28: Two-Tier Deduplication & Rich Data Merger', () => {
         expect(service.canonicalizeSemanticTitle('Back End Developer')).toBe('backend developer');
         expect(service.canonicalizeSemanticTitle('Back-End Developer')).toBe('backend developer');
 
-        expect(service.canonicalizeSemanticTitle('Full-Stack Engineer')).toBe('full stack engineer');
+        expect(service.canonicalizeSemanticTitle('Full-Stack Engineer')).toBe(
+          'full stack engineer',
+        );
         expect(service.canonicalizeSemanticTitle('Fullstack Engineer')).toBe('full stack engineer');
 
-        expect(service.canonicalizeSemanticTitle('Sr. Software Engineer')).toBe('senior software engineer');
-        expect(service.canonicalizeSemanticTitle('Jr. Frontend Developer')).toBe('junior frontend developer');
-        expect(service.canonicalizeSemanticTitle('Mid-Level Python Developer')).toBe('mid python developer');
+        expect(service.canonicalizeSemanticTitle('Sr. Software Engineer')).toBe(
+          'senior software engineer',
+        );
+        expect(service.canonicalizeSemanticTitle('Jr. Frontend Developer')).toBe(
+          'junior frontend developer',
+        );
+        expect(service.canonicalizeSemanticTitle('Mid-Level Python Developer')).toBe(
+          'mid python developer',
+        );
       });
 
       it('canonicalizes technical domain variations like Dev-Ops, QA, and ML', () => {
@@ -223,9 +234,15 @@ describe('TASK-28: Two-Tier Deduplication & Rich Data Merger', () => {
       });
 
       it('canonicalizes framework names in titles: React.js -> react, Node.js -> node', () => {
-        expect(service.canonicalizeSemanticTitle('Senior React.js Developer')).toBe('senior react developer');
-        expect(service.canonicalizeSemanticTitle('Senior ReactJS Developer')).toBe('senior react developer');
-        expect(service.canonicalizeSemanticTitle('Node.js Backend Developer')).toBe('node backend developer');
+        expect(service.canonicalizeSemanticTitle('Senior React.js Developer')).toBe(
+          'senior react developer',
+        );
+        expect(service.canonicalizeSemanticTitle('Senior ReactJS Developer')).toBe(
+          'senior react developer',
+        );
+        expect(service.canonicalizeSemanticTitle('Node.js Backend Developer')).toBe(
+          'node backend developer',
+        );
       });
 
       it('detects cross-source duplicates in Arabic with dialect and abbreviation synonyms', () => {

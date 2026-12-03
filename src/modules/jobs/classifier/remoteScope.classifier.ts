@@ -188,8 +188,9 @@ export class RemoteScopeClassifier {
 
     // Detect if title/location/metadata claims broad remote or worldwide
     const titleHasRemote = /\b(?:remote|عن\s+بعد)\b/i.test(title);
-    const locationIsRemote =
-      /^\s*(?:remote|عن\s*بعد|telecommute|work\s+from\s+home)\s*$/i.test(location);
+    const locationIsRemote = /^\s*(?:remote|عن\s*بعد|telecommute|work\s+from\s+home)\s*$/i.test(
+      location,
+    );
     const hasBroadWorldwideEvidence =
       RemoteScopeClassifier.WORLDWIDE_REGEX.test(fullText) ||
       /\b(?:anywhere|everywhere)\b/i.test(location) ||

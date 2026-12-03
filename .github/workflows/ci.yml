@@ -2,7 +2,7 @@ name: CI Quality & Test Suite
 
 on:
   push:
-    branches: [main, master,develop]
+    branches: [main, master, develop]
   pull_request:
     branches: [main, master, develop]
   workflow_dispatch:
@@ -12,12 +12,6 @@ jobs:
     name: Lint, Test & Build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      NODE_ENV: test
-      TELEGRAM_BOT_TOKEN: "123456:mock_bot_token"
-      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/career_platform?schema=public"
-      SESSION_SECRET: "test-session-secret-key-32-chars-minimum"
-      PIPELINE_API_KEY: "test-pipeline-api-key"
 
     steps:
       - name: Checkout Code
@@ -27,14 +21,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: 'npm'
 
       - name: Install Dependencies
-        run: |
-          cp packageLock.json package-lock.json
-          npm ci
+        run: npm ci
 
       - name: Type Check
         run: npm run typecheck
+
+      - name: Format Check
+        run: npm run format:check
 
       - name: Lint Check
         run: npm run lint

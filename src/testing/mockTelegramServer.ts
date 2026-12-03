@@ -73,7 +73,8 @@ export class MockTelegramServer {
   }
 
   public injectNetworkDrop(duration: number | string): void {
-    const durationMs = typeof duration === 'string' ? (ms as unknown as (v: string) => number)(duration) : duration;
+    const durationMs =
+      typeof duration === 'string' ? (ms as unknown as (v: string) => number)(duration) : duration;
     this.chaos.networkDropUntil = Date.now() + durationMs;
   }
 
@@ -169,7 +170,7 @@ export class MockTelegramServer {
       }
     }
 
-    const averageRatePerSec = totalSent > 0 ? (totalSent / (durationMs / 1000)) : 0;
+    const averageRatePerSec = totalSent > 0 ? totalSent / (durationMs / 1000) : 0;
 
     return {
       totalSent,

@@ -20,9 +20,11 @@ interface JSearchJobItem {
 
 interface JSearchApiResponse {
   status?: string;
-  data?: JSearchJobItem[] | {
-    jobs?: JSearchJobItem[];
-  };
+  data?:
+    | JSearchJobItem[]
+    | {
+        jobs?: JSearchJobItem[];
+      };
 }
 
 export class LinkedinJobSource extends BaseJobSource {
@@ -43,9 +45,7 @@ export class LinkedinJobSource extends BaseJobSource {
       .filter(Boolean)
       .join(' in ');
 
-    const url = `https://jsearch.p.rapidapi.com/search-v2?query=${encodeURIComponent(
-      searchQuery,
-    )}`;
+    const url = `https://jsearch.p.rapidapi.com/search-v2?query=${encodeURIComponent(searchQuery)}`;
 
     try {
       const response = await fetch(url, {
@@ -96,7 +96,9 @@ export class LinkedinJobSource extends BaseJobSource {
       workType: item.job_is_remote ? WorkType.REMOTE : query.workType || WorkType.ON_SITE,
       experienceLevel: ExperienceLevel.UNKNOWN,
       description: item.job_description || item.job_title || '',
-      skills: Array.isArray(item.job_required_skills) ? item.job_required_skills : query.skills || [],
+      skills: Array.isArray(item.job_required_skills)
+        ? item.job_required_skills
+        : query.skills || [],
       publicationDate: validPubDate,
       publishedAt: validPubDate,
       scrapedAt: new Date(),

@@ -136,7 +136,10 @@ export class FirstDigestService {
 
     // If shared pool currently has 0 active jobs for this stack (e.g. fresh environment or first subscriber),
     // trigger an on-demand collection from configured sources so user receives matches immediately!
-    if ((!explorerResult.jobs || explorerResult.jobs.length === 0) && process.env.NODE_ENV !== 'test') {
+    if (
+      (!explorerResult.jobs || explorerResult.jobs.length === 0) &&
+      process.env.NODE_ENV !== 'test'
+    ) {
       try {
         const { jobCollectionService } = await import('../../config/services.js');
         if (jobCollectionService) {
@@ -156,7 +159,9 @@ export class FirstDigestService {
           });
         }
       } catch (err: unknown) {
-        logger.warn(`[FirstDigestService] On-demand fallback collection failed: ${(err as Error).message}`);
+        logger.warn(
+          `[FirstDigestService] On-demand fallback collection failed: ${(err as Error).message}`,
+        );
       }
     }
 
@@ -228,7 +233,8 @@ export class FirstDigestService {
     );
 
     const candidates: FirstDigestCandidate[] = validPageJobs.map((item) => {
-      const rawJob: ExplorerJobItem = 'id' in item && item.id ? (item as ExplorerJobItem) : (item as any).job;
+      const rawJob: ExplorerJobItem =
+        'id' in item && item.id ? (item as ExplorerJobItem) : (item as any).job;
       const explanationContext = {
         job: rawJob as ScorableJob,
         preferences: {

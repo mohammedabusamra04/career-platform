@@ -93,7 +93,9 @@ async function testSingleSource(config: SourceTestConfig): Promise<void> {
           }
         }
       } catch (diagErr) {
-        console.log(`   🔍 Raw Fetch Error: ${diagErr instanceof Error ? diagErr.message : String(diagErr)}`);
+        console.log(
+          `   🔍 Raw Fetch Error: ${diagErr instanceof Error ? diagErr.message : String(diagErr)}`,
+        );
       }
     }
   } catch (error) {

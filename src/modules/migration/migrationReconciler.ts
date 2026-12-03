@@ -88,7 +88,9 @@ export class MigrationReconciler {
     prisma: PrismaClient,
   ): Promise<MigrationReconciliationReport> {
     const startTime = Date.now();
-    logger.info(`[MigrationReconciler] Starting reconciliation for ${redisRecords.length} subscribers...`);
+    logger.info(
+      `[MigrationReconciler] Starting reconciliation for ${redisRecords.length} subscribers...`,
+    );
 
     const telegramIds = redisRecords.map((r) => r.telegramId);
 
@@ -198,7 +200,9 @@ ${distRows}
   /**
    * Formats a Pre- vs Post-Migration Reconciliation Report into clean Markdown.
    */
-  public static generateMarkdownReconciliationReport(report: MigrationReconciliationReport): string {
+  public static generateMarkdownReconciliationReport(
+    report: MigrationReconciliationReport,
+  ): string {
     return `# V1 to V2 Migration: Reconciliation Report
 
 - **Execution Timestamp:** \`${report.timestamp}\`
@@ -217,4 +221,3 @@ ${distRows}
 `;
   }
 }
-

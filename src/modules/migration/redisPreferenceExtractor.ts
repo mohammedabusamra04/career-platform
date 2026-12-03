@@ -1,7 +1,11 @@
 import ms from 'ms';
 import type { PrismaClient } from '@prisma/client';
 import type { RedisClientType } from 'redis';
-import { TaxonomyMapper, type V1PreferenceInput, type TaxonomyMappingResult } from './taxonomyMapper.js';
+import {
+  TaxonomyMapper,
+  type V1PreferenceInput,
+  type TaxonomyMappingResult,
+} from './taxonomyMapper.js';
 import { computePreferenceHash } from '../preferences/preference.hasher.js';
 import { Specialization, RegionPreference } from '../preferences/preference.taxonomy.js';
 import logger from '../../shared/utils/logger.js';
@@ -59,13 +63,16 @@ export class RedisPreferenceExtractor {
       }
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      logger.warn(`[RedisPreferenceExtractor] Failed fetching 'subscribers' set: ${errMsg}. Falling back to key scan.`);
+      logger.warn(
+        `[RedisPreferenceExtractor] Failed fetching 'subscribers' set: ${errMsg}. Falling back to key scan.`,
+      );
     }
 
     // If 'subscribers' set was empty or missing, fallback to SCAN 'preferences:*'
     if (subscriberIds.length === 0) {
       try {
-        const keys: string[] = typeof redis.keys === 'function' ? await redis.keys('preferences:*') : [];
+        const keys: string[] =
+          typeof redis.keys === 'function' ? await redis.keys('preferences:*') : [];
         subscriberIds = keys.map((k) => k.replace('preferences:', ''));
       } catch (scanErr: unknown) {
         const scanErrMsg = scanErr instanceof Error ? scanErr.message : String(scanErr);
@@ -73,7 +80,9 @@ export class RedisPreferenceExtractor {
       }
     }
 
-    logger.info(`[RedisPreferenceExtractor] Found ${subscriberIds.length} subscriber(s) to extract.`);
+    logger.info(
+      `[RedisPreferenceExtractor] Found ${subscriberIds.length} subscriber(s) to extract.`,
+    );
 
     const rawRecords: V1RedisSubscriberData[] = [];
     for (const userId of subscriberIds) {
@@ -92,13 +101,17 @@ export class RedisPreferenceExtractor {
         }
       } catch (err: unknown) {
         const errMsg = err instanceof Error ? err.message : String(err);
-        logger.warn(`[RedisPreferenceExtractor] Failed reading preference for user ${userId}: ${errMsg}`);
+        logger.warn(
+          `[RedisPreferenceExtractor] Failed reading preference for user ${userId}: ${errMsg}`,
+        );
       }
     }
 
     const mapped = this.mapRecords(rawRecords);
     const durationMs = Math.max(1, Date.now() - startTime);
-    logger.info(`[RedisPreferenceExtractor] Extracted and mapped ${mapped.length} records in ${ms(durationMs)}.`);
+    logger.info(
+      `[RedisPreferenceExtractor] Extracted and mapped ${mapped.length} records in ${ms(durationMs)}.`,
+    );
     return mapped;
   }
 
@@ -171,7 +184,9 @@ export class RedisPreferenceExtractor {
     let ambiguousCount = 0;
     const errors: Array<{ userId: string; error: string }> = [];
 
-    logger.info(`[RedisPreferenceExtractor] Migrating ${records.length} records to PostgreSQL in chunks of ${batchSize}...`);
+    logger.info(
+      `[RedisPreferenceExtractor] Migrating ${records.length} records to PostgreSQL in chunks of ${batchSize}...`,
+    );
 
     for (let i = 0; i < records.length; i += batchSize) {
       const chunk = records.slice(i, i + batchSize);
@@ -219,7 +234,9 @@ export class RedisPreferenceExtractor {
           failed++;
           const errMsg = err instanceof Error ? err.message : String(err);
           errors.push({ userId: rec.telegramId.toString(), error: errMsg });
-          logger.error(`[RedisPreferenceExtractor] Migration failed for user ${rec.telegramId}: ${errMsg}`);
+          logger.error(
+            `[RedisPreferenceExtractor] Migration failed for user ${rec.telegramId}: ${errMsg}`,
+          );
         }
       }
     }
@@ -240,4 +257,3 @@ export class RedisPreferenceExtractor {
     };
   }
 }
-

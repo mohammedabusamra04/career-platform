@@ -51,15 +51,10 @@ export function normalizeJob(rawJob: RawJob): Job {
     (rawJob.applicationUrl || rawJob.url || '').trim();
 
   // --- Publication Date (TASK-27.2: multi-format parser) ---
-  const pubDate = parsePublicationDate(
-    rawJob.publishedAt ?? rawJob.publicationDate,
-    scrapedAt,
-  );
+  const pubDate = parsePublicationDate(rawJob.publishedAt ?? rawJob.publicationDate, scrapedAt);
 
   // --- Description (TASK-27.1: safe HTML stripping & entity decoding) ---
-  const cleanDescription = rawJob.description
-    ? stripHtml(rawJob.description)
-    : undefined;
+  const cleanDescription = rawJob.description ? stripHtml(rawJob.description) : undefined;
 
   // --- Location (TASK-27.2: location & country standardization) ---
   const loc = normalizeLocation(rawJob.location, rawJob.remote);

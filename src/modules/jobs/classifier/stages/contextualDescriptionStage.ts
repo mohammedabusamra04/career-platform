@@ -1,9 +1,5 @@
 import { Specialization } from '../../../../shared/types/domain.types.js';
-import type {
-  IClassificationStage,
-  StageContext,
-  StageResult,
-} from '../classificationTypes.js';
+import type { IClassificationStage, StageContext, StageResult } from '../classificationTypes.js';
 import { SPECIALIZATION_TAXONOMY_RULES } from '../specializationTaxonomy.js';
 
 export class ContextualDescriptionStage implements IClassificationStage {
@@ -42,23 +38,23 @@ export class ContextualDescriptionStage implements IClassificationStage {
           Specialization.UIUX,
         ];
         if (primarySpecialization === Specialization.FULLSTACK) {
-          const distinct = sortedSpecs.slice(1).find(
-            ([spec, score]) =>
-              spec !== Specialization.FRONTEND &&
-              spec !== Specialization.BACKEND &&
-              score >= 16,
-          );
+          const distinct = sortedSpecs
+            .slice(1)
+            .find(
+              ([spec, score]) =>
+                spec !== Specialization.FRONTEND && spec !== Specialization.BACKEND && score >= 16,
+            );
           secondarySpecialization = distinct ? distinct[0] : null;
         } else if (
           nonBackendPrimaries.includes(primarySpecialization) &&
           second[0] === Specialization.BACKEND
         ) {
-          const distinct = sortedSpecs.slice(1).find(
-            ([spec, score]) =>
-              spec !== Specialization.BACKEND &&
-              spec !== primarySpecialization &&
-              score >= 16,
-          );
+          const distinct = sortedSpecs
+            .slice(1)
+            .find(
+              ([spec, score]) =>
+                spec !== Specialization.BACKEND && spec !== primarySpecialization && score >= 16,
+            );
           secondarySpecialization = distinct ? distinct[0] : null;
         } else {
           secondarySpecialization = second[0];
@@ -79,7 +75,10 @@ export class ContextualDescriptionStage implements IClassificationStage {
   /**
    * Scores job description and skills against specialization rules.
    */
-  public scoreDescription(description: string, skillsText: string = ''): Map<Specialization, number> {
+  public scoreDescription(
+    description: string,
+    skillsText: string = '',
+  ): Map<Specialization, number> {
     const scores = new Map<Specialization, number>();
 
     for (const rule of SPECIALIZATION_TAXONOMY_RULES) {
@@ -92,12 +91,16 @@ export class ContextualDescriptionStage implements IClassificationStage {
         score += skillMatches * rule.weight * 2;
 
         // Description skill occurrences
-        const descSkillMatches = (description.slice(0, 1500).match(new RegExp(rule.skillsRegex.source, 'gi')) || []).length;
+        const descSkillMatches = (
+          description.slice(0, 1500).match(new RegExp(rule.skillsRegex.source, 'gi')) || []
+        ).length;
         score += descSkillMatches * rule.weight;
       }
 
       // Title / role matches in description
-      const descTitleMatches = (description.slice(0, 1500).match(new RegExp(rule.titleRegex.source, 'gi')) || []).length;
+      const descTitleMatches = (
+        description.slice(0, 1500).match(new RegExp(rule.titleRegex.source, 'gi')) || []
+      ).length;
       score += descTitleMatches * rule.weight;
 
       if (score > 0) {

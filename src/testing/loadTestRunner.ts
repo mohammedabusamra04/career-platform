@@ -109,7 +109,8 @@ export class InMemoryDeliverySlotRepository implements IDeliverySlotRepository {
   }
 
   public injectDatabaseDrop(duration: number | string, triggerAtBatch: number = 1): void {
-    const durationMs = typeof duration === 'string' ? (ms as unknown as (v: string) => number)(duration) : duration;
+    const durationMs =
+      typeof duration === 'string' ? (ms as unknown as (v: string) => number)(duration) : duration;
     this.dbDropDurationMs = durationMs;
     this.dbDropTriggerBatch = triggerAtBatch;
     this.dbDropTriggered = false;
@@ -118,7 +119,9 @@ export class InMemoryDeliverySlotRepository implements IDeliverySlotRepository {
   public async reconnect(): Promise<void> {
     const now = this.getNow();
     if (this.dbDropUntil > now) {
-      throw new Error(`DatabaseConnectionError: Cannot reconnect - database outage active for ${Math.ceil((this.dbDropUntil - now) / 1000)}s`);
+      throw new Error(
+        `DatabaseConnectionError: Cannot reconnect - database outage active for ${Math.ceil((this.dbDropUntil - now) / 1000)}s`,
+      );
     }
     this.dbDropUntil = 0;
   }
@@ -129,16 +132,24 @@ export class InMemoryDeliverySlotRepository implements IDeliverySlotRepository {
 
   private checkDbConnection(operationName: string): void {
     const now = this.getNow();
-    if (this.dbDropTriggerBatch > 0 && !this.dbDropTriggered && this.currentBatchCount >= this.dbDropTriggerBatch) {
+    if (
+      this.dbDropTriggerBatch > 0 &&
+      !this.dbDropTriggered &&
+      this.currentBatchCount >= this.dbDropTriggerBatch
+    ) {
       this.dbDropTriggered = true;
       this.dbDropUntil = now + this.dbDropDurationMs;
       this.dbDisconnectCount++;
-      throw new Error(`DatabaseConnectionError: Connection to PostgreSQL server lost mid-run during '${operationName}' (ETIMEDOUT)`);
+      throw new Error(
+        `DatabaseConnectionError: Connection to PostgreSQL server lost mid-run during '${operationName}' (ETIMEDOUT)`,
+      );
     }
 
     if (this.dbDropUntil > now) {
       this.dbDisconnectCount++;
-      throw new Error(`DatabaseConnectionError: Database unreachable during '${operationName}' (ECONNREFUSED)`);
+      throw new Error(
+        `DatabaseConnectionError: Database unreachable during '${operationName}' (ECONNREFUSED)`,
+      );
     }
   }
 
@@ -177,10 +188,7 @@ export class InMemoryDeliverySlotRepository implements IDeliverySlotRepository {
     return { ...this.slot };
   }
 
-  public async initializeDeliveries(
-    _slotId: string,
-    _userIds: string[],
-  ): Promise<number> {
+  public async initializeDeliveries(_slotId: string, _userIds: string[]): Promise<number> {
     return this.deliveries.length;
   }
 
@@ -274,7 +282,9 @@ export class InMemoryDeliverySlotRepository implements IDeliverySlotRepository {
 
 export class LoadTestRunner {
   private readonly telegramServer: MockTelegramServer;
-  private readonly config: Required<Omit<LoadTestConfig, 'chaos'>> & { chaos?: LoadTestChaosConfig };
+  private readonly config: Required<Omit<LoadTestConfig, 'chaos'>> & {
+    chaos?: LoadTestChaosConfig;
+  };
 
   constructor(telegramServer?: MockTelegramServer, config?: LoadTestConfig) {
     this.telegramServer = telegramServer ?? new MockTelegramServer();
@@ -305,7 +315,7 @@ export class LoadTestRunner {
 
     const memorySlotRepo = new InMemoryDeliverySlotRepository(slot, deliveries);
     const mockUserRepo: IUserRepository = {
-      updateStatusById: async () => ({} as any),
+      updateStatusById: async () => ({}) as any,
     } as any;
 
     this.telegramServer.reset();
@@ -375,9 +385,7 @@ export class LoadTestRunner {
       });
     } catch (err: unknown) {
       uncaughtExceptions++;
-      logger.error(
-        `Load test run crashed: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      logger.error(`Load test run crashed: ${err instanceof Error ? err.message : String(err)}`);
       throw err;
     }
 
@@ -399,9 +407,7 @@ export class LoadTestRunner {
 
     const isStableMemory = deltaHeapMb <= 50; // Requirement: Delta <= 50MB
     const is100PercentAccurate =
-      stats.totalSent === count &&
-      stats.uniqueRecipients === count &&
-      stats.duplicateCount === 0;
+      stats.totalSent === count && stats.uniqueRecipients === count && stats.duplicateCount === 0;
 
     const isCompliantPacing = this.config.enablePacingDelay
       ? stats.maxObservedRatePerSec <= rateLimit * 1.2
@@ -410,9 +416,9 @@ export class LoadTestRunner {
     const chaosReport = this.config.chaos
       ? {
           dbDropDurationFormatted: this.config.chaos.dbDropDuration
-            ? (typeof this.config.chaos.dbDropDuration === 'string'
-                ? this.config.chaos.dbDropDuration
-                : ms(this.config.chaos.dbDropDuration))
+            ? typeof this.config.chaos.dbDropDuration === 'string'
+              ? this.config.chaos.dbDropDuration
+              : ms(this.config.chaos.dbDropDuration)
             : 'N/A',
           dbReconnectSuccess: memorySlotRepo.getDbDisconnectCount() > 0,
           telegram429FloodRecovered: (this.config.chaos.telegram429FloodCount ?? 0) > 0,
@@ -452,7 +458,8 @@ export class LoadTestRunner {
       },
       chaos: chaosReport,
       uncaughtExceptions,
-      status: isStableMemory && is100PercentAccurate && uncaughtExceptions === 0 ? 'PASSED' : 'FAILED',
+      status:
+        isStableMemory && is100PercentAccurate && uncaughtExceptions === 0 ? 'PASSED' : 'FAILED',
     };
 
     return { summary, stats, report };

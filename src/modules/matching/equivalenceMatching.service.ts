@@ -160,10 +160,7 @@ export class EquivalenceMatchingService {
     const memberResults = new Map<string, ScoredCandidateJob[]>();
 
     for (const [userId, sentJobIds] of membersSentHistories.entries()) {
-      memberResults.set(
-        userId,
-        this.personalizeForMember(rankedJobs, sentJobIds, limit),
-      );
+      memberResults.set(userId, this.personalizeForMember(rankedJobs, sentJobIds, limit));
     }
 
     return memberResults;

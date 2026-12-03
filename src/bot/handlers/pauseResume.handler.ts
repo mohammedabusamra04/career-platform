@@ -90,11 +90,15 @@ export function registerPauseResumeHandler(
 
     try {
       await userRepository.updateStatus(telegramId, UserStatus.PAUSED, pausedUntil);
-      logger.info(`[PauseResumeHandler] User ${telegramId} paused alerts for 24h until ${pausedUntil.toISOString()}`);
+      logger.info(
+        `[PauseResumeHandler] User ${telegramId} paused alerts for 24h until ${pausedUntil.toISOString()}`,
+      );
 
       await ctx.editMessageText(PAUSE_MESSAGES.paused1d[lang]);
     } catch (error) {
-      logger.error(`[PauseResumeHandler] Failed to pause user ${telegramId} for 24h: ${error instanceof Error ? error.message : String(error)}`);
+      logger.error(
+        `[PauseResumeHandler] Failed to pause user ${telegramId} for 24h: ${error instanceof Error ? error.message : String(error)}`,
+      );
       await ctx.reply(PAUSE_MESSAGES.errorSave[lang]);
     }
 
@@ -110,11 +114,15 @@ export function registerPauseResumeHandler(
 
     try {
       await userRepository.updateStatus(telegramId, UserStatus.PAUSED, pausedUntil);
-      logger.info(`[PauseResumeHandler] User ${telegramId} paused alerts for 7d until ${pausedUntil.toISOString()}`);
+      logger.info(
+        `[PauseResumeHandler] User ${telegramId} paused alerts for 7d until ${pausedUntil.toISOString()}`,
+      );
 
       await ctx.editMessageText(PAUSE_MESSAGES.paused7d[lang]);
     } catch (error) {
-      logger.error(`[PauseResumeHandler] Failed to pause user ${telegramId} for 7d: ${error instanceof Error ? error.message : String(error)}`);
+      logger.error(
+        `[PauseResumeHandler] Failed to pause user ${telegramId} for 7d: ${error instanceof Error ? error.message : String(error)}`,
+      );
       await ctx.reply(PAUSE_MESSAGES.errorSave[lang]);
     }
 
@@ -133,7 +141,9 @@ export function registerPauseResumeHandler(
 
       await ctx.editMessageText(PAUSE_MESSAGES.pausedIndefinite[lang]);
     } catch (error) {
-      logger.error(`[PauseResumeHandler] Failed to pause user ${telegramId} indefinitely: ${error instanceof Error ? error.message : String(error)}`);
+      logger.error(
+        `[PauseResumeHandler] Failed to pause user ${telegramId} indefinitely: ${error instanceof Error ? error.message : String(error)}`,
+      );
       await ctx.reply(PAUSE_MESSAGES.errorSave[lang]);
     }
 
@@ -164,7 +174,9 @@ export function registerPauseResumeHandler(
         logger.info(`[PauseResumeHandler] User ${telegramId} resumed alerts`);
         await ctx.reply(PAUSE_MESSAGES.resumed[lang]);
       } catch (error) {
-        logger.error(`[PauseResumeHandler] Failed to resume user ${telegramId}: ${error instanceof Error ? error.message : String(error)}`);
+        logger.error(
+          `[PauseResumeHandler] Failed to resume user ${telegramId}: ${error instanceof Error ? error.message : String(error)}`,
+        );
         await ctx.reply(PAUSE_MESSAGES.errorResume[lang]);
       }
     } else {

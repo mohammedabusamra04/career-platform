@@ -5,7 +5,10 @@ import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
 import { getRegionPromptMessage } from './region.handler.js';
 import { buildConfirmationKeyboard } from '../keyboards/confirmation.keyboard.js';
 import { formatSummaryCard } from './confirmation.handler.js';
-import { RegionPreference, type Specialization } from '../../modules/preferences/preference.taxonomy.js';
+import {
+  RegionPreference,
+  type Specialization,
+} from '../../modules/preferences/preference.taxonomy.js';
 import type { SupportedLanguage } from '../session.js';
 import logger from '../../shared/utils/logger.js';
 
@@ -119,7 +122,9 @@ export function registerExperienceStepHandler(bot: Bot<BotContext>): void {
           ctx.session.selectedSpecializations = user.preference.specializations as Specialization[];
         }
       } catch (err: unknown) {
-        logger.info(`[ExperienceStepHandler] preference fallback lookup: ${(err as Error).message}`);
+        logger.info(
+          `[ExperienceStepHandler] preference fallback lookup: ${(err as Error).message}`,
+        );
       }
     }
 
@@ -142,7 +147,9 @@ export function registerExperienceStepHandler(bot: Bot<BotContext>): void {
         });
         return;
       } catch (err: unknown) {
-        logger.info(`[ExperienceStepHandler] exp_step_submit editMessageText fallback: ${(err as Error).message}`);
+        logger.info(
+          `[ExperienceStepHandler] exp_step_submit editMessageText fallback: ${(err as Error).message}`,
+        );
       }
     }
 
@@ -152,4 +159,3 @@ export function registerExperienceStepHandler(bot: Bot<BotContext>): void {
     });
   });
 }
-

@@ -80,10 +80,7 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
 
     try {
       const provider = this.getProvider();
-      const rawText = await this.executeWithTimeout(
-        provider.generateText(prompt),
-        this.timeoutMs,
-      );
+      const rawText = await this.executeWithTimeout(provider.generateText(prompt), this.timeoutMs);
 
       if (!rawText || !rawText.trim()) {
         logger.warn(`[GeminiAmbiguityResolver] Empty response received for title: "${cleanTitle}"`);

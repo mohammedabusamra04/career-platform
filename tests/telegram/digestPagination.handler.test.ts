@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { BotContext } from '../../src/bot/context.js';
-import {
-  buildDigestPaginationKeyboard,
-} from '../../src/bot/keyboards/digestPagination.keyboard.js';
+import { buildDigestPaginationKeyboard } from '../../src/bot/keyboards/digestPagination.keyboard.js';
 import {
   registerDigestPaginationHandler,
   type DigestPaginationHandlerDependencies,
@@ -174,10 +172,13 @@ describe('DigestPaginationHandler (TASK-43.2)', () => {
       );
 
       // Verify delivered jobs for page 2 are recorded upon successful edit
-      expect(mockDigestService.recordDeliveredJobs).toHaveBeenCalledWith(
-        'user-uuid-1',
-        ['job-6', 'job-7', 'job-8', 'job-9', 'job-10'],
-      );
+      expect(mockDigestService.recordDeliveredJobs).toHaveBeenCalledWith('user-uuid-1', [
+        'job-6',
+        'job-7',
+        'job-8',
+        'job-9',
+        'job-10',
+      ]);
     });
 
     it('should not record delivered jobs if editMessageText fails', async () => {
@@ -229,7 +230,9 @@ describe('DigestPaginationHandler (TASK-43.2)', () => {
         from: { id: 123456789 },
         session: { language: 'ar' },
         answerCallbackQuery: vi.fn().mockResolvedValue(true),
-        editMessageText: vi.fn().mockRejectedValue(new Error('Bad Request: message is not modified')),
+        editMessageText: vi
+          .fn()
+          .mockRejectedValue(new Error('Bad Request: message is not modified')),
       } as unknown as BotContext;
 
       await expect(pageCallbackHandler(ctx)).resolves.not.toThrow();

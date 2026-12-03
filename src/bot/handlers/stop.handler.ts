@@ -24,7 +24,7 @@ export const STOP_MESSAGES = {
   },
   deleted: {
     ar: 'تم إلغاء اشتراكك وحذف بياناتك بنجاح ✅\n\nتم مسح إعدادات الـ Stack وتجريد حسابك من أي بيانات شخصية.\nلو حبيت ترجع بأي وقت مستقبلاً، ابعت /start لنبدأ من جديد.',
-    en: "Your account has been deleted successfully ✅\n\nYour stack config has been erased and personal identifiers removed.\nIf you ever want to jump back in, send /start anytime.",
+    en: 'Your account has been deleted successfully ✅\n\nYour stack config has been erased and personal identifiers removed.\nIf you ever want to jump back in, send /start anytime.',
   },
   cancelled: {
     ar: 'تم التراجع — حسابك والـ Pipeline تبعك لسا شغالين ومحميين 🛡️',
@@ -99,10 +99,14 @@ export function registerStopHandler(
         ctx.session.preferences = {};
       }
 
-      logger.info(`[StopHandler] User ${telegramId} (${user.id}) soft-deleted and preferences pruned.`);
+      logger.info(
+        `[StopHandler] User ${telegramId} (${user.id}) soft-deleted and preferences pruned.`,
+      );
       await ctx.editMessageText(STOP_MESSAGES.deleted[lang]);
     } catch (error) {
-      logger.error(`[StopHandler] Failed to delete user ${telegramId}: ${error instanceof Error ? error.message : String(error)}`);
+      logger.error(
+        `[StopHandler] Failed to delete user ${telegramId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
       await ctx.reply(STOP_MESSAGES.errorDelete[lang]);
     }
 

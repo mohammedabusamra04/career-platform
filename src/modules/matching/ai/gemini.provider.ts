@@ -4,11 +4,7 @@ import env from '../../../config/env.js';
 import logger from '../../../shared/utils/logger.js';
 import type { AIProvider } from './aiProvider.interface.js';
 import { AIProviderError } from './aiProvider.error.js';
-import type {
-  JobAnalysisResult,
-  MatchingInput,
-  MatchingResult,
-} from '../matching.types.js';
+import type { JobAnalysisResult, MatchingInput, MatchingResult } from '../matching.types.js';
 import type { Job } from '../../jobs/job.types.js';
 import { WorkType } from '../../../shared/types/job.js';
 
@@ -63,10 +59,7 @@ export class GeminiProvider implements AIProvider {
    * anchor the chain as the workhorse fallback; Flash is tried first for
    * quality.
    */
-  private readonly modelNames: string[] = [
-    'gemini-3.6-flash',
-    'gemini-3.8-flash',
-  ];
+  private readonly modelNames: string[] = ['gemini-3.6-flash', 'gemini-3.8-flash'];
 
   /**
    * Every (API key × model) combination, in fallback order: all models
@@ -332,9 +325,7 @@ Rules:
       }
 
       throw new AIProviderError(
-        `Failed to analyze job: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
+        `Failed to analyze job: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
 
@@ -358,9 +349,7 @@ Rules:
    * unavailable do we throw a `skipped` error, which the pipeline
    * treats as "continue without analysis" rather than a hard failure.
    */
-  private async generateWithFallback(
-    prompt: string,
-  ): Promise<{ text: string | undefined }> {
+  private async generateWithFallback(prompt: string): Promise<{ text: string | undefined }> {
     let lastSkipReason = 'unavailable';
 
     for (const slot of this.slots) {
@@ -385,13 +374,10 @@ Rules:
       }
     }
 
-    throw new AIProviderError(
-      `All Gemini keys/models unavailable (${lastSkipReason})`,
-      {
-        skipped: true,
-        reason: lastSkipReason,
-      },
-    );
+    throw new AIProviderError(`All Gemini keys/models unavailable (${lastSkipReason})`, {
+      skipped: true,
+      reason: lastSkipReason,
+    });
   }
 
   private circuitKey(slot: Slot): string {
@@ -404,19 +390,17 @@ Rules:
   }
 
   msUntilAvailable(): number {
-  const now = Date.now();
-  return Math.min(
-    ...this.slots.map((s) => {
-      const c = this.circuits.get(this.circuitKey(s));
-      return c ? Math.max(0, c.unavailableUntil - now) : 0;
-    }),
-  );
-}
+    const now = Date.now();
+    return Math.min(
+      ...this.slots.map((s) => {
+        const c = this.circuits.get(this.circuitKey(s));
+        return c ? Math.max(0, c.unavailableUntil - now) : 0;
+      }),
+    );
+  }
 
   public hasAvailableSlot(): boolean {
-    return this.slots.some((slot) =>
-      this.isAvailable(this.circuitKey(slot)),
-    );
+    return this.slots.some((slot) => this.isAvailable(this.circuitKey(slot)));
   }
   private circuitReason(circuitKey: string): string {
     return this.circuits.get(circuitKey)?.reason ?? 'unavailable';
@@ -435,9 +419,7 @@ Rules:
     const circuitKey = this.circuitKey(slot);
 
     if (this.circuits.has(circuitKey)) {
-      logger.info(
-        `Gemini key #${slot.keyIndex} / model ${slot.model} recovered; circuit closed.`,
-      );
+      logger.info(`Gemini key #${slot.keyIndex} / model ${slot.model} recovered; circuit closed.`);
       this.circuits.delete(circuitKey);
     }
   }
@@ -512,11 +494,7 @@ Rules:
             `Gemini daily quota exhausted for key #${slot.keyIndex} / model ${slot.model}. Opening circuit.`,
           );
 
-          this.openCircuit(
-            slot,
-            GeminiProvider.DAILY_QUOTA_COOLDOWN_MS,
-            'daily-quota-exhausted',
-          );
+          this.openCircuit(slot, GeminiProvider.DAILY_QUOTA_COOLDOWN_MS, 'daily-quota-exhausted');
 
           throw new AIProviderError('Gemini daily quota exhausted', {
             skipped: true,
@@ -531,15 +509,9 @@ Rules:
           status === 401;
 
         if (isInvalidKey) {
-          logger.warn(
-            `Gemini API key #${slot.keyIndex} is invalid. Opening circuit.`,
-          );
+          logger.warn(`Gemini API key #${slot.keyIndex} is invalid. Opening circuit.`);
 
-          this.openCircuit(
-            slot,
-            GeminiProvider.DAILY_QUOTA_COOLDOWN_MS,
-            'invalid-api-key',
-          );
+          this.openCircuit(slot, GeminiProvider.DAILY_QUOTA_COOLDOWN_MS, 'invalid-api-key');
 
           throw new AIProviderError('Gemini API key invalid', {
             skipped: true,
@@ -682,7 +654,9 @@ Rules:
     try {
       parsed = JSON.parse(cleaned);
     } catch (err: unknown) {
-      throw new AIProviderError(`AI returned invalid JSON for job analysis: ${(err as Error).message}`);
+      throw new AIProviderError(
+        `AI returned invalid JSON for job analysis: ${(err as Error).message}`,
+      );
     }
 
     if (typeof parsed !== 'object' || parsed === null) {

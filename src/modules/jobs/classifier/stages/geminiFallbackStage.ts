@@ -4,17 +4,13 @@ import type {
   StageResult,
   AmbiguityResolver,
 } from '../classificationTypes.js';
-import {
-  geminiAmbiguityResolver,
-} from '../geminiAmbiguity.resolver.js';
+import { geminiAmbiguityResolver } from '../geminiAmbiguity.resolver.js';
 import logger from '../../../../shared/utils/logger.js';
 
 export class GeminiFallbackStage implements IClassificationStage {
   public readonly name = 'GEMINI_FALLBACK';
 
-  constructor(
-    private readonly resolver: AmbiguityResolver = geminiAmbiguityResolver,
-  ) {}
+  constructor(private readonly resolver: AmbiguityResolver = geminiAmbiguityResolver) {}
 
   public async execute(context: StageContext): Promise<StageResult | null> {
     try {

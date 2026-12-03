@@ -48,6 +48,7 @@ DeployMe runs 24/7 in production on Render. No local setup is required to test t
 Job seekers spend hours each week checking fragmented boards, running into duplicate postings, expired links, and roles whose titles don't match their actual requirements.
 
 DeployMe automates this workflow through a deterministic-first pipeline:
+
 1. **Collects** listings from 13 global and regional sources (plus a free Gmail Job Alerts ingestion webhook for LinkedIn).
 2. **Enriches & Verifies** short listings via a bounded 40KB streaming JSON-LD (`JobPosting`) reader and rejects dead links (`404`/`410`, soft-404s, WAF blocks, and postings older than 21 days).
 3. **Deduplicates** cross-board listings via SHA-256 fingerprinting and semantic keys.
@@ -90,42 +91,47 @@ DeployMe automates this workflow through a deterministic-first pipeline:
 ## Key Engineering Highlights
 
 ### 1. PostgreSQL as Source of Truth + Graceful Redis Cache
+
 - **PostgreSQL (Prisma ORM)** stores users, preferences, active jobs, delivery slots, and `SentJob` history, and enforces distributed mutual exclusion via native advisory locks (`pg_try_advisory_lock`).
 - **Redis** acts strictly as an optional performance cache (Gemini analysis results, link-liveness checks, rate-limiting keys). If Redis is unavailable, `RedisAdapter` degrades gracefully to cache-free mode with warning logs without crashing the server or pipeline.
 
 ### 2. 4-Stage Classification Pipeline & Title Conflict Arbitration
+
 Job classification is structured as a decoupled `Chain of Responsibility` pipeline over pure TypeScript domain types (isolated from Prisma):
+
 1. **Negative Exclusion:** Filters out non-engineering roles (recruiting, sales, marketing, IT service/help desk).
 2. **Title Role Lock & Conflict Arbitration:** Locks clear titles (`Laravel`, `Frontend`) immediately, and arbitrates compound titles (e.g., `Data Platform Engineer` vs `AI Platform Engineer`) against description/skill evidence instead of relying on hardcoded title lists.
 3. **Contextual Description Scoring:** Evaluates full descriptions and exclusive tools when titles are ambiguous, preventing generic keywords (`testing`, `Docker`, `Python`) from misclassifying roles.
 4. **Gemini Fallback:** Invoked only for unresolved roles, using multi-key rotation, token-bucket rate limiting, and circuit breakers.
 
 ### 3. Fast Streaming Enrichment & Dead-Link Filtering
+
 - For sources that return only titles or short snippets, `JobDetailEnricher` streams the first ~40KB of HTML with bounded concurrency to extract Schema.org `JobPosting` JSON-LD metadata.
 - `LinkLivenessVerifier` filters out `404`/`410` responses, WAF blocks, and expired soft-404 pages before jobs reach subscribers.
 
 ### 4. Analyze-Once & Equivalence Matching
+
 Each unique job is analyzed once per cycle, and subscribers sharing identical preference hashes (`EquivalenceMatching`) are evaluated as a group rather than running redundant per-user scoring loops.
 
 ---
 
 ## Supported Job Sources
 
-| Source | Region | Type | Integration |
-|---|---|---|---|
-| **LinkedIn** | Global | Full-time & Remote Tech | Free Gmail Alerts Ingestion + JSearch/Firecrawl fallback |
-| **We Work Remotely** | Worldwide | Remote Tech | RSS Feed |
-| **Remotive** | Worldwide | Remote Tech | REST API |
-| **Arbeitnow** | Europe / Worldwide | Tech & Engineering | REST API |
-| **Adzuna** | Global / UK / US | Broad Tech Listings | Official API |
-| **Jooble** | Worldwide | Aggregate Tech Index | Official API |
-| **Bayt** | MENA / Gulf | Enterprise Tech | HTML Scraper |
-| **Wuzzuf** | Egypt / MENA | Software & Tech | HTML Scraper |
-| **Forasna** | Egypt / MENA | Tech & General | HTML Scraper |
-| **Tanqeeb** | MENA / Gulf | Tech & Corporate | HTML Scraper |
-| **Naukrigulf** | Gulf Region | Tech & Engineering | HTML Scraper |
-| **Baeed** | Arab World | Remote Arabic Tech | HTML Scraper |
-| **Mostaql** | Arab World | Freelance Projects | HTML Scraper |
+| Source               | Region             | Type                    | Integration                                              |
+| -------------------- | ------------------ | ----------------------- | -------------------------------------------------------- |
+| **LinkedIn**         | Global             | Full-time & Remote Tech | Free Gmail Alerts Ingestion + JSearch/Firecrawl fallback |
+| **We Work Remotely** | Worldwide          | Remote Tech             | RSS Feed                                                 |
+| **Remotive**         | Worldwide          | Remote Tech             | REST API                                                 |
+| **Arbeitnow**        | Europe / Worldwide | Tech & Engineering      | REST API                                                 |
+| **Adzuna**           | Global / UK / US   | Broad Tech Listings     | Official API                                             |
+| **Jooble**           | Worldwide          | Aggregate Tech Index    | Official API                                             |
+| **Bayt**             | MENA / Gulf        | Enterprise Tech         | HTML Scraper                                             |
+| **Wuzzuf**           | Egypt / MENA       | Software & Tech         | HTML Scraper                                             |
+| **Forasna**          | Egypt / MENA       | Tech & General          | HTML Scraper                                             |
+| **Tanqeeb**          | MENA / Gulf        | Tech & Corporate        | HTML Scraper                                             |
+| **Naukrigulf**       | Gulf Region        | Tech & Engineering      | HTML Scraper                                             |
+| **Baeed**            | Arab World         | Remote Arabic Tech      | HTML Scraper                                             |
+| **Mostaql**          | Arab World         | Freelance Projects      | HTML Scraper                                             |
 
 ---
 

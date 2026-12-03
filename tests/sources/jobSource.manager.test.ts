@@ -122,9 +122,11 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
 
       const hangingSource: JobSource = {
         type: JobSourceType.ADZUNA,
-        fetchJobs: vi.fn().mockImplementation(
-          () => new Promise((resolve) => setTimeout(() => resolve([dummyJob2]), 200)),
-        ),
+        fetchJobs: vi
+          .fn()
+          .mockImplementation(
+            () => new Promise((resolve) => setTimeout(() => resolve([dummyJob2]), 200)),
+          ),
       };
 
       // Set timeout to 50ms for test execution speed
@@ -134,7 +136,9 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
       expect(jobs).toEqual([dummyJob1]);
       expect(manager.getLastFailedSources()).toEqual([JobSourceType.ADZUNA]);
 
-      const adzunaTelemetry = manager.getLastTelemetry().find((t) => t.source === JobSourceType.ADZUNA);
+      const adzunaTelemetry = manager
+        .getLastTelemetry()
+        .find((t) => t.source === JobSourceType.ADZUNA);
       expect(adzunaTelemetry?.status).toBe('timeout');
       expect(adzunaTelemetry?.error).toContain('Request timed out after 50ms');
     });

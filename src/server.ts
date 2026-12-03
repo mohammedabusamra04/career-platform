@@ -4,10 +4,7 @@ import { connectRedis } from './config/redis.js';
 import redisClient from './config/redis.js';
 import env from './config/env.js';
 import { prisma } from './shared/database/prisma.service.js';
-import {
-  scheduledDigestRunner,
-  missedSlotWatchdogService,
-} from './config/services.js';
+import { scheduledDigestRunner, missedSlotWatchdogService } from './config/services.js';
 
 import logger from './shared/utils/logger.js';
 

@@ -26,15 +26,8 @@ export const VALID_TRANSITIONS: Record<UserStatus, readonly UserStatus[]> = {
     UserStatus.BLOCKED,
     UserStatus.DELETED,
   ],
-  [UserStatus.BLOCKED]: [
-    UserStatus.ACTIVE,
-    UserStatus.DELETED,
-    UserStatus.BLOCKED,
-  ],
-  [UserStatus.DELETED]: [
-    UserStatus.ACTIVE,
-    UserStatus.DELETED,
-  ],
+  [UserStatus.BLOCKED]: [UserStatus.ACTIVE, UserStatus.DELETED, UserStatus.BLOCKED],
+  [UserStatus.DELETED]: [UserStatus.ACTIVE, UserStatus.DELETED],
 };
 
 /**

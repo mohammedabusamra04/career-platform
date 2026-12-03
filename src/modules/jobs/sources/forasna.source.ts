@@ -58,13 +58,10 @@ export class ForasnaJobSource extends BaseJobSource {
       }
 
       const company =
-        $(el).find('[class*="company"], .employer-name').first().text().trim() ||
-        'فرصنا Employer';
+        $(el).find('[class*="company"], .employer-name').first().text().trim() || 'فرصنا Employer';
 
       const location =
-        $(el).find('[class*="location"]').first().text().trim() ||
-        query.location ||
-        'Egypt';
+        $(el).find('[class*="location"]').first().text().trim() || query.location || 'Egypt';
 
       if (!title || !link) {
         return;

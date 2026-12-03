@@ -77,9 +77,7 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
       const job: ScorableJob = {
         primarySpecialization: Specialization.DATA,
       };
-      const score = calculator.calculateSpecializationScore(job, [
-        Specialization.DATA,
-      ]);
+      const score = calculator.calculateSpecializationScore(job, [Specialization.DATA]);
       expect(score).toBe(50);
     });
 
@@ -88,9 +86,7 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
         primarySpecialization: Specialization.AI_ENGINEER,
         secondarySpecialization: Specialization.DATA,
       };
-      const score = calculator.calculateSpecializationScore(job, [
-        Specialization.DATA,
-      ]);
+      const score = calculator.calculateSpecializationScore(job, [Specialization.DATA]);
       expect(score).toBe(30);
     });
 
@@ -111,9 +107,7 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
         primarySpecialization: Specialization.FRONTEND,
         secondarySpecialization: Specialization.UIUX,
       };
-      const score = calculator.calculateSpecializationScore(job, [
-        Specialization.BACKEND,
-      ]);
+      const score = calculator.calculateSpecializationScore(job, [Specialization.BACKEND]);
       expect(score).toBe(0);
     });
   });
@@ -235,9 +229,18 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
 
   describe('Direct Company ATS Source (+5 vs 0)', () => {
     it('awards +5 points when source is direct ATS', () => {
-      const leverJob: ScorableJob = { primarySpecialization: Specialization.BACKEND, source: 'lever' };
-      const ghJob: ScorableJob = { primarySpecialization: Specialization.BACKEND, source: 'greenhouse' };
-      const workableJob: ScorableJob = { primarySpecialization: Specialization.BACKEND, source: 'workable' };
+      const leverJob: ScorableJob = {
+        primarySpecialization: Specialization.BACKEND,
+        source: 'lever',
+      };
+      const ghJob: ScorableJob = {
+        primarySpecialization: Specialization.BACKEND,
+        source: 'greenhouse',
+      };
+      const workableJob: ScorableJob = {
+        primarySpecialization: Specialization.BACKEND,
+        source: 'workable',
+      };
 
       expect(calculator.calculateAtsScore(leverJob)).toBe(5);
       expect(calculator.calculateAtsScore(ghJob)).toBe(5);
@@ -345,4 +348,3 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
     });
   });
 });
-

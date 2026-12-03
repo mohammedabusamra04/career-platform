@@ -4,7 +4,9 @@ import logger from '../shared/utils/logger.js';
 import ms from 'ms';
 
 async function run(): Promise<void> {
-  logger.info('Starting TASK-47.2: Chaos Engineering & Fault Injection Test (10s DB Drop + 50 Telegram 429s)...');
+  logger.info(
+    'Starting TASK-47.2: Chaos Engineering & Fault Injection Test (10s DB Drop + 50 Telegram 429s)...',
+  );
 
   const telegramServer = new MockTelegramServer();
 
@@ -49,7 +51,8 @@ async function run(): Promise<void> {
 }
 
 run().catch((err: unknown) => {
-  logger.error(`Fatal chaos test runner error: ${err instanceof Error ? err.message : String(err)}`);
+  logger.error(
+    `Fatal chaos test runner error: ${err instanceof Error ? err.message : String(err)}`,
+  );
   process.exit(1);
 });
-

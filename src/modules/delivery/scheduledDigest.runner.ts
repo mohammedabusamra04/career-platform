@@ -70,19 +70,18 @@ export class ScheduledDigestRunner {
   private lastRunDate: Date | null = null;
   private lastExecutedSlotKey: string | null = null;
 
-  constructor(
-    deps?: ScheduledDigestRunnerDependencies,
-    config?: ScheduledDigestRunnerConfig,
-  ) {
+  constructor(deps?: ScheduledDigestRunnerDependencies, config?: ScheduledDigestRunnerConfig) {
     const db = deps?.db ?? defaultPrisma;
     this.deliverySlotRepo = deps?.deliverySlotRepository ?? new PrismaDeliverySlotRepository(db);
     this.userRepo = deps?.userRepository ?? new PrismaUserRepository(db);
     this.advisoryLock = deps?.advisoryLockService ?? new AdvisoryLockService(db);
-    this.dispatcher = deps?.dispatcher ?? new ChunkedCursorDispatcher({
-      deliverySlotRepository: this.deliverySlotRepo,
-      userRepository: this.userRepo,
-      db,
-    });
+    this.dispatcher =
+      deps?.dispatcher ??
+      new ChunkedCursorDispatcher({
+        deliverySlotRepository: this.deliverySlotRepo,
+        userRepository: this.userRepo,
+        db,
+      });
 
     this.timezone = this.validateTimezone(config?.timezone ?? env.timezone);
     this.dispatchTime = config?.dispatchTime ?? env.dailyDigestTime;
@@ -130,9 +129,7 @@ export class ScheduledDigestRunner {
    * 3. Checks existing DeliverySlot record for idempotency.
    * 4. Queries active recipients and creates/persists DeliverySlot with PENDING status.
    */
-  public async executeScheduledSlot(
-    targetTime?: Date,
-  ): Promise<ScheduledSlotExecutionResult> {
+  public async executeScheduledSlot(targetTime?: Date): Promise<ScheduledSlotExecutionResult> {
     const scheduledDate = targetTime ?? new Date();
     const slotKey = this.generateSlotKey(scheduledDate);
 
@@ -290,16 +287,21 @@ export class ScheduledDigestRunner {
   private scheduleStartupRecovery(attempt: number = 1): void {
     if (!this.isRunning || attempt > 3) return;
 
-    this.recoveryTimeoutId = setTimeout(() => {
-      void (async () => {
-        try {
-          await this.recoverUnfinishedSlots();
-        } catch (err: unknown) {
-          const errMsg = err instanceof Error ? err.message : String(err);
-          logger.error(`[ScheduledDigestRunner] Error during crash recovery on startup: ${errMsg}`);
-        }
-      })();
-    }, attempt === 1 ? 0 : 5000);
+    this.recoveryTimeoutId = setTimeout(
+      () => {
+        void (async () => {
+          try {
+            await this.recoverUnfinishedSlots();
+          } catch (err: unknown) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            logger.error(
+              `[ScheduledDigestRunner] Error during crash recovery on startup: ${errMsg}`,
+            );
+          }
+        })();
+      },
+      attempt === 1 ? 0 : 5000,
+    );
   }
 
   private scheduleNext(): void {

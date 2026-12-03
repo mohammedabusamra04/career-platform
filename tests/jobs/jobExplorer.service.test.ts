@@ -28,7 +28,9 @@ describe('JobExplorerService (TASK-44.1)', () => {
 
       // Ensure all 5 templates are unique and formatted properly
       expect(seen.size).toBe(ARABIC_HEADER_TEMPLATES.length);
-      expect(formatJobsHeader(count, 'ar', 0)).toContain('وجدنا 47 وظيفة نشطة تناسب تخصصاتك!🎯' ? '47' : '47');
+      expect(formatJobsHeader(count, 'ar', 0)).toContain(
+        'وجدنا 47 وظيفة نشطة تناسب تخصصاتك!🎯' ? '47' : '47',
+      );
     });
 
     it('should return diverse English header templates', () => {
@@ -42,7 +44,9 @@ describe('JobExplorerService (TASK-44.1)', () => {
       }
 
       expect(seen.size).toBe(ENGLISH_HEADER_TEMPLATES.length);
-      expect(formatJobsHeader(count, 'en', 0)).toContain('We found 25 active jobs matching your preferences!');
+      expect(formatJobsHeader(count, 'en', 0)).toContain(
+        'We found 25 active jobs matching your preferences!',
+      );
     });
 
     it('should return localized empty state headers when count is 0', () => {
@@ -236,10 +240,7 @@ describe('JobExplorerService (TASK-44.1)', () => {
       // Verify Prisma query was instructed to order by publishedAt DESC, id DESC
       expect(mockPrisma.job.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          orderBy: [
-            { publishedAt: 'desc' },
-            { id: 'desc' },
-          ],
+          orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
         }),
       );
 
@@ -496,4 +497,3 @@ describe('JobExplorerService (TASK-44.1)', () => {
     });
   });
 });
-

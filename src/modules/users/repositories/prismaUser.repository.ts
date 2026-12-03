@@ -1,11 +1,7 @@
 import type { PrismaClient, User as PrismaUserRecord } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.service.js';
 import type { IUserRepository } from './user.repository.interface.js';
-import {
-  UserStatus,
-  type User,
-  type CreateUserInput,
-} from '../user.types.js';
+import { UserStatus, type User, type CreateUserInput } from '../user.types.js';
 import { assertValidTransition } from '../user.stateMachine.js';
 
 export class PrismaUserRepository implements IUserRepository {

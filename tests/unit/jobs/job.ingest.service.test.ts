@@ -76,7 +76,8 @@ describe('JobCollectionService.ingestJobs (LinkedIn Email Alerts Pipeline)', () 
         company: 'Stripe',
         location: 'Remote, Worldwide',
         url: 'https://www.linkedin.com/jobs/view/1234567890?utm_source=email&utm_campaign=alert',
-        description: '<p>Looking for a Senior Backend Developer proficient in TypeScript and Postgres.</p>',
+        description:
+          '<p>Looking for a Senior Backend Developer proficient in TypeScript and Postgres.</p>',
         publishedAt: new Date().toISOString(),
       },
     ];
@@ -140,7 +141,9 @@ describe('JobCollectionService.ingestJobs (LinkedIn Email Alerts Pipeline)', () 
     // Mock dedupe service dropping 1 duplicate
     vi.mocked(mockDedupeService.deduplicate).mockImplementationOnce(async (jobs) => ({
       uniqueJobs: [jobs[0]],
-      duplicateJobs: [{ duplicateOf: 'key1', job: jobs[1], reason: 'identical_fingerprint' } as any],
+      duplicateJobs: [
+        { duplicateOf: 'key1', job: jobs[1], reason: 'identical_fingerprint' } as any,
+      ],
     }));
 
     const result = await service.ingestJobs(rawJobs);
@@ -153,4 +156,3 @@ describe('JobCollectionService.ingestJobs (LinkedIn Email Alerts Pipeline)', () 
     expect(mockJobRepo.upsertJobWithResult).toHaveBeenCalledTimes(1);
   });
 });
-

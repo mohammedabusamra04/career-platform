@@ -74,20 +74,13 @@ export class NaukrigulfJobSource extends BaseJobSource {
           .trim() || 'Gulf Employer';
 
       const location =
-        $(el)
-          .find('.location, .loc, span[class*="loc"], .exp-loc')
-          .first()
-          .text()
-          .trim() ||
+        $(el).find('.location, .loc, span[class*="loc"], .exp-loc').first().text().trim() ||
         query?.location ||
         'Gulf Region / Middle East';
 
       const description =
-        $(el)
-          .find('.job-desc, .desc, p, .snippet')
-          .first()
-          .text()
-          .trim() || `${title} at ${company} in ${location}`;
+        $(el).find('.job-desc, .desc, p, .snippet').first().text().trim() ||
+        `${title} at ${company} in ${location}`;
 
       const isRemote =
         query?.workType === WorkType.REMOTE ||

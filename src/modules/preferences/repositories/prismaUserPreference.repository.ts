@@ -5,14 +5,8 @@ import type {
   UserPreferenceEntity,
   UserPreferenceGroup,
 } from './userPreference.repository.interface.js';
-import {
-  Specialization,
-  RegionPreference,
-} from '../preference.taxonomy.js';
-import {
-  validateUserPreferences,
-  type UserPreferenceInput,
-} from '../preference.schema.js';
+import { Specialization, RegionPreference } from '../preference.taxonomy.js';
+import { validateUserPreferences, type UserPreferenceInput } from '../preference.schema.js';
 import { computePreferenceHash } from '../preference.hasher.js';
 import { isUserEligibleForDigest } from '../../users/user.stateMachine.js';
 
@@ -30,7 +24,8 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
       where: { userId },
       update: {
         specializations: validated.specializations as PrismaUserPreferenceRecord['specializations'],
-        regionPreference: validated.regionPreference as PrismaUserPreferenceRecord['regionPreference'],
+        regionPreference:
+          validated.regionPreference as PrismaUserPreferenceRecord['regionPreference'],
         experienceLevel: validated.experienceLevel ?? null,
         workType: validated.workType ?? null,
         preferenceHash,
@@ -38,7 +33,8 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
       create: {
         userId,
         specializations: validated.specializations as PrismaUserPreferenceRecord['specializations'],
-        regionPreference: validated.regionPreference as PrismaUserPreferenceRecord['regionPreference'],
+        regionPreference:
+          validated.regionPreference as PrismaUserPreferenceRecord['regionPreference'],
         experienceLevel: validated.experienceLevel ?? null,
         workType: validated.workType ?? null,
         preferenceHash,

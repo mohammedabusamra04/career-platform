@@ -66,7 +66,8 @@ describe('normalizeJob (TASK-27.1 & TASK-27.2 Integration)', () => {
       title: 'DevOps Engineer',
       company: 'Cloud Corp',
       url: 'https://cloud.com/job/3',
-      description: '<p>Looking for <strong>AWS</strong> &amp; <em>Docker</em> expert.</p><p>Apply now!</p>',
+      description:
+        '<p>Looking for <strong>AWS</strong> &amp; <em>Docker</em> expert.</p><p>Apply now!</p>',
     });
 
     expect(job.description).not.toContain('<p>');

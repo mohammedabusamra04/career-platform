@@ -6,9 +6,11 @@ import logger from '../../../shared/utils/logger.js';
 
 export class WeWorkRemotelyJobSource extends BaseJobSource {
   public readonly type = JobSourceType.WE_WORK_REMOTELY;
-  public readonly displayName = { ar: 'وي وورك ريموتلي (We Work Remotely)', en: 'We Work Remotely' };
-  private readonly feedUrl =
-    'https://weworkremotely.com/categories/remote-programming-jobs.rss';
+  public readonly displayName = {
+    ar: 'وي وورك ريموتلي (We Work Remotely)',
+    en: 'We Work Remotely',
+  };
+  private readonly feedUrl = 'https://weworkremotely.com/categories/remote-programming-jobs.rss';
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
     try {
@@ -100,7 +102,10 @@ export class WeWorkRemotelyJobSource extends BaseJobSource {
   }
 
   private extractTag(content: string, tag: string): string {
-    const cdataRegex = new RegExp(`<${tag}>\\s*<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>\\s*<\\/${tag}>`, 'i');
+    const cdataRegex = new RegExp(
+      `<${tag}>\\s*<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>\\s*<\\/${tag}>`,
+      'i',
+    );
     const cdataMatch = cdataRegex.exec(content);
     if (cdataMatch) {
       return cdataMatch[1].trim();

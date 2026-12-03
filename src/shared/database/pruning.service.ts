@@ -163,7 +163,10 @@ export class PruningService {
       ) {
         try {
           const parsed = new URL(job.url);
-          const domain = parsed.hostname.toLowerCase().replace(/^www\./, '').split('.')[0];
+          const domain = parsed.hostname
+            .toLowerCase()
+            .replace(/^www\./, '')
+            .split('.')[0];
           await this.db.job.update({
             where: { id: job.id },
             data: { source: domain || 'other' },

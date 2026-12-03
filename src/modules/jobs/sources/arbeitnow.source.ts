@@ -64,7 +64,8 @@ export class ArbeitnowJobSource extends BaseJobSource {
         }
 
         const tagsText = Array.isArray(item.tags) ? item.tags.join(' ') : '';
-        const combined = `${item.title} ${item.company_name || ''} ${tagsText} ${item.location || ''}`.toLowerCase();
+        const combined =
+          `${item.title} ${item.company_name || ''} ${tagsText} ${item.location || ''}`.toLowerCase();
 
         return keywords.some((k) => combined.includes(k));
       });

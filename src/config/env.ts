@@ -24,12 +24,10 @@ export const envSchema = z.object({
       invalid_type_error: 'DATABASE_URL must be a string',
     })
     .min(1, 'DATABASE_URL cannot be empty')
-    .refine(
-      (val) => val.startsWith('postgresql://') || val.startsWith('postgres://'),
-      {
-        message: 'DATABASE_URL must be a valid PostgreSQL connection string starting with postgresql:// or postgres://',
-      },
-    ),
+    .refine((val) => val.startsWith('postgresql://') || val.startsWith('postgres://'), {
+      message:
+        'DATABASE_URL must be a valid PostgreSQL connection string starting with postgresql:// or postgres://',
+    }),
   DATABASE_URL_UNPOOLED: z.string().optional(),
   DATABASE_POOL_SIZE: z.coerce.number().int().positive().default(20),
   GEMINI_API_KEY: z.string().optional().default(''),

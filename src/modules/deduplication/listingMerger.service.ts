@@ -172,7 +172,7 @@ export function mergeDescription(descA?: string | null, descB?: string | null): 
 
   if (!cleanA && cleanB) return cleanB;
   if (!cleanB && cleanA) return cleanA;
-  return cleanA.length >= cleanB.length ? (descA || '') : (descB || '');
+  return cleanA.length >= cleanB.length ? descA || '' : descB || '';
 }
 
 /**
@@ -310,8 +310,14 @@ export class ListingMergerService {
     );
 
     // Source identifier defaults to the higher tier source or preserves existing
-    const existingTier = getLinkTier(existingJob.url || existingJob.applicationUrl, existingJob.source);
-    const incomingTier = getLinkTier(incomingJob.url || incomingJob.applicationUrl, incomingJob.source);
+    const existingTier = getLinkTier(
+      existingJob.url || existingJob.applicationUrl,
+      existingJob.source,
+    );
+    const incomingTier = getLinkTier(
+      incomingJob.url || incomingJob.applicationUrl,
+      incomingJob.source,
+    );
     const primarySource = incomingTier > existingTier ? incomingJob.source : existingJob.source;
 
     // 2. Longer Description

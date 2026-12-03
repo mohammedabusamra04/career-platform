@@ -121,7 +121,9 @@ export class FingerprintService {
 
       return `${protocol}//${host}${pathname}${search ? `?${search}` : ''}`;
     } catch (err: unknown) {
-      logger.debug(`[FingerprintService] URL canonicalization fallback for ${rawUrl}: ${(err as Error).message}`);
+      logger.debug(
+        `[FingerprintService] URL canonicalization fallback for ${rawUrl}: ${(err as Error).message}`,
+      );
       return rawUrl.trim().toLowerCase().replace(/\/+$/, '');
     }
   }
@@ -138,21 +140,23 @@ export class FingerprintService {
       return '';
     }
 
-    return title
-      .toLowerCase()
-      // Remove common noise tags (English & Arabic)
-      .replace(
-        /\((?:m\/f\/d|m\/w\/d|w\/m\/d|f\/m\/d|remote|hybrid|onsite|urgent|عن\s*بعد|عمل\s*عن\s*بعد|دوام\s*كامل|دوام\s*جزئي)\)/gi,
-        ' ',
-      )
-      .replace(
-        /\[(?:remote|hybrid|onsite|urgent|full-time|part-time|عن\s*بعد|عمل\s*عن\s*بعد|دوام\s*كامل|دوام\s*جزئي)\]/gi,
-        ' ',
-      )
-      .replace(/[-_–—|#/]/g, ' ')
-      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    return (
+      title
+        .toLowerCase()
+        // Remove common noise tags (English & Arabic)
+        .replace(
+          /\((?:m\/f\/d|m\/w\/d|w\/m\/d|f\/m\/d|remote|hybrid|onsite|urgent|عن\s*بعد|عمل\s*عن\s*بعد|دوام\s*كامل|دوام\s*جزئي)\)/gi,
+          ' ',
+        )
+        .replace(
+          /\[(?:remote|hybrid|onsite|urgent|full-time|part-time|عن\s*بعد|عمل\s*عن\s*بعد|دوام\s*كامل|دوام\s*جزئي)\]/gi,
+          ' ',
+        )
+        .replace(/[-_–—|#/]/g, ' ')
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    );
   }
 
   /**
@@ -214,7 +218,10 @@ export class FingerprintService {
       .replace(/(?:^|\s)(?:سينيور|خبير|أول|اول)(?:\s|$)/gi, ' خبير ')
       .replace(/(?:^|\s)(?:جونيور|مبتدئ)(?:\s|$)/gi, ' مبتدئ ')
       .replace(/(?:^|\s)(?:واجهات\s*خلفية|باك\s*اند|باكيند)(?:\s|$)/gi, ' خلفي ')
-      .replace(/(?:^|\s)(?:واجهات\s*أمامية|واجهات\s*امامية|فرونت\s*اند|فرونتيند)(?:\s|$)/gi, ' أمامي ')
+      .replace(
+        /(?:^|\s)(?:واجهات\s*أمامية|واجهات\s*امامية|فرونت\s*اند|فرونتيند)(?:\s|$)/gi,
+        ' أمامي ',
+      )
       .replace(/(?:^|\s)(?:فل\s*ستاك|شامل)(?:\s|$)/gi, ' شامل ');
 
     // 6. Clean punctuation, symbols, and collapse whitespace

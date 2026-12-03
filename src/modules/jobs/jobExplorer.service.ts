@@ -22,10 +22,7 @@ import {
   formatExperienceLevel,
   formatMatchTone,
 } from '../notifications/telegram/digestCard.formatter.js';
-import {
-  RegionPreference,
-  type Specialization,
-} from '../preferences/preference.taxonomy.js';
+import { RegionPreference, type Specialization } from '../preferences/preference.taxonomy.js';
 import { JobSourceRegistry } from './sources/jobSource.registry.js';
 import { negativeExclusionMatcher } from './classifier/negativeExclusion.matcher.js';
 import { MAX_JOB_AGE_DAYS } from './job.validator.js';
@@ -53,10 +50,7 @@ export interface JobExplorerOptions {
 }
 
 export interface IJobExplorerService {
-  getJobsForUser(
-    userId: string,
-    options?: JobExplorerOptions,
-  ): Promise<JobExplorerResult>;
+  getJobsForUser(userId: string, options?: JobExplorerOptions): Promise<JobExplorerResult>;
 }
 
 export interface ExplorerJobItem {
@@ -73,7 +67,7 @@ export interface ExplorerJobItem {
   score?: number | null;
   publishedAt?: Date | null;
   primarySpecialization?: Specialization | null;
-  secondarySpecialization?: Specialization | null;  
+  secondarySpecialization?: Specialization | null;
 }
 
 export interface JobExplorerResult {
@@ -137,11 +131,7 @@ export function buildDatabaseRegionFilter(regionPref: RegionPreference): Prisma.
 
   // INTERNATIONAL: Exclude on-site local roles restricted to Arab countries
   return {
-    OR: [
-      { remoteScope: 'WORLDWIDE' },
-      { country: { notIn: arabCountries } },
-      { country: null },
-    ],
+    OR: [{ remoteScope: 'WORLDWIDE' }, { country: { notIn: arabCountries } }, { country: null }],
   };
 }
 
@@ -157,7 +147,8 @@ export const ENGLISH_HEADER_TEMPLATES = [
   (count: number) => `🎯 **We found ${count} active jobs matching your preferences!**`,
   (count: number) => `✨ **Explore ${count} promising career opportunities tailored for you:**`,
   (count: number) => `🚀 **You have ${count} active openings ready to explore:**`,
-  (count: number) => `💼 **Handpicked ${count} active opportunities aligned with your career goals:**`,
+  (count: number) =>
+    `💼 **Handpicked ${count} active opportunities aligned with your career goals:**`,
   (count: number) => `🌟 **Here are ${count} selected opportunities matching your criteria:**`,
 ];
 
@@ -241,10 +232,7 @@ export class JobExplorerService {
       {
         status: 'ACTIVE',
         title: { notIn: ['Reset Filter', 'Manage My Jobs', 'Jobs with Salaries', 'Add Job'] },
-        OR: [
-          { primarySpecialization: { in: specs } },
-          { secondarySpecialization: { in: specs } },
-        ],
+        OR: [{ primarySpecialization: { in: specs } }, { secondarySpecialization: { in: specs } }],
         AND: [
           {
             publishedAt: { gte: cutoffDate },
@@ -279,10 +267,7 @@ export class JobExplorerService {
         scrapedAt: true,
         status: true,
       },
-      orderBy: [
-        { publishedAt: 'desc' },
-        { id: 'desc' },
-      ],
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: 250,
     });
 
@@ -415,9 +400,7 @@ export class JobExplorerService {
     const decodedCursor = decodeKeysetCursor(options?.cursor);
 
     if (decodedCursor) {
-      const cursorIndex = allMatches.findIndex(
-        (item) => item.id === decodedCursor.jobId,
-      );
+      const cursorIndex = allMatches.findIndex((item) => item.id === decodedCursor.jobId);
       if (cursorIndex !== -1) {
         startIndex = cursorIndex + 1;
       }
@@ -427,10 +410,7 @@ export class JobExplorerService {
     }
 
     const pagedJobs = allMatches.slice(startIndex, startIndex + pageSize);
-    const calculatedCurrentPage = Math.min(
-      Math.floor(startIndex / pageSize) + 1,
-      totalPages,
-    );
+    const calculatedCurrentPage = Math.min(Math.floor(startIndex / pageSize) + 1, totalPages);
 
     // Build deterministic keyset cursors for next and previous navigation
     let nextCursor: string | null = null;
@@ -441,9 +421,7 @@ export class JobExplorerService {
       const nextIndex = startIndex + pagedJobs.length;
       if (nextIndex < totalMatches) {
         const sortKey =
-          sort === 'LATEST'
-            ? lastJob.publishedAt?.toISOString() || ''
-            : lastJob.score ?? 0;
+          sort === 'LATEST' ? lastJob.publishedAt?.toISOString() || '' : (lastJob.score ?? 0);
         nextCursor = encodeKeysetCursor({
           sortKey,
           jobId: lastJob.id,
@@ -453,9 +431,7 @@ export class JobExplorerService {
       if (startIndex > 0) {
         const firstJob = pagedJobs[0];
         const sortKey =
-          sort === 'LATEST'
-            ? firstJob.publishedAt?.toISOString() || ''
-            : firstJob.score ?? 0;
+          sort === 'LATEST' ? firstJob.publishedAt?.toISOString() || '' : (firstJob.score ?? 0);
         prevCursor = encodeKeysetCursor({
           sortKey,
           jobId: firstJob.id,
@@ -533,7 +509,11 @@ export class JobExplorerService {
         const remoteLine = formatRemoteScope(job.remoteScope, job.country, job.location, lang);
         const experienceLine = formatExperienceLevel(job.experienceLevel, lang);
         const matchToneLine = formatMatchTone(job.score ?? 70, lang);
-        const platformBadge = JobSourceRegistry.formatSourceBadge(job.source, lang, targetUrl || job.url);
+        const platformBadge = JobSourceRegistry.formatSourceBadge(
+          job.source,
+          lang,
+          targetUrl || job.url,
+        );
         const platformLine = `🌐 ${escapeTelegramMarkdown(platformBadge)}`;
 
         const specMap = isArabic ? SPECIALIZATION_ARABIC_NAMES : SPECIALIZATION_ENGLISH_NAMES;

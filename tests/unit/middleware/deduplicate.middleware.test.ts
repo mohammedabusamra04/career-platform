@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { BotContext } from '../../../src/bot/context.js';
-import { deduplicateMiddleware, clearDeduplicationCache } from '../../../src/bot/middleware/deduplicate.middleware.js';
+import {
+  deduplicateMiddleware,
+  clearDeduplicationCache,
+} from '../../../src/bot/middleware/deduplicate.middleware.js';
 
 describe('DeduplicateMiddleware', () => {
   beforeEach(() => {

@@ -41,10 +41,7 @@ export interface IDeliverySlotRepository {
 
   initializeDeliveries(slotId: string, userIds: string[]): Promise<number>;
 
-  getPendingDeliveries(
-    slotId: string,
-    limit?: number,
-  ): Promise<DigestDeliveryEntity[]>;
+  getPendingDeliveries(slotId: string, limit?: number): Promise<DigestDeliveryEntity[]>;
 
   getPendingDeliveriesChunk(
     slotId: string,
@@ -59,14 +56,8 @@ export interface IDeliverySlotRepository {
     lastError?: string | null,
   ): Promise<DigestDeliveryEntity>;
 
-  updateBatchDeliveryStatus(
-    slotId: string,
-    updates: DeliveryStatusUpdate[],
-  ): Promise<void>;
+  updateBatchDeliveryStatus(slotId: string, updates: DeliveryStatusUpdate[]): Promise<void>;
 
   completeSlot(slotId: string): Promise<DeliverySlotEntity>;
-  markSlotSkippedExpired(
-    slotKey: string,
-    scheduledTime: Date,
-  ): Promise<DeliverySlotEntity>;
+  markSlotSkippedExpired(slotKey: string, scheduledTime: Date): Promise<DeliverySlotEntity>;
 }

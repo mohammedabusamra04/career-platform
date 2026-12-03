@@ -112,7 +112,9 @@ export async function callbackValidationMiddleware(
         text: toastMessage,
       });
     } catch (err: unknown) {
-      logger.warn(`[CallbackValidation] Failed answering invalid callback query: ${(err as Error).message}`);
+      logger.warn(
+        `[CallbackValidation] Failed answering invalid callback query: ${(err as Error).message}`,
+      );
     }
 
     // Halt processing: do not invoke next handler for invalid payloads
@@ -121,4 +123,3 @@ export async function callbackValidationMiddleware(
 
   return next();
 }
-

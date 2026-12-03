@@ -80,11 +80,7 @@ export class MostaqlJobSource extends BaseJobSource {
     const isUiUx =
       Boolean(query?.jobTitle) &&
       /\b(?:ui|ux|ui\/ux|design|figma)\b|تصميم|واجهات/i.test(query!.jobTitle);
-    const category = isAiMl
-      ? 'ai-machine-learning'
-      : isUiUx
-        ? 'design'
-        : 'development';
+    const category = isAiMl ? 'ai-machine-learning' : isUiUx ? 'design' : 'development';
     const keyword = query?.jobTitle?.trim() || '';
 
     const params = new URLSearchParams();

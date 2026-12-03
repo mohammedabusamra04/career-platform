@@ -1,8 +1,5 @@
 import { createHash } from 'node:crypto';
-import {
-  Specialization,
-  RegionPreference,
-} from './preference.taxonomy.js';
+import { Specialization, RegionPreference } from './preference.taxonomy.js';
 
 export interface PreferenceVectorInput {
   specializations: (Specialization | string)[];
@@ -21,9 +18,7 @@ export interface PreferenceVectorInput {
  * Pattern: "SPEC1,SPEC2|REGION|LEVEL|WORK_TYPE"
  */
 export function buildPreferenceVectorString(input: PreferenceVectorInput): string {
-  const sortedSpecs = [...input.specializations]
-    .map((s) => s.trim().toUpperCase())
-    .sort();
+  const sortedSpecs = [...input.specializations].map((s) => s.trim().toUpperCase()).sort();
 
   const region = (input.regionPreference ?? RegionPreference.BOTH).trim().toUpperCase();
   const level = input.experienceLevel ? input.experienceLevel.trim().toUpperCase() : 'ANY';

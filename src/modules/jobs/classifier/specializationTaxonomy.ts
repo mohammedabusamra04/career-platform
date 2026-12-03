@@ -1,8 +1,5 @@
 import { Specialization } from '../../../shared/types/domain.types.js';
-import type {
-  TaxonomyTokenEntry,
-  SpecializationTaxonomyRule,
-} from './classificationTypes.js';
+import type { TaxonomyTokenEntry, SpecializationTaxonomyRule } from './classificationTypes.js';
 
 /**
  * 10-Domain Specialization Taxonomy & Anti-Signal Traps Configuration.
@@ -145,14 +142,7 @@ export const SPECIALIZATION_TAXONOMY_RULES: SpecializationTaxonomyRule[] = [
       'helm',
       'ci/cd',
     ],
-    exclusiveTools: [
-      'terraform',
-      'ansible',
-      'helm',
-      'argocd',
-      'cloudformation',
-      'pulumi',
-    ],
+    exclusiveTools: ['terraform', 'ansible', 'helm', 'argocd', 'cloudformation', 'pulumi'],
     antiSignals: ['docker', 'ci/cd', 'aws', 'git', 'linux'],
     titleRegex:
       /\b(?:devops|sre|site reliability|cloud engineer|platform engineer|infrastructure|sysadmin|systems administrator|system administrator)\b/i,
@@ -299,12 +289,26 @@ export const SPECIALIZATION_TAXONOMY_RULES: SpecializationTaxonomyRule[] = [
       'مطور واجهات',
       'فرونت اند',
     ],
-    frameworks: ['react', 'vue', 'angular', 'svelte', 'next.js', 'nuxt', 'javascript', 'typescript', 'html', 'css', 'tailwind', 'lovable'],
+    frameworks: [
+      'react',
+      'vue',
+      'angular',
+      'svelte',
+      'next.js',
+      'nuxt',
+      'javascript',
+      'typescript',
+      'html',
+      'css',
+      'tailwind',
+      'lovable',
+    ],
     exclusiveTools: ['react', 'vue', 'angular', 'svelte', 'next.js', 'nuxt', 'tailwind', 'lovable'],
     antiSignals: [],
     titleRegex:
       /\b(?:frontend|front-end|front end|react developer|vue developer|angular developer|ui developer|web designer|lovable)\b/i,
-    skillsRegex: /\b(?:react|vue|angular|svelte|next\.js|nuxt|javascript|typescript|html|css|tailwind|lovable)\b/i,
+    skillsRegex:
+      /\b(?:react|vue|angular|svelte|next\.js|nuxt|javascript|typescript|html|css|tailwind|lovable)\b/i,
     weight: 8,
   },
   {
@@ -632,14 +636,20 @@ export const TAXONOMY_TOKEN_MAP: Map<string, TaxonomyTokenEntry> = new Map([
   ['ai engineer', { spec: Specialization.AI_ENGINEER, weight: 125, isDirectRole: true }],
   ['ai developer', { spec: Specialization.AI_ENGINEER, weight: 120, isDirectRole: true }],
   ['machine learning', { spec: Specialization.AI_ENGINEER, weight: 110, isDirectRole: true }],
-  ['machine learning engineer', { spec: Specialization.AI_ENGINEER, weight: 125, isDirectRole: true }],
+  [
+    'machine learning engineer',
+    { spec: Specialization.AI_ENGINEER, weight: 125, isDirectRole: true },
+  ],
   ['ml engineer', { spec: Specialization.AI_ENGINEER, weight: 120, isDirectRole: true }],
   ['deep learning', { spec: Specialization.AI_ENGINEER, weight: 105, isDirectRole: true }],
   ['nlp', { spec: Specialization.AI_ENGINEER, weight: 80, isDirectRole: false }],
   ['llm', { spec: Specialization.AI_ENGINEER, weight: 80, isDirectRole: false }],
   ['computer vision', { spec: Specialization.AI_ENGINEER, weight: 105, isDirectRole: true }],
   ['prompt engineer', { spec: Specialization.AI_ENGINEER, weight: 100, isDirectRole: true }],
-  ['artificial intelligence', { spec: Specialization.AI_ENGINEER, weight: 105, isDirectRole: true }],
+  [
+    'artificial intelligence',
+    { spec: Specialization.AI_ENGINEER, weight: 105, isDirectRole: true },
+  ],
   ['ذكاء اصطناعي', { spec: Specialization.AI_ENGINEER, weight: 115, isDirectRole: true }],
   ['تعلم الآلة', { spec: Specialization.AI_ENGINEER, weight: 110, isDirectRole: true }],
   ['تعلم عميق', { spec: Specialization.AI_ENGINEER, weight: 105, isDirectRole: true }],

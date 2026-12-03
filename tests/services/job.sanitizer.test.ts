@@ -41,13 +41,15 @@ describe('TASK-27.1: Text Sanitization & Safe HTML Stripping', () => {
     });
 
     it('decodes various named, decimal, and hex HTML entities', () => {
-      const input = 'Copyright &copy; 2026 &mdash; High&nbsp;Performance &quot;Fast&quot; &#39;Quotes&#39;';
+      const input =
+        'Copyright &copy; 2026 &mdash; High&nbsp;Performance &quot;Fast&quot; &#39;Quotes&#39;';
       const output = decodeHtmlEntities(input);
       expect(output).toBe('Copyright © 2026 — High Performance "Fast" \'Quotes\'');
     });
 
     it('safely strips dangerous <script> and <style> blocks and their content', () => {
-      const input = '<div>Hello<script>alert("XSS")</script><style>body { color: red; }</style> World!</div>';
+      const input =
+        '<div>Hello<script>alert("XSS")</script><style>body { color: red; }</style> World!</div>';
       const output = stripHtml(input);
       expect(output).toBe('Hello World!');
       expect(output).not.toContain('alert');
@@ -102,7 +104,9 @@ describe('TASK-27.1: Text Sanitization & Safe HTML Stripping', () => {
     });
 
     it('cleanUrl strips UTM parameters and validates URL', () => {
-      expect(cleanUrl('https://remotive.com/job/456?utm_source=google')).toBe('https://remotive.com/job/456');
+      expect(cleanUrl('https://remotive.com/job/456?utm_source=google')).toBe(
+        'https://remotive.com/job/456',
+      );
       expect(cleanUrl('invalid-url-string')).toBe('');
       expect(cleanUrl(undefined)).toBe('');
       expect(cleanUrl(null)).toBe('');
@@ -206,7 +210,9 @@ describe('TASK-27.2: Location & Timestamp Standardization', () => {
       expect(parsePublicationDate(undefined, fixedNow).getTime()).toBe(fixedNow.getTime());
       expect(parsePublicationDate(null, fixedNow).getTime()).toBe(fixedNow.getTime());
       expect(parsePublicationDate('', fixedNow).getTime()).toBe(fixedNow.getTime());
-      expect(parsePublicationDate('invalid-gibberish-date', fixedNow).getTime()).toBe(fixedNow.getTime());
+      expect(parsePublicationDate('invalid-gibberish-date', fixedNow).getTime()).toBe(
+        fixedNow.getTime(),
+      );
     });
   });
 

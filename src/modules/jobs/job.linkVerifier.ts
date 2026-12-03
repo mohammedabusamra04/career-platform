@@ -38,7 +38,10 @@ function hashUrl(url: string): string {
  * Normalizes HTML snippet by stripping markup and collapsing whitespace.
  */
 export function normalizeHtmlText(htmlSnippet: string): string {
-  return htmlSnippet.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return htmlSnippet
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -81,7 +84,8 @@ export async function verifyJobLinkLiveness(
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+        Accept:
+          'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.9,ar;q=0.8',
         'Sec-Ch-Ua': '"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"',
         'Sec-Ch-Ua-Mobile': '?0',
@@ -313,11 +317,7 @@ async function saveToCache(
  */
 export async function filterLiveJobs<
   T extends { url: string; applicationUrl?: string | null; title?: string },
->(
-  jobs: T[],
-  cache?: Cache | null,
-  batchSize: number = 5,
-): Promise<T[]> {
+>(jobs: T[], cache?: Cache | null, batchSize: number = 5): Promise<T[]> {
   if (!Array.isArray(jobs) || jobs.length === 0) {
     return [];
   }
@@ -354,10 +354,7 @@ export interface IJobLinkVerifier {
     cache?: Cache | ICache | null,
     batchSize?: number,
   ): Promise<T[]>;
-  verifyJobLinkLiveness(
-    url: string,
-    cache?: Cache | ICache | null,
-  ): Promise<JobLivenessResult>;
+  verifyJobLinkLiveness(url: string, cache?: Cache | ICache | null): Promise<JobLivenessResult>;
 }
 
 export class JobLinkVerifier implements IJobLinkVerifier {
@@ -378,4 +375,3 @@ export class JobLinkVerifier implements IJobLinkVerifier {
 }
 
 export const jobLinkVerifier: IJobLinkVerifier = new JobLinkVerifier();
-

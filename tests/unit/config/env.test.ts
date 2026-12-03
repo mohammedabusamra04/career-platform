@@ -32,17 +32,17 @@ describe('TASK-20.2: Zod Environment Validation for PostgreSQL', () => {
   });
 
   it('should throw an informative error when DATABASE_URL protocol is not PostgreSQL', () => {
-    expect(() =>
-      validateEnv({ DATABASE_URL: 'mysql://root:pass@localhost:3306/db' }),
-    ).toThrowError(/DATABASE_URL must be a valid PostgreSQL connection string/);
+    expect(() => validateEnv({ DATABASE_URL: 'mysql://root:pass@localhost:3306/db' })).toThrowError(
+      /DATABASE_URL must be a valid PostgreSQL connection string/,
+    );
 
-    expect(() =>
-      validateEnv({ DATABASE_URL: 'mongodb://localhost:27017/db' }),
-    ).toThrowError(/DATABASE_URL must be a valid PostgreSQL connection string/);
+    expect(() => validateEnv({ DATABASE_URL: 'mongodb://localhost:27017/db' })).toThrowError(
+      /DATABASE_URL must be a valid PostgreSQL connection string/,
+    );
 
-    expect(() =>
-      validateEnv({ DATABASE_URL: 'invalid-connection-string' }),
-    ).toThrowError(/DATABASE_URL must be a valid PostgreSQL connection string/);
+    expect(() => validateEnv({ DATABASE_URL: 'invalid-connection-string' })).toThrowError(
+      /DATABASE_URL must be a valid PostgreSQL connection string/,
+    );
   });
 
   it('should reject non-positive or non-integer DATABASE_POOL_SIZE', () => {

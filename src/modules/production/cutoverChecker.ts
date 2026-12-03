@@ -67,7 +67,10 @@ export class ProductionCutoverChecker {
     }
   }
 
-  public async checkDatabase(): Promise<{ check: CheckItemResult; stats?: CutoverReadinessReport['databaseStats'] }> {
+  public async checkDatabase(): Promise<{
+    check: CheckItemResult;
+    stats?: CutoverReadinessReport['databaseStats'];
+  }> {
     const start = Date.now();
     try {
       await this.prismaClient.connect();
@@ -206,7 +209,9 @@ export class ProductionCutoverChecker {
   }
 
   public generateMarkdownReport(report: CutoverReadinessReport): string {
-    const statusBadge = report.allPassed ? '**READY FOR ZERO-DOWNTIME CUTOVER**' : '**CUTOVER BLOCKED**';
+    const statusBadge = report.allPassed
+      ? '**READY FOR ZERO-DOWNTIME CUTOVER**'
+      : '**CUTOVER BLOCKED**';
 
     const rows = report.checks
       .map(

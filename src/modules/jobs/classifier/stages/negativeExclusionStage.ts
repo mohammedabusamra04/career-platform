@@ -1,8 +1,4 @@
-import type {
-  IClassificationStage,
-  StageContext,
-  StageResult,
-} from '../classificationTypes.js';
+import type { IClassificationStage, StageContext, StageResult } from '../classificationTypes.js';
 import {
   NegativeExclusionMatcher,
   negativeExclusionMatcher,
@@ -11,9 +7,7 @@ import {
 export class NegativeExclusionStage implements IClassificationStage {
   public readonly name = 'NEGATIVE_EXCLUSION';
 
-  constructor(
-    private readonly matcher: NegativeExclusionMatcher = negativeExclusionMatcher,
-  ) {}
+  constructor(private readonly matcher: NegativeExclusionMatcher = negativeExclusionMatcher) {}
 
   public execute(context: StageContext): StageResult | null {
     const exclusion = this.matcher.evaluate(context.title);

@@ -171,7 +171,11 @@ describe('Job Ingestion Route: POST /api/internal/jobs/ingest', () => {
 
     it('rejects requests without authorization header or api key', () => {
       mockRequest.headers = {};
-      requirePipelineAuth(mockRequest as Request, mockResponse as unknown as Response, nextFunction);
+      requirePipelineAuth(
+        mockRequest as Request,
+        mockResponse as unknown as Response,
+        nextFunction,
+      );
 
       expect(nextFunction).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -185,7 +189,11 @@ describe('Job Ingestion Route: POST /api/internal/jobs/ingest', () => {
       mockRequest.headers = {
         authorization: 'Bearer wrong_token_xyz',
       };
-      requirePipelineAuth(mockRequest as Request, mockResponse as unknown as Response, nextFunction);
+      requirePipelineAuth(
+        mockRequest as Request,
+        mockResponse as unknown as Response,
+        nextFunction,
+      );
 
       expect(nextFunction).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -199,7 +207,11 @@ describe('Job Ingestion Route: POST /api/internal/jobs/ingest', () => {
       mockRequest.headers = {
         authorization: 'Bearer test_secret_pipeline_123',
       };
-      requirePipelineAuth(mockRequest as Request, mockResponse as unknown as Response, nextFunction);
+      requirePipelineAuth(
+        mockRequest as Request,
+        mockResponse as unknown as Response,
+        nextFunction,
+      );
 
       expect(nextFunction).toHaveBeenCalledWith();
     });
@@ -209,7 +221,11 @@ describe('Job Ingestion Route: POST /api/internal/jobs/ingest', () => {
       mockRequest.headers = {
         authorization: 'Bearer custom_apps_script_bearer_token',
       };
-      requirePipelineAuth(mockRequest as Request, mockResponse as unknown as Response, nextFunction);
+      requirePipelineAuth(
+        mockRequest as Request,
+        mockResponse as unknown as Response,
+        nextFunction,
+      );
 
       expect(nextFunction).toHaveBeenCalledWith();
     });
@@ -218,7 +234,11 @@ describe('Job Ingestion Route: POST /api/internal/jobs/ingest', () => {
       mockRequest.headers = {
         'x-api-key': 'test_secret_pipeline_123',
       };
-      requirePipelineAuth(mockRequest as Request, mockResponse as unknown as Response, nextFunction);
+      requirePipelineAuth(
+        mockRequest as Request,
+        mockResponse as unknown as Response,
+        nextFunction,
+      );
 
       expect(nextFunction).toHaveBeenCalledWith();
     });

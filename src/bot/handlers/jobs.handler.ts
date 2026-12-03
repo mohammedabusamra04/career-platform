@@ -31,10 +31,7 @@ const defaultUserRepository = new PrismaUserRepository();
  * - Keyset 5 jobs per page pagination with in-place message editing.
  * - Sorting toggle between Best Match and Latest.
  */
-export function registerJobsHandler(
-  bot: Bot<BotContext>,
-  deps?: JobsHandlerDependencies,
-): void {
+export function registerJobsHandler(bot: Bot<BotContext>, deps?: JobsHandlerDependencies): void {
   const userRepo = deps?.userRepository ?? defaultUserRepository;
   const explorerService = deps?.jobExplorerService ?? defaultJobExplorerService;
 

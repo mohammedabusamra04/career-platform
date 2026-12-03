@@ -60,4 +60,3 @@ export abstract class BaseJobSource implements JobSource {
     }
   }
 }
-

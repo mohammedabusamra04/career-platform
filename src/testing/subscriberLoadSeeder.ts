@@ -1,7 +1,10 @@
 import type { PrismaClient } from '@prisma/client';
 import ms from 'ms';
 import { WorkType, ExperienceLevel } from '../shared/types/job.js';
-import type { DeliverySlotEntity, DigestDeliveryEntity } from '../modules/notifications/repositories/deliverySlot.repository.interface.js';
+import type {
+  DeliverySlotEntity,
+  DigestDeliveryEntity,
+} from '../modules/notifications/repositories/deliverySlot.repository.interface.js';
 
 export interface MockSubscriber {
   id: string;
@@ -38,12 +41,20 @@ export const SPECIALIZATION_DISTRIBUTION = [
   { name: 'backend', weight: 0.35 },
   { name: 'frontend', weight: 0.25 },
   { name: 'fullstack', weight: 0.15 },
-  { name: 'mobile', weight: 0.10 },
+  { name: 'mobile', weight: 0.1 },
   { name: 'devops', weight: 0.08 },
   { name: 'ai_ml', weight: 0.07 },
 ];
 
-export const REGIONS = ['Gaza', 'Ramallah', 'Cairo', 'Riyadh', 'Dubai', 'Amman', 'Remote Worldwide'];
+export const REGIONS = [
+  'Gaza',
+  'Ramallah',
+  'Cairo',
+  'Riyadh',
+  'Dubai',
+  'Amman',
+  'Remote Worldwide',
+];
 
 export class SubscriberLoadSeeder {
   /**
@@ -163,7 +174,12 @@ export class SubscriberLoadSeeder {
   public static async seedDatabase(
     prisma: PrismaClient,
     options?: { subscribersCount?: number; jobsCount?: number },
-  ): Promise<{ subscribersSeeded: number; jobsSeeded: number; durationMs: number; durationFormatted: string }> {
+  ): Promise<{
+    subscribersSeeded: number;
+    jobsSeeded: number;
+    durationMs: number;
+    durationFormatted: string;
+  }> {
     const startTime = Date.now();
     const subCount = options?.subscribersCount ?? 10000;
     const jobCount = options?.jobsCount ?? 1000;

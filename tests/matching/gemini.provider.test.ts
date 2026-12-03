@@ -161,14 +161,12 @@ describe('GeminiProvider', () => {
 
     const transientError = Object.assign(new Error('Overloaded'), { status: 503 });
 
-    generateContentMock
-      .mockRejectedValueOnce(transientError)
-      .mockResolvedValueOnce({
-        text: JSON.stringify({
-          score: 85,
-          reason: 'Good match after retry',
-        }),
-      });
+    generateContentMock.mockRejectedValueOnce(transientError).mockResolvedValueOnce({
+      text: JSON.stringify({
+        score: 85,
+        reason: 'Good match after retry',
+      }),
+    });
 
     const provider = new GeminiProvider();
 

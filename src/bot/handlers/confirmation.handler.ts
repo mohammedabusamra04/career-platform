@@ -5,10 +5,7 @@ import type { IUserRepository } from '../../modules/users/repositories/user.repo
 import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
 import { PrismaUserPreferenceRepository } from '../../modules/preferences/repositories/prismaUserPreference.repository.js';
-import {
-  RegionPreference,
-  Specialization,
-} from '../../modules/preferences/preference.taxonomy.js';
+import { RegionPreference, Specialization } from '../../modules/preferences/preference.taxonomy.js';
 import {
   buildSpecializationKeyboard,
   SPECIALIZATION_OPTIONS,
@@ -143,10 +140,14 @@ export function registerConfirmationHandler(
           username: ctx.from?.username || null,
         });
       }
-      if (user.status && user.status !== UserStatus.ACTIVE && typeof userRepo.updateStatusById === 'function') {
+      if (
+        user.status &&
+        user.status !== UserStatus.ACTIVE &&
+        typeof userRepo.updateStatusById === 'function'
+      ) {
         await userRepo.updateStatusById(user.id, UserStatus.ACTIVE);
       }
-      
+
       // 2. Transactionally save preferences (preserving any configured experience level)
       const existingPrefs = await prefRepo.findByUserId(user.id);
       const rawExp =
@@ -234,7 +235,9 @@ export function registerConfirmationHandler(
           }
         }
       } catch (digestErr: unknown) {
-        logger.error(`[ConfirmationHandler] First digest delivery error: ${(digestErr as Error).message}`);
+        logger.error(
+          `[ConfirmationHandler] First digest delivery error: ${(digestErr as Error).message}`,
+        );
 
         // Fallback: update placeholder so user is not stuck on "Searching..."
         if (searchingMsg && searchingMsg.message_id && ctx.chat) {
@@ -246,7 +249,9 @@ export function registerConfirmationHandler(
           try {
             await ctx.api.editMessageText(ctx.chat.id, searchingMsg.message_id, fallbackText);
           } catch (fallbackErr: unknown) {
-            logger.warn(`[ConfirmationHandler] Secondary fallback edit error: ${(fallbackErr as Error).message}`);
+            logger.warn(
+              `[ConfirmationHandler] Secondary fallback edit error: ${(fallbackErr as Error).message}`,
+            );
           }
         }
       }

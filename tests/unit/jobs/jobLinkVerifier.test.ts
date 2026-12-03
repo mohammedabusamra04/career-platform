@@ -246,7 +246,8 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
       global.fetch = vi.fn().mockResolvedValue({
         status: 403,
         ok: false,
-        text: async () => `<html><body>Generic enterprise gate without block signature</body></html>`,
+        text: async () =>
+          `<html><body>Generic enterprise gate without block signature</body></html>`,
       });
 
       const result = await verifyJobLinkLiveness('https://protected-site.com/job');
@@ -280,7 +281,9 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
     });
 
     it('rejects Adzuna tracking URLs that time out / drop connection', async () => {
-      global.fetch = vi.fn().mockRejectedValue(new Error('Connect Timeout Error (UND_ERR_CONNECT_TIMEOUT)'));
+      global.fetch = vi
+        .fn()
+        .mockRejectedValue(new Error('Connect Timeout Error (UND_ERR_CONNECT_TIMEOUT)'));
 
       const result = await verifyJobLinkLiveness(
         'https://www.adzuna.co.uk/jobs/land/ad/5973010751?se=xyz',
@@ -291,7 +294,9 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
     });
 
     it('gracefully keeps job on network timeout / fetch exception (inconclusive)', async () => {
-      global.fetch = vi.fn().mockRejectedValue(new Error('The operation was aborted due to timeout'));
+      global.fetch = vi
+        .fn()
+        .mockRejectedValue(new Error('The operation was aborted due to timeout'));
 
       const result = await verifyJobLinkLiveness('https://slow-server.com/job');
 
