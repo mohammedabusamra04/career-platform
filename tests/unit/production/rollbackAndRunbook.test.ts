@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 
 describe('TASK-49.2: RollbackManager Unit Tests (#137)', () => {
-  let mockPrisma: any;
+  let mockUserRepo: any;
   let mockRedis: any;
   let manager: RollbackManager;
   const tempTestDir = path.resolve(process.cwd(), 'backup_test_tmp');
@@ -12,10 +12,8 @@ describe('TASK-49.2: RollbackManager Unit Tests (#137)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mockPrisma = {
-      user: {
-        upsert: vi.fn().mockResolvedValue({ id: 'u_1' }),
-      },
+    mockUserRepo = {
+      create: vi.fn().mockResolvedValue({ id: 'u_1' }),
     };
 
     mockRedis = {
@@ -31,7 +29,11 @@ describe('TASK-49.2: RollbackManager Unit Tests (#137)', () => {
       fs.mkdirSync(tempTestDir, { recursive: true });
     }
 
-    manager = new RollbackManager(mockPrisma as any, mockRedis as any, tempTestDir);
+    manager = new RollbackManager({
+      userRepository: mockUserRepo,
+      redis: mockRedis,
+      customBackupDir: tempTestDir,
+    });
   });
 
   describe('listSnapshots', () => {
@@ -86,7 +88,7 @@ describe('TASK-49.2: RollbackManager Unit Tests (#137)', () => {
       expect(result.durationFormatted).toBeDefined();
       expect(mockRedis.sAdd).toHaveBeenCalledTimes(2);
       expect(mockRedis.hSet).toHaveBeenCalledTimes(2);
-      expect(mockPrisma.user.upsert).toHaveBeenCalledTimes(2);
+      expect(mockUserRepo.create).toHaveBeenCalledTimes(2);
 
       fs.unlinkSync(snapFile);
     });

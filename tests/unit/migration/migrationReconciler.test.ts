@@ -87,26 +87,24 @@ describe('TASK-48.2: MigrationReconciler Unit Tests (#135)', () => {
   });
 
   it('reconciles 100% of subscribers when Postgres data matches Redis exactly', async () => {
-    const mockPrisma = {
-      user: {
-        findMany: vi.fn().mockResolvedValue([
-          {
-            telegramId: 101n,
-            preference: { preferenceHash: 'hash101' },
-          },
-          {
-            telegramId: 102n,
-            preference: { preferenceHash: 'hash102' },
-          },
-          {
-            telegramId: 103n,
-            preference: { preferenceHash: 'hash103' },
-          },
-        ]),
-      },
+    const mockUserRepo = {
+      findUsersWithPreferenceByTelegramIds: vi.fn().mockResolvedValue([
+        {
+          telegramId: 101n,
+          preferenceHash: 'hash101',
+        },
+        {
+          telegramId: 102n,
+          preferenceHash: 'hash102',
+        },
+        {
+          telegramId: 103n,
+          preferenceHash: 'hash103',
+        },
+      ]),
     };
 
-    const reconciliation = await MigrationReconciler.reconcile(sampleRecords, mockPrisma as any);
+    const reconciliation = await MigrationReconciler.reconcile(sampleRecords, mockUserRepo as any);
 
     expect(reconciliation.isReconciled).toBe(true);
     expect(reconciliation.status).toBe('PASSED');
@@ -117,23 +115,21 @@ describe('TASK-48.2: MigrationReconciler Unit Tests (#135)', () => {
   });
 
   it('accurately detects missing users, missing preferences, and hash mismatches', async () => {
-    const mockPrisma = {
-      user: {
-        findMany: vi.fn().mockResolvedValue([
-          {
-            telegramId: 101n, // User 101: hash mismatch
-            preference: { preferenceHash: 'corrupted_hash' },
-          },
-          {
-            telegramId: 102n, // User 102: missing preference record
-            preference: null,
-          },
-          // User 103: missing entirely
-        ]),
-      },
+    const mockUserRepo = {
+      findUsersWithPreferenceByTelegramIds: vi.fn().mockResolvedValue([
+        {
+          telegramId: 101n, // User 101: hash mismatch
+          preferenceHash: 'corrupted_hash',
+        },
+        {
+          telegramId: 102n, // User 102: missing preference record
+          preferenceHash: null,
+        },
+        // User 103: missing entirely
+      ]),
     };
 
-    const reconciliation = await MigrationReconciler.reconcile(sampleRecords, mockPrisma as any);
+    const reconciliation = await MigrationReconciler.reconcile(sampleRecords, mockUserRepo as any);
 
     expect(reconciliation.isReconciled).toBe(false);
     expect(reconciliation.status).toBe('FAILED');

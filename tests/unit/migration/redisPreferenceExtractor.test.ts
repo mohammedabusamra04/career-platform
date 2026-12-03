@@ -102,14 +102,12 @@ describe('TASK-48.1: RedisPreferenceExtractor Unit Tests (#134)', () => {
     expect(parsed.timestamp).toBeDefined();
   });
 
-  it('migrates records to PostgreSQL via Prisma upserts and returns execution duration with ms', async () => {
-    const mockPrisma = {
-      user: {
-        upsert: vi.fn().mockResolvedValue({ id: 'uuid-user-1', telegramId: 1001n }),
-      },
-      userPreference: {
-        upsert: vi.fn().mockResolvedValue({ id: 'uuid-pref-1', userId: 'uuid-user-1' }),
-      },
+  it('migrates records to PostgreSQL via repository abstractions and returns execution duration with ms', async () => {
+    const mockUserRepo = {
+      create: vi.fn().mockResolvedValue({ id: 'uuid-user-1', telegramId: 1001 }),
+    };
+    const mockPrefRepo = {
+      savePreferences: vi.fn().mockResolvedValue({ id: 'uuid-pref-1', userId: 'uuid-user-1' }),
     };
 
     const sample: V1RedisSubscriberData = {
@@ -121,7 +119,10 @@ describe('TASK-48.1: RedisPreferenceExtractor Unit Tests (#134)', () => {
     };
 
     const mapped = RedisPreferenceExtractor.mapRecords([sample]);
-    const result = await RedisPreferenceExtractor.migrateToPostgres(mapped, mockPrisma as any);
+    const result = await RedisPreferenceExtractor.migrateToPostgres(mapped, {
+      userRepository: mockUserRepo as any,
+      userPreferenceRepository: mockPrefRepo as any,
+    });
 
     expect(result.totalProcessed).toBe(1);
     expect(result.successful).toBe(1);
@@ -129,7 +130,7 @@ describe('TASK-48.1: RedisPreferenceExtractor Unit Tests (#134)', () => {
     expect(result.errors).toHaveLength(0);
     expect(result.durationMs).toBeGreaterThanOrEqual(1);
     expect(result.durationFormatted).toMatch(/\d+ms/);
-    expect(mockPrisma.user.upsert).toHaveBeenCalled();
-    expect(mockPrisma.userPreference.upsert).toHaveBeenCalled();
+    expect(mockUserRepo.create).toHaveBeenCalled();
+    expect(mockPrefRepo.savePreferences).toHaveBeenCalled();
   });
 });

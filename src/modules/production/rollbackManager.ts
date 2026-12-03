@@ -1,7 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import ms from 'ms';
-import { prisma, type PrismaService } from '../../shared/database/prisma.service.js';
+import type { IUserRepository } from '../users/repositories/user.repository.interface.js';
+import { PrismaUserRepository } from '../users/repositories/prismaUser.repository.js';
+import { UserStatus } from '../users/user.types.js';
 import redisClient from '../../config/redis.js';
 import logger from '../../shared/utils/logger.js';
 
@@ -31,15 +33,21 @@ export interface RollbackExecutionResult {
   errors: string[];
 }
 
+export interface RollbackManagerDependencies {
+  userRepository?: IUserRepository;
+  redis?: typeof redisClient;
+  customBackupDir?: string;
+}
+
 export class RollbackManager {
+  private readonly userRepo: IUserRepository;
+  private readonly redis: typeof redisClient;
   private readonly backupDir: string;
 
-  constructor(
-    private readonly prismaClient: PrismaService = prisma,
-    private readonly redis = redisClient,
-    customBackupDir?: string,
-  ) {
-    this.backupDir = customBackupDir || path.resolve(process.cwd(), 'backup');
+  constructor(deps: RollbackManagerDependencies = {}) {
+    this.userRepo = deps.userRepository ?? new PrismaUserRepository();
+    this.redis = deps.redis ?? redisClient;
+    this.backupDir = deps.customBackupDir || path.resolve(process.cwd(), 'backup');
   }
 
   public listSnapshots(): SnapshotMetadata[] {
@@ -143,16 +151,10 @@ export class RollbackManager {
             }
           }
 
-          // Restore / ensure User record in PostgreSQL
-          await this.prismaClient.user.upsert({
-            where: { telegramId: telegramBigInt },
-            update: {
-              status: 'ACTIVE',
-            },
-            create: {
-              telegramId: telegramBigInt,
-              status: 'ACTIVE',
-            },
+          // Restore / ensure User record in PostgreSQL via IUserRepository
+          await this.userRepo.create({
+            telegramId: telegramBigInt,
+            status: UserStatus.ACTIVE,
           });
 
           restoredCount++;
