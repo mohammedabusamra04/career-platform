@@ -1159,3 +1159,66 @@
   - Update repository `README.md` to reflect V2 architecture, commands, and operational setup.
 - **Test Specifications:**
   - Execute a rehearsed rollback test in staging; verify V1 bot restores within 5 minutes.
+---
+
+### TASK-56: Add Render RAM Telemetry to /health & Raise JobSourceManager Timeout to 45s
+- **Labels:** `performance`, `scalability`, `milestone-m10`
+- **Issue:** #259
+- **User Story:**
+  - *As a platform operator,*
+  - *I want Render RAM telemetry exposed on `/health` and a 45s per-source timeout in `JobSourceManager`,*
+  - *So that memory pressure can be monitored and slower job sources complete background collection cycles without premature timeouts.*
+- **Detailed Acceptance Criteria:**
+  - Add `memory: { rssMb, heapUsedMb }` reading inside `buildHealthTelemetry()` in `src/app.ts`.
+  - Raise per-source timeout in `JobSourceManager` from `10000ms` to `45000ms` for background collection cycles.
+- **Test Specifications:**
+  - Unit test `buildHealthTelemetry()` to verify `memory.rssMb` and `memory.heapUsedMb` are numeric values returned in `/health`.
+  - Verify `JobSourceManager` allows up to `45000ms` per source during background collection before timing out.
+
+---
+
+### TASK-57: Expand Source Ingestion (80-100 Jobs/Source) with Early Stop & 10-Stack Coverage
+- **Labels:** `performance`, `scalability`, `sources`, `milestone-m10`
+- **Issue:** #260
+- **User Story:**
+  - *As a job seeker,*
+  - *I want the collector to ingest 80-100 jobs per source across all 10 specializations with a 48-hour early stop,*
+  - *So that I receive broader, fresher regional job coverage without wasting cycles on stale listings.*
+- **Detailed Acceptance Criteria:**
+  - Remove the `15`-job cap in `bayt.source.ts` and Arab sources to raise ingestion to `80-100` jobs (3-5 pages).
+  - Add early stop after 48 hours and split search across the 10 specializations.
+- **Test Specifications:**
+  - Unit test pagination in `bayt.source.ts` and Arab sources to confirm 3-5 pages (80-100 jobs) are fetched when available.
+  - Verify early stop halts pagination once listings older than 48 hours are reached and queries are split across all 10 specializations.
+
+---
+
+### TASK-58: Fix Silent 0-Yield Arab Sources (Wuzzuf, Forasna, Baeed, Narigulf) & Taxonomy Gaps
+- **Labels:** `sources`, `refactor`, `testing`, `milestone-m10`
+- **Issue:** #261
+- **User Story:**
+  - *As a platform maintainer,*
+  - *I want explicit HTTP/HTML diagnostics, fixed endpoints/selectors for silent 0-yield Arab sources, and complete specialization taxonomy entries,*
+  - *So that scraping failures are observable and valid jobs from Wuzzuf, Forasna, Baeed, and Narigulf are not silently dropped.*
+- **Detailed Acceptance Criteria:**
+  - Log HTTP errors and HTML length in `wuzzuf`, `forasna`, `baeed`, and `narigulf`.
+  - Point `baeed` to `/categories/remote-programming-jobs` and fix APIs/selectors for the remaining sources.
+  - Add `magento` and `application developer` to `specializationTaxonomy.ts`.
+- **Test Specifications:**
+  - Unit test `wuzzuf`, `forasna`, `baeed`, and `narigulf` parsers against fixture responses to verify non-zero yield and error/HTML-length logging on failure.
+  - Unit test `specializationTaxonomy.ts` to verify `magento` and `application developer` map to their expected specializations.
+
+---
+
+### TASK-59: Integrate Additional Free Arab Remote & Regional Job Sources (Future Expansion)
+- **Labels:** `sources`, `architecture`, `milestone-m10`
+- **Issue:** #262
+- **User Story:**
+  - *As a product owner,*
+  - *I want additional free Arab remote and regional job sources plus direct ATS portals integrated without paid aggregators,*
+  - *So that the platform expands regional remote job coverage sustainably while keeping the Internship feature deferred to a later phase.*
+- **Detailed Acceptance Criteria:**
+  - Integrate additional free Arab remote/regional job sources (`For9a`, `Akhtaboot`, `GulfTalent`, `JobMatch Palestine`, and direct ATS portals like Greenhouse/Lever) without any paid aggregators.
+  - Keep the Internship feature deferred to a later phase.
+- **Test Specifications:**
+  - Verify each new source adapter (`For9a`, `Akhtaboot`, `GulfTalent`, `JobMatch Palestine`, and direct Greenhouse/Lever ATS portals) returns normalized job records in integration tests without paid aggregator dependencies.
