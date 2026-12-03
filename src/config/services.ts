@@ -45,14 +45,20 @@ import { subscriptionService } from '../modules/subscriptions/subscription.servi
 
 import { bot } from '../bot/bot.js';
 import { advisoryLockService } from '../shared/database/advisoryLock.service.js';
+import { databaseHealthService } from '../shared/database/databaseHealth.service.js';
 import { ScheduledDigestRunner } from '../modules/delivery/scheduledDigest.runner.js';
 import { MissedSlotWatchdogService } from '../modules/delivery/missedSlotWatchdog.service.js';
+import { FirstDigestService } from '../modules/delivery/firstDigest.service.js';
+import { JobExplorerService } from '../modules/jobs/jobExplorer.service.js';
 import {
   formatDigestPageMessage,
   getTelegramDigestSendOptions,
 } from '../modules/notifications/telegram/digestCard.formatter.js';
 
-import { prisma } from '../shared/database/prisma.service.js';
+import { PrismaUserRepository } from '../modules/users/repositories/prismaUser.repository.js';
+import { PrismaUserPreferenceRepository } from '../modules/preferences/repositories/prismaUserPreference.repository.js';
+import { PrismaSentJobRepository } from '../modules/notifications/repositories/prismaSentJob.repository.js';
+import { PrismaDeliverySlotRepository } from '../modules/notifications/repositories/prismaDeliverySlot.repository.js';
 
 import {
   ChunkedCursorDispatcher,
@@ -89,6 +95,21 @@ export const fingerprintService = new FingerprintService();
 export const deduplicationService = new DeduplicationService(fingerprintService, cache);
 
 export const prismaJobRepository = new PrismaJobRepository();
+export const userRepository = new PrismaUserRepository();
+export const userPreferenceRepository = new PrismaUserPreferenceRepository();
+export const sentJobRepository = new PrismaSentJobRepository();
+export const deliverySlotRepository = new PrismaDeliverySlotRepository();
+export const databaseHealth = databaseHealthService;
+
+export const jobExplorerService = new JobExplorerService({
+  jobRepository: prismaJobRepository,
+  preferenceRepository: userPreferenceRepository,
+});
+
+export const firstDigestService = new FirstDigestService({
+  sentJobRepository,
+  jobExplorer: jobExplorerService,
+});
 
 export const jobCollectionService = new JobCollectionService(
   jobSourceManager,
@@ -126,31 +147,15 @@ export const jobNotificationScheduler = new JobNotificationScheduler(
 
 const digestSendHandler: DigestSendHandler = async (userId: string) => {
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      include: { preference: true },
-    });
-
-    const pref = user?.preference;
+    const user = await userRepository.findById(userId);
+    const pref = user ? await userPreferenceRepository.findByUserId(userId) : null;
     const specs = pref?.specializations ?? [];
     if (!user || !pref || specs.length === 0) {
       return { success: true };
     }
 
-    const sentRows = await prisma.sentJob.findMany({
-      where: { userId },
-      select: { jobId: true },
-    });
-    const sentSet = new Set(sentRows.map((r) => r.jobId));
-
-    const activeJobs = await prisma.job.findMany({
-      where: {
-        status: 'ACTIVE',
-        OR: [{ primarySpecialization: { in: specs } }, { secondarySpecialization: { in: specs } }],
-      },
-      orderBy: { publishedAt: 'desc' },
-      take: 250,
-    });
+    const sentSet = await sentJobRepository.getSentJobIdsForUser(userId);
+    const activeJobs = await prismaJobRepository.findActiveJobsForSpecializations(specs, 250);
 
     const unsentJobs = activeJobs.filter((j) => !sentSet.has(j.id));
     if (unsentJobs.length === 0) {
@@ -206,15 +211,14 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
       await bot.api.sendMessage(String(user.telegramId), message, getTelegramDigestSendOptions());
     }
 
-    await prisma.sentJob.createMany({
-      data: jobsToSend
+    await sentJobRepository.recordBatchSent(
+      jobsToSend
         .filter((job): job is typeof job & { id: string } => Boolean(job.id))
         .map((job) => ({
           userId,
           jobId: job.id,
         })),
-      skipDuplicates: true,
-    });
+    );
 
     return { success: true };
   } catch (err: unknown) {
@@ -230,13 +234,20 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
 };
 
 const chunkedDispatcher = new ChunkedCursorDispatcher({
+  deliverySlotRepository,
+  userRepository,
   sender: digestSendHandler,
 });
 
 export const scheduledDigestRunner = new ScheduledDigestRunner({
+  deliverySlotRepository,
+  userRepository,
+  advisoryLockService,
   dispatcher: chunkedDispatcher,
 });
 
 export const missedSlotWatchdogService = new MissedSlotWatchdogService({
+  deliverySlotRepository,
   scheduledRunner: scheduledDigestRunner,
+  advisoryLockService,
 });
