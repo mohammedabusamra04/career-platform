@@ -1,4 +1,5 @@
 import type { PrismaClient, Prisma, Job as PrismaJobRecord, JobStatus } from '@prisma/client';
+import ms from 'ms';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.service.js';
 import type {
   IJobRepository,
@@ -17,6 +18,28 @@ import {
 } from '../../deduplication/listingMerger.service.js';
 
 export const DEFAULT_JOB_RETENTION_DAYS = 21;
+
+const EXPLORER_JOB_SELECT = {
+  id: true,
+  title: true,
+  company: true,
+  source: true,
+  url: true,
+  applicationUrl: true,
+  location: true,
+  country: true,
+  remoteScope: true,
+  primarySpecialization: true,
+  secondarySpecialization: true,
+  experienceLevel: true,
+  workType: true,
+  publishedAt: true,
+  scrapedAt: true,
+  lastSeenAt: true,
+  status: true,
+} satisfies Prisma.JobSelect;
+
+type ProjectedExplorerJobRow = Prisma.JobGetPayload<{ select: typeof EXPLORER_JOB_SELECT }>;
 
 export class PrismaJobRepository implements IJobRepository {
   constructor(private readonly db: PrismaClient = defaultPrisma) {}
@@ -213,11 +236,12 @@ export class PrismaJobRepository implements IJobRepository {
           { secondarySpecialization: { in: specializations } },
         ],
       },
+      select: EXPLORER_JOB_SELECT,
       orderBy: { publishedAt: 'desc' },
       take: limit,
     });
 
-    return records.map((r) => this.mapToEntity(r));
+    return records.map((row) => this.mapProjectedRowToEntity(row));
   }
 
   public async findActiveJobs(filter?: JobFilter): Promise<JobEntity[]> {
@@ -318,62 +342,19 @@ export class PrismaJobRepository implements IJobRepository {
       where: {
         AND: whereConditions,
       },
-      select: {
-        id: true,
-        title: true,
-        company: true,
-        source: true,
-        url: true,
-        applicationUrl: true,
-        location: true,
-        country: true,
-        remoteScope: true,
-        primarySpecialization: true,
-        secondarySpecialization: true,
-        experienceLevel: true,
-        workType: true,
-        publishedAt: true,
-        scrapedAt: true,
-        lastSeenAt: true,
-        status: true,
-      },
+      select: EXPLORER_JOB_SELECT,
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: query.limit ?? 250,
     });
 
-    return records.map((row) => ({
-      id: row.id,
-      deduplicationKey: '',
-      semanticKey: '',
-      title: row.title,
-      company: row.company,
-      source: row.source,
-      url: row.url,
-      applicationUrl: row.applicationUrl,
-      location: row.location,
-      country: row.country,
-      remoteScope: row.remoteScope,
-      primarySpecialization: row.primarySpecialization,
-      secondarySpecialization: row.secondarySpecialization,
-      experienceLevel: row.experienceLevel,
-      workType: row.workType,
-      description: '',
-      skills: [],
-      salaryMin: null,
-      salaryMax: null,
-      currency: null,
-      publishedAt: row.publishedAt,
-      scrapedAt: row.scrapedAt,
-      lastSeenAt: row.lastSeenAt,
-      status: row.status,
-    }));
+    return records.map((row) => this.mapProjectedRowToEntity(row));
   }
 
   public async expireStaleJobs(
     retentionDays: number = DEFAULT_JOB_RETENTION_DAYS,
     now: Date = new Date(),
   ): Promise<number> {
-    const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
+    const cutoff = new Date(now.getTime() - retentionDays * ms('1d'));
 
     const result = await this.db.job.updateMany({
       where: {
@@ -418,6 +399,35 @@ export class PrismaJobRepository implements IJobRepository {
     });
 
     return this.mapToEntity(updated);
+  }
+
+  private mapProjectedRowToEntity(row: ProjectedExplorerJobRow): JobEntity {
+    return {
+      id: row.id,
+      deduplicationKey: '',
+      semanticKey: '',
+      title: row.title,
+      company: row.company,
+      source: row.source,
+      url: row.url,
+      applicationUrl: row.applicationUrl,
+      location: row.location,
+      country: row.country,
+      remoteScope: row.remoteScope,
+      primarySpecialization: row.primarySpecialization,
+      secondarySpecialization: row.secondarySpecialization,
+      experienceLevel: row.experienceLevel,
+      workType: row.workType,
+      description: '',
+      skills: [],
+      salaryMin: null,
+      salaryMax: null,
+      currency: null,
+      publishedAt: row.publishedAt,
+      scrapedAt: row.scrapedAt,
+      lastSeenAt: row.lastSeenAt,
+      status: row.status,
+    };
   }
 
   private mapToEntity(row: PrismaJobRecord): JobEntity {
