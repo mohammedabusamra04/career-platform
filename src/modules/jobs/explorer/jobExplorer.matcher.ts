@@ -1,0 +1,154 @@
+import { mapToScorableJob, type RawDatabaseJob } from '../../delivery/firstDigest.service.js';
+import { EquivalenceMatchingService } from '../../matching/equivalenceMatching.service.js';
+import {
+  ARAB_COUNTRY_CODES,
+  ARAB_SOURCES,
+  hardFilterEngine,
+} from '../../matching/hardFilter.engine.js';
+import type { RegionPreference, Specialization } from '../../preferences/preference.taxonomy.js';
+import { RegionPreference as RegionPrefEnum } from '../../preferences/preference.taxonomy.js';
+import { negativeExclusionMatcher } from '../classifier/negativeExclusion.matcher.js';
+import type { JobEntity } from '../repositories/job.repository.interface.js';
+import type { ExplorerJobItem, RegionQueryFilter } from './jobExplorer.types.js';
+
+/**
+ * Builds database-level regional eligibility filter matching hard-filter taxonomy.
+ * Applies criteria at the repository layer to prevent truncating candidate results.
+ */
+export function buildDatabaseRegionFilter(regionPref: RegionPreference): RegionQueryFilter {
+  if (regionPref === RegionPrefEnum.BOTH) {
+    return {};
+  }
+
+  const arabCountries = Array.from(ARAB_COUNTRY_CODES);
+  const arabSources = Array.from(ARAB_SOURCES);
+
+  if (regionPref === RegionPrefEnum.ARAB) {
+    return {
+      OR: [
+        { remoteScope: 'WORLDWIDE' },
+        { country: { in: arabCountries } },
+        { source: { in: arabSources } },
+      ],
+    };
+  }
+
+  // INTERNATIONAL: Exclude on-site local roles restricted to Arab countries
+  return {
+    OR: [{ remoteScope: 'WORLDWIDE' }, { country: { notIn: arabCountries } }, { country: null }],
+  };
+}
+
+/**
+ * Filters raw candidate rows by status, freshness, URL validity, negative exclusions,
+ * region, and experience compatibility, then scores them via EquivalenceMatchingService.
+ */
+export function filterAndScoreExplorerCandidates(
+  rawJobs: readonly JobEntity[],
+  params: {
+    specializations: Specialization[];
+    regionPreference: RegionPreference;
+    preferenceHash: string;
+    experienceLevel?: string | null;
+    workType?: string | null;
+    cutoffDate: Date;
+  },
+): ExplorerJobItem[] {
+  const {
+    specializations,
+    regionPreference,
+    preferenceHash,
+    experienceLevel,
+    workType,
+    cutoffDate,
+  } = params;
+
+  const regionallyFiltered = rawJobs.filter((job) => {
+    if (job.status && job.status !== 'ACTIVE') {
+      return false;
+    }
+    const jobDate = job.publishedAt ?? job.scrapedAt;
+    if (jobDate && jobDate.getTime() < cutoffDate.getTime()) {
+      return false;
+    }
+
+    return (
+      !/job_list|with-salaries|search\?|create_job|create_widget/i.test(job.url) &&
+      !negativeExclusionMatcher.evaluate(job.title).isExcluded &&
+      hardFilterEngine.isRegionCompatible(
+        {
+          id: job.id,
+          title: job.title,
+          primarySpecialization: (job.primarySpecialization as Specialization) ?? null,
+          secondarySpecialization: (job.secondarySpecialization as Specialization) ?? null,
+          remoteScope: job.remoteScope,
+          country: job.country,
+          location: job.location,
+          workType: job.workType,
+          experienceLevel: job.experienceLevel,
+        },
+        regionPreference,
+      ) &&
+      hardFilterEngine.isExperienceCompatible(
+        {
+          id: job.id,
+          title: job.title,
+          experienceLevel: job.experienceLevel,
+        },
+        experienceLevel,
+      )
+    );
+  });
+
+  if (regionallyFiltered.length === 0) {
+    return [];
+  }
+
+  const scorableJobs = regionallyFiltered.map((j) => mapToScorableJob(j as RawDatabaseJob));
+  const matcher = new EquivalenceMatchingService();
+  const scoredJobs = matcher.matchGroup(
+    {
+      preferenceHash,
+      specializations,
+      regionPreference,
+      experienceLevel: experienceLevel ?? null,
+      workType: workType ?? null,
+      userIds: [],
+    },
+    scorableJobs,
+  );
+
+  const rawJobSourceMap = new Map<string, string>();
+  for (const rj of rawJobs) {
+    if (rj.id && rj.source) {
+      rawJobSourceMap.set(rj.id, rj.source);
+    }
+  }
+
+  return scoredJobs.map((item) => {
+    const rawCompany =
+      'company' in item.job ? String((item.job as { company?: unknown }).company || '') : '';
+    const jobId = item.job.id as string;
+    const jobSource =
+      ('source' in item.job ? (item.job as { source?: string }).source : undefined) ||
+      rawJobSourceMap.get(jobId) ||
+      null;
+
+    return {
+      id: jobId,
+      title: item.job.title || 'Untitled Role',
+      company: rawCompany || 'Company',
+      source: jobSource,
+      url: item.job.url || item.job.applicationUrl || '',
+      applicationUrl: item.job.applicationUrl,
+      location: item.job.location,
+      country: item.job.country,
+      remoteScope: item.job.remoteScope,
+      experienceLevel: item.job.experienceLevel,
+      score: item.scoring.score,
+      primarySpecialization: (item.job.primarySpecialization as Specialization) ?? null,
+      secondarySpecialization: (item.job.secondarySpecialization as Specialization) ?? null,
+      publishedAt: item.job.publishedAt ?? null,
+    };
+  });
+}
