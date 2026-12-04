@@ -5,7 +5,11 @@ export const cacheKeys = {
 
   jobs: (query: string) => `jobs:${query}`,
 
+  explorerSharedJobs: (preferenceHash: string) => `explorer:jobs:${preferenceHash}`,
+
   preferences: (userId: string) => `preferences:${userId}`,
+
+  userPreference: (userId: string) => `user:preference:${userId}`,
 
   fingerprint: (fingerprint: string) => `fingerprint:${fingerprint}`,
 

@@ -161,6 +161,7 @@ export class FirstDigestService {
           explorerResult = await this.getJobExplorer().getJobsForUser(userId, {
             pageSize: 50,
             sort: 'BEST_MATCH',
+            bypassCache: true,
             preferences,
           });
         }
@@ -325,6 +326,7 @@ export class FirstDigestService {
     const explorerResult = await this.getJobExplorer().getJobsForUser(userId, {
       pageSize: 20,
       sort: 'BEST_MATCH',
+      excludeSentJobs: false,
     });
 
     if (!explorerResult.jobs || explorerResult.jobs.length === 0) {

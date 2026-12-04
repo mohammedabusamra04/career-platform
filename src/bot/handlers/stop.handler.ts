@@ -3,7 +3,7 @@ import type { BotContext } from '../context.js';
 import type { IUserRepository } from '../../modules/users/repositories/user.repository.interface.js';
 import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
-import { PrismaUserPreferenceRepository } from '../../modules/preferences/repositories/prismaUserPreference.repository.js';
+import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
 import { UserStatus } from '../../modules/users/user.types.js';
 import { buildStopKeyboard } from '../keyboards/stop.keyboard.js';
 import type { SupportedLanguage } from '../session.js';
@@ -15,7 +15,7 @@ export interface StopHandlerDependencies {
 }
 
 const defaultUserRepository = new PrismaUserRepository();
-const defaultPreferenceRepository = new PrismaUserPreferenceRepository();
+const defaultPreferenceRepository: IUserPreferenceRepository = cachedUserPreferenceRepository;
 
 export const STOP_MESSAGES = {
   warning: {

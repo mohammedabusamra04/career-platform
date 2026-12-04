@@ -3,7 +3,7 @@ import type { BotContext } from '../context.js';
 import type { IUserRepository } from '../../modules/users/repositories/user.repository.interface.js';
 import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
-import { PrismaUserPreferenceRepository } from '../../modules/preferences/repositories/prismaUserPreference.repository.js';
+import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
 import { RegionPreference, Specialization } from '../../modules/preferences/preference.taxonomy.js';
 import type { ExperienceLevel } from '../../shared/types/job.js';
 import { buildSettingsKeyboard } from '../keyboards/settings.keyboard.js';
@@ -24,7 +24,7 @@ export interface SettingsHandlerDependencies {
 }
 
 const defaultUserRepository = new PrismaUserRepository();
-const defaultPreferenceRepository = new PrismaUserPreferenceRepository();
+const defaultPreferenceRepository: IUserPreferenceRepository = cachedUserPreferenceRepository;
 
 const REGION_LABELS = {
   [RegionPreference.BOTH]: {

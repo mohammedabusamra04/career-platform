@@ -57,6 +57,7 @@ import {
 
 import { PrismaUserRepository } from '../modules/users/repositories/prismaUser.repository.js';
 import { PrismaUserPreferenceRepository } from '../modules/preferences/repositories/prismaUserPreference.repository.js';
+import { CachedUserPreferenceRepository } from '../modules/preferences/repositories/cachedUserPreference.repository.js';
 import { PrismaSentJobRepository } from '../modules/notifications/repositories/prismaSentJob.repository.js';
 import { PrismaDeliverySlotRepository } from '../modules/notifications/repositories/prismaDeliverySlot.repository.js';
 
@@ -97,13 +98,19 @@ export const deduplicationService = new DeduplicationService(fingerprintService,
 export const prismaJobRepository = new PrismaJobRepository();
 export const userRepository = new PrismaUserRepository();
 export const userPreferenceRepository = new PrismaUserPreferenceRepository();
+export const cachedUserPreferenceRepository = new CachedUserPreferenceRepository(
+  userPreferenceRepository,
+  cache,
+);
 export const sentJobRepository = new PrismaSentJobRepository();
 export const deliverySlotRepository = new PrismaDeliverySlotRepository();
 export const databaseHealth = databaseHealthService;
 
 export const jobExplorerService = new JobExplorerService({
   jobRepository: prismaJobRepository,
-  preferenceRepository: userPreferenceRepository,
+  preferenceRepository: cachedUserPreferenceRepository,
+  sentJobRepository,
+  cache,
 });
 
 export const firstDigestService = new FirstDigestService({
@@ -148,7 +155,7 @@ export const jobNotificationScheduler = new JobNotificationScheduler(
 const digestSendHandler: DigestSendHandler = async (userId: string) => {
   try {
     const user = await userRepository.findById(userId);
-    const pref = user ? await userPreferenceRepository.findByUserId(userId) : null;
+    const pref = user ? await cachedUserPreferenceRepository.findByUserId(userId) : null;
     const specs = pref?.specializations ?? [];
     if (!user || !pref || specs.length === 0) {
       return { success: true };
