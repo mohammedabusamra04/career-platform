@@ -152,4 +152,105 @@ describe('RedisAdapter', () => {
 
     await expect(cache.delete('test:key')).resolves.toBeUndefined();
   });
+
+  describe('mget and mset batching with graceful in-memory fallback (TASK-53)', () => {
+    it('should fetch multiple keys in one Redis mGet call preserving order and nulls', async () => {
+      const client = {
+        isReady: true,
+        mGet: vi
+          .fn()
+          .mockResolvedValue([JSON.stringify({ id: 1 }), null, JSON.stringify({ id: 3 })]),
+      };
+
+      const cache = new RedisAdapter(client as never);
+      const results = await cache.mget<{ id: number }>(['k1', 'k2', 'k3']);
+
+      expect(client.mGet).toHaveBeenCalledTimes(1);
+      expect(client.mGet).toHaveBeenCalledWith(['k1', 'k2', 'k3']);
+      expect(results).toEqual([{ id: 1 }, null, { id: 3 }]);
+    });
+
+    it('should return empty array for empty mget without calling Redis', async () => {
+      const client = {
+        isReady: true,
+        mGet: vi.fn(),
+      };
+
+      const cache = new RedisAdapter(client as never);
+      const results = await cache.mget([]);
+
+      expect(results).toEqual([]);
+      expect(client.mGet).not.toHaveBeenCalled();
+    });
+
+    it('should pipeline multiple sets with TTLs in one multi().execAsPipeline() round-trip', async () => {
+      const pipeline = {
+        set: vi.fn().mockReturnThis(),
+        execAsPipeline: vi.fn().mockResolvedValue(['OK', 'OK']),
+      };
+      const client = {
+        isReady: true,
+        multi: vi.fn().mockReturnValue(pipeline),
+      };
+
+      const cache = new RedisAdapter(client as never);
+      await cache.mset([
+        { key: 'job:1', value: { title: 'A' }, ttl: 3600 },
+        { key: 'job:2', value: { title: 'B' } },
+      ]);
+
+      expect(client.multi).toHaveBeenCalledTimes(1);
+      expect(pipeline.set).toHaveBeenCalledWith('job:1', JSON.stringify({ title: 'A' }), {
+        EX: 3600,
+      });
+      expect(pipeline.set).toHaveBeenCalledWith('job:2', JSON.stringify({ title: 'B' }));
+      expect(pipeline.execAsPipeline).toHaveBeenCalledTimes(1);
+    });
+
+    it('should fall back gracefully to in-memory cache when Redis is unavailable', async () => {
+      const client = {
+        isReady: false,
+        mGet: vi.fn(),
+        multi: vi.fn(),
+        get: vi.fn(),
+        set: vi.fn(),
+      };
+
+      const cache = new RedisAdapter(client as never);
+      await cache.mset([
+        { key: 'user:1:sent:fp1', value: { sent: true }, ttl: 60 },
+        { key: 'user:1:sent:fp2', value: { sent: true }, ttl: 60 },
+      ]);
+
+      const values = await cache.mget<{ sent: boolean }>([
+        'user:1:sent:fp1',
+        'user:1:sent:missing',
+        'user:1:sent:fp2',
+      ]);
+
+      expect(client.multi).not.toHaveBeenCalled();
+      expect(client.mGet).not.toHaveBeenCalled();
+      expect(values).toEqual([{ sent: true }, null, { sent: true }]);
+    });
+
+    it('should fall back to in-memory cache when Redis mGet or pipeline throws', async () => {
+      const pipeline = {
+        set: vi.fn().mockReturnThis(),
+        execAsPipeline: vi.fn().mockRejectedValue(new Error('ETIMEDOUT')),
+      };
+      const client = {
+        isReady: true,
+        multi: vi.fn().mockReturnValue(pipeline),
+        mGet: vi.fn().mockRejectedValue(new Error('ETIMEDOUT')),
+      };
+
+      const cache = new RedisAdapter(client as never);
+      await expect(
+        cache.mset([{ key: 'k:err', value: { ok: true }, ttl: 60 }]),
+      ).resolves.toBeUndefined();
+
+      const res = await cache.mget<{ ok: boolean }>(['k:err', 'k:none']);
+      expect(res).toEqual([{ ok: true }, null]);
+    });
+  });
 });
