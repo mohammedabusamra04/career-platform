@@ -9,6 +9,8 @@ describe('PreferenceService', () => {
     setIfNotExists: vi.fn(),
     get: vi.fn(),
     delete: vi.fn(),
+    mget: vi.fn().mockResolvedValue([]),
+    mset: vi.fn().mockResolvedValue(undefined),
   });
 
   it('should create valid preferences with configured defaults', () => {

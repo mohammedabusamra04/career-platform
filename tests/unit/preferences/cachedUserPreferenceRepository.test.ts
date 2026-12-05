@@ -52,6 +52,17 @@ describe('CachedUserPreferenceRepository (TASK-52)', () => {
       delete: vi.fn(async (key) => {
         backingStore.delete(key);
       }),
+      mget: vi.fn(async (keys: string[]) =>
+        keys.map((key) => {
+          const raw = backingStore.get(key);
+          return raw ? JSON.parse(raw) : null;
+        }),
+      ),
+      mset: vi.fn(async (entries) => {
+        for (const entry of entries) {
+          backingStore.set(entry.key, JSON.stringify(entry.value));
+        }
+      }),
     };
 
     cachedRepo = new CachedUserPreferenceRepository(innerRepo, mockCache);

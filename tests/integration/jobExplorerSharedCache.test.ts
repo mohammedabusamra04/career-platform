@@ -55,6 +55,18 @@ function createInMemoryJsonCache(): Cache & {
       deleteCalls.push(key);
       store.delete(key);
     },
+    async mget<T>(keys: string[]): Promise<(T | null)[]> {
+      return keys.map((key) => {
+        const entry = store.get(key);
+        return entry ? (JSON.parse(entry.value) as T) : null;
+      });
+    },
+    async mset<T>(entries: ReadonlyArray<{ key: string; value: T; ttl?: number }>): Promise<void> {
+      for (const entry of entries) {
+        setCalls.push({ key: entry.key, ttl: entry.ttl });
+        store.set(entry.key, { value: JSON.stringify(entry.value), ttl: entry.ttl });
+      }
+    },
   };
 }
 
