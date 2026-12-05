@@ -43,7 +43,14 @@ describe('TASK-51 Pipeline Stages Unit Tests', () => {
         { isSubscribed: vi.fn().mockResolvedValue(true), getSubscribedUsers: vi.fn() },
         { getPreferences: vi.fn().mockResolvedValue(samplePrefs) },
         { filterLiveJobs: vi.fn().mockResolvedValue([sampleJob]), verify: vi.fn() },
-        { set: vi.fn(), setIfNotExists: vi.fn(), get: vi.fn(), delete: vi.fn() },
+        {
+          set: vi.fn(),
+          setIfNotExists: vi.fn(),
+          get: vi.fn(),
+          delete: vi.fn(),
+          mget: vi.fn().mockResolvedValue([]),
+          mset: vi.fn().mockResolvedValue(undefined),
+        },
       );
 
       const outcome = await stage.collectForUser(42);
@@ -69,7 +76,14 @@ describe('TASK-51 Pipeline Stages Unit Tests', () => {
             .mockResolvedValueOnce(samplePrefs),
         },
         { filterLiveJobs: vi.fn().mockResolvedValue([sampleJob]), verify: vi.fn() },
-        { set: vi.fn(), setIfNotExists: vi.fn(), get: vi.fn(), delete: vi.fn() },
+        {
+          set: vi.fn(),
+          setIfNotExists: vi.fn(),
+          get: vi.fn(),
+          delete: vi.fn(),
+          mget: vi.fn().mockResolvedValue([]),
+          mset: vi.fn().mockResolvedValue(undefined),
+        },
       );
 
       const batch = await stage.collectForSubscribers([1, 2, 3]);
@@ -83,16 +97,18 @@ describe('TASK-51 Pipeline Stages Unit Tests', () => {
   });
 
   describe('PipelineCacheStage', () => {
-    it('caches unique jobs and filters/records per-user sent jobs', async () => {
+    it('caches unique jobs and filters/records per-user sent jobs via batched mset/mget', async () => {
       const cache = {
         set: vi.fn().mockResolvedValue(undefined),
         setIfNotExists: vi.fn().mockResolvedValue(true),
-        get: vi
-          .fn()
-          .mockImplementation(async (key: string) =>
-            key === 'user:7:sent:fp-sent' ? { sentAt: '2026-12-01' } : null,
-          ),
+        get: vi.fn().mockResolvedValue(null),
         delete: vi.fn(),
+        mget: vi
+          .fn()
+          .mockImplementation(async (keys: string[]) =>
+            keys.map((key) => (key === 'user:7:sent:fp-sent' ? { sentAt: '2026-12-01' } : null)),
+          ),
+        mset: vi.fn().mockResolvedValue(undefined),
       };
       const fp = {
         generate: vi.fn((job: Job) => (job.title === 'Sent' ? 'fp-sent' : 'fp-fresh')),
@@ -100,7 +116,9 @@ describe('TASK-51 Pipeline Stages Unit Tests', () => {
 
       const stage = new PipelineCacheStage(cache, fp);
       await stage.cacheJobs([sampleJob]);
-      expect(cache.set).toHaveBeenCalledWith('job:fp-fresh', sampleJob, expect.any(Number));
+      expect(cache.mset).toHaveBeenCalledWith([
+        { key: 'job:fp-fresh', value: sampleJob, ttl: expect.any(Number) },
+      ]);
 
       const unsent = await stage.filterUnsentMatches(7, [
         { job: { ...sampleJob, title: 'Sent' }, score: 90, reason: 'r1' },
@@ -110,11 +128,13 @@ describe('TASK-51 Pipeline Stages Unit Tests', () => {
       expect(unsent[0].job.title).toBe('Fresh');
 
       await stage.recordSentMatches(7, unsent);
-      expect(cache.set).toHaveBeenCalledWith(
-        'user:7:sent:fp-fresh',
-        expect.objectContaining({ jobTitle: 'Fresh' }),
-        expect.any(Number),
-      );
+      expect(cache.mset).toHaveBeenCalledWith([
+        {
+          key: 'user:7:sent:fp-fresh',
+          value: expect.objectContaining({ jobTitle: 'Fresh' }),
+          ttl: expect.any(Number),
+        },
+      ]);
     });
   });
 
@@ -146,6 +166,8 @@ describe('TASK-51 Pipeline Stages Unit Tests', () => {
           setIfNotExists: vi.fn(),
           get: vi.fn().mockResolvedValue({ sentAt: '2026-12-01' }),
           delete: vi.fn(),
+          mget: vi.fn().mockResolvedValue([{ sentAt: '2026-12-01' }]),
+          mset: vi.fn().mockResolvedValue(undefined),
         },
         { generate: vi.fn().mockReturnValue('fp-1') },
       );
@@ -165,6 +187,8 @@ describe('TASK-51 Pipeline Stages Unit Tests', () => {
         setIfNotExists: vi.fn().mockResolvedValue(true),
         get: vi.fn().mockResolvedValue(null),
         delete: vi.fn().mockResolvedValue(undefined),
+        mget: vi.fn().mockImplementation(async (keys: string[]) => keys.map(() => null)),
+        mset: vi.fn().mockResolvedValue(undefined),
       };
       const notifier = { sendJobs: vi.fn().mockResolvedValue(undefined) };
       const service = new JobPipelineService(

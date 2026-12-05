@@ -16,6 +16,8 @@ describe('DeduplicationService', () => {
       get: vi.fn().mockResolvedValue(null),
       setIfNotExists: vi.fn().mockResolvedValue(true),
       delete: vi.fn().mockResolvedValue(undefined),
+      mget: vi.fn().mockResolvedValue([]),
+      mset: vi.fn().mockResolvedValue(undefined),
     };
     deduplicationService = new DeduplicationService(fingerprintService, cache);
   });

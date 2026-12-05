@@ -180,4 +180,5 @@ model DigestDelivery {
 
   @@unique([slotId, userId])
   @@index([slotId, status])
+  @@index([slotId, status, id])
 }

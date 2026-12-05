@@ -1,12 +1,23 @@
-import type { Cache } from '../../../cache/cache.interface.js';
+import type { Cache, CacheSetEntry } from '../../../cache/cache.interface.js';
 import { cacheKeys } from '../../../cache/cache.keys.js';
 import { CACHE_TTL } from '../../../cache/cache.ttl.js';
 import type { MatchedJob } from '../../matching/matching.service.js';
 import type { Job } from '../job.types.js';
 import type { JobFingerprinter } from './pipeline.types.js';
 
+export interface UserMatchBatch {
+  userId: number;
+  matches: MatchedJob[];
+}
+
+interface SentJobRecord {
+  sentAt: string;
+  jobTitle: string;
+  company: string;
+}
+
 /**
- * Handles caching collected jobs and tracking per-user sent job fingerprints.
+ * Handles batched caching of collected jobs and per-user sent job fingerprints.
  */
 export class PipelineCacheStage {
   constructor(
@@ -15,60 +26,108 @@ export class PipelineCacheStage {
   ) {}
 
   /**
-   * Stores unique job entries in cache keyed by their fingerprint.
+   * Stores unique job entries in cache using a single batched mset pipeline call.
    */
   public async cacheJobs(jobs: Job[]): Promise<void> {
     if (jobs.length === 0) {
       return;
     }
 
-    await Promise.all(
-      jobs.map(async (job) => {
-        const fingerprint = this.fingerprinter.generate(job);
-        await this.cache.set(cacheKeys.job(fingerprint), job, CACHE_TTL.JOB);
-      }),
-    );
+    const entries: CacheSetEntry<Job>[] = jobs.map((job) => ({
+      key: cacheKeys.job(this.fingerprinter.generate(job)),
+      value: job,
+      ttl: CACHE_TTL.JOB,
+    }));
+
+    await this.cache.mset(entries);
   }
 
   /**
-   * Filters out matches that have already been delivered to the given user.
+   * Filters out matches that have already been delivered to a single user via batched mget.
    */
   public async filterUnsentMatches(userId: number, matches: MatchedJob[]): Promise<MatchedJob[]> {
-    const checks = await Promise.all(
-      matches.map(async (match) => {
-        const fingerprint = this.fingerprinter.generate(match.job);
-        const sentKey = cacheKeys.userSentJob(userId, fingerprint);
-        const alreadySent = await this.cache.get(sentKey);
+    if (matches.length === 0) {
+      return [];
+    }
 
-        return {
-          match,
-          alreadySent: alreadySent !== null && alreadySent !== undefined,
-        };
-      }),
-    );
-
-    return checks.filter((item) => !item.alreadySent).map((item) => item.match);
+    const filtered = await this.filterUnsentMatchesBatch([{ userId, matches }]);
+    return filtered.get(userId) ?? [];
   }
 
   /**
-   * Marks delivered matches in cache to prevent duplicate future notifications.
+   * Filters unsent matches across a chunk of users using a single batched cache.mget call.
+   */
+  public async filterUnsentMatchesBatch(
+    userBatches: ReadonlyArray<UserMatchBatch>,
+  ): Promise<Map<number, MatchedJob[]>> {
+    const result = new Map<number, MatchedJob[]>();
+    const flatItems: Array<{ userId: number; match: MatchedJob; key: string }> = [];
+
+    for (const batch of userBatches) {
+      result.set(batch.userId, []);
+      for (const match of batch.matches) {
+        const fingerprint = this.fingerprinter.generate(match.job);
+        flatItems.push({
+          userId: batch.userId,
+          match,
+          key: cacheKeys.userSentJob(batch.userId, fingerprint),
+        });
+      }
+    }
+
+    if (flatItems.length === 0) {
+      return result;
+    }
+
+    const cachedValues = await this.cache.mget<unknown>(flatItems.map((item) => item.key));
+
+    for (let i = 0; i < flatItems.length; i++) {
+      const cached = cachedValues[i];
+      if (cached === null || cached === undefined) {
+        result.get(flatItems[i].userId)!.push(flatItems[i].match);
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Marks delivered matches in cache for a single user via batched mset.
    */
   public async recordSentMatches(userId: number, matches: MatchedJob[]): Promise<void> {
-    await Promise.all(
-      matches.map(async (match) => {
-        const fingerprint = this.fingerprinter.generate(match.job);
-        const sentKey = cacheKeys.userSentJob(userId, fingerprint);
+    if (matches.length === 0) {
+      return;
+    }
 
-        await this.cache.set(
-          sentKey,
-          {
-            sentAt: new Date().toISOString(),
+    await this.recordSentMatchesBatch([{ userId, matches }]);
+  }
+
+  /**
+   * Marks delivered matches across a chunk of users using a single batched cache.mset call.
+   */
+  public async recordSentMatchesBatch(userBatches: ReadonlyArray<UserMatchBatch>): Promise<void> {
+    const sentAt = new Date().toISOString();
+    const entries: CacheSetEntry<SentJobRecord>[] = [];
+
+    for (const batch of userBatches) {
+      for (const match of batch.matches) {
+        const fingerprint = this.fingerprinter.generate(match.job);
+        entries.push({
+          key: cacheKeys.userSentJob(batch.userId, fingerprint),
+          value: {
+            sentAt,
             jobTitle: match.job.title,
             company: match.job.company,
           },
-          CACHE_TTL.SENT_JOB,
-        );
-      }),
-    );
+          ttl: CACHE_TTL.SENT_JOB,
+        });
+      }
+    }
+
+    if (entries.length === 0) {
+      return;
+    }
+
+    await this.cache.mset(entries);
   }
 }
