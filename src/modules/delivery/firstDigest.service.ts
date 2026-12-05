@@ -14,6 +14,7 @@ import {
   type IJobExplorerService,
   type ExplorerJobItem,
 } from '../jobs/jobExplorer.service.js';
+import { mapToScorableJob, type RawDatabaseJob } from '../jobs/explorer/jobExplorer.matcher.js';
 import type { ISentJobRepository } from '../notifications/repositories/sentJob.repository.interface.js';
 import { PrismaSentJobRepository } from '../notifications/repositories/prismaSentJob.repository.js';
 import { JobSourceRegistry } from '../jobs/sources/jobSource.registry.js';
@@ -21,45 +22,17 @@ import logger from '../../shared/utils/logger.js';
 
 export const HISTORICAL_SENT_WINDOW = ms('4h');
 
-export interface RawDatabaseJob {
-  id: string;
-  title: string;
-  company?: string | null;
-  source?: string | null;
-  url?: string | null;
-  applicationUrl?: string | null;
-  location?: string | null;
-  country?: string | null;
-  remoteScope?: string | null;
-  primarySpecialization?: Specialization | string | null;
-  secondarySpecialization?: Specialization | string | null;
-  experienceLevel?: string | null;
-  workType?: string | null;
-  publishedAt?: Date | null;
-}
+export { mapToScorableJob, type RawDatabaseJob };
 
-/**
- * Explicitly maps database job records into strongly-typed ScorableJob models,
- * validating required fields and eliminating unsafe unchecked casts.
- */
-export function mapToScorableJob(job: RawDatabaseJob): ScorableJob {
-  return {
-    id: job.id,
-    title: job.title,
-    company: job.company ?? null,
-    primarySpecialization: (job.primarySpecialization as Specialization) ?? null,
-    secondarySpecialization: (job.secondarySpecialization as Specialization) ?? null,
-    remoteScope: job.remoteScope,
-    country: job.country,
-    location: job.location,
-    workType: job.workType,
-    source: job.source,
-    url: job.url,
-    applicationUrl: job.applicationUrl,
-    experienceLevel: job.experienceLevel,
-    publishedAt: job.publishedAt,
-    publicationDate: job.publishedAt,
-  };
+export type OnDemandJobCollector = (query: {
+  jobTitle: string;
+  experienceLevel?: string;
+}) => Promise<unknown>;
+
+let defaultOnDemandCollector: OnDemandJobCollector | null = null;
+
+export function registerDefaultOnDemandCollector(collector: OnDemandJobCollector): void {
+  defaultOnDemandCollector = collector;
 }
 
 export interface FirstDigestCandidate {
@@ -90,16 +63,19 @@ export interface FirstDigestServiceDependencies {
   sentJobRepository?: ISentJobRepository;
   jobExplorer?: IJobExplorerService;
   linkVerifier?: IJobLinkVerifier;
+  onDemandCollector?: OnDemandJobCollector;
 }
 
 export class FirstDigestService {
   private readonly sentJobRepo: ISentJobRepository;
   private readonly linkVerifier: IJobLinkVerifier;
+  private readonly onDemandCollector?: OnDemandJobCollector;
   private jobExplorer?: IJobExplorerService;
 
   constructor(deps: FirstDigestServiceDependencies = {}) {
     this.sentJobRepo = deps.sentJobRepository ?? new PrismaSentJobRepository();
     this.linkVerifier = deps.linkVerifier ?? jobLinkVerifier;
+    this.onDemandCollector = deps.onDemandCollector;
     if (deps.jobExplorer) {
       this.jobExplorer = deps.jobExplorer;
     }
@@ -134,9 +110,11 @@ export class FirstDigestService {
     const startTime = Date.now();
 
     // 1. Fetch candidate jobs via JobExplorerService (single source of truth for querying & DB-level regional/cutoff filters)
+    // Pass excludeSentJobs: false so sent-job filtering happens once below without a duplicate DB round-trip.
     let explorerResult = await this.getJobExplorer().getJobsForUser(userId, {
       pageSize: 50,
       sort: 'BEST_MATCH',
+      excludeSentJobs: false,
       preferences,
     });
 
@@ -147,13 +125,13 @@ export class FirstDigestService {
       process.env.NODE_ENV !== 'test'
     ) {
       try {
-        const { jobCollectionService } = await import('../../config/services.js');
-        if (jobCollectionService) {
+        const collector = this.onDemandCollector ?? defaultOnDemandCollector;
+        if (collector) {
           logger.info(
             `[FirstDigestService] Database pool has 0 active jobs for [${preferences.specializations.join(', ')}]. Triggering immediate on-demand collection...`,
           );
-          await jobCollectionService.collectJobs({
-            jobTitle: preferences.specializations[0],
+          await collector({
+            jobTitle: preferences.specializations[0] || '',
             experienceLevel: (preferences.experienceLevel as any) || undefined,
           });
 
@@ -162,6 +140,7 @@ export class FirstDigestService {
             pageSize: 50,
             sort: 'BEST_MATCH',
             bypassCache: true,
+            excludeSentJobs: false,
             preferences,
           });
         }

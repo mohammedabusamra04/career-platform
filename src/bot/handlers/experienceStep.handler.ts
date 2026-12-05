@@ -6,31 +6,16 @@ import type { IUserPreferenceRepository } from '../../modules/preferences/reposi
 import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
 import { buildExperienceKeyboard } from '../keyboards/experience.keyboard.js';
 import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
-import { getRegionPromptMessage } from './region.handler.js';
+import { getRegionPromptMessage, getExperienceStepPromptMessage } from './onboardingPrompts.js';
 import { buildConfirmationKeyboard } from '../keyboards/confirmation.keyboard.js';
 import { formatSummaryCard } from './confirmation.handler.js';
 import {
   RegionPreference,
   type Specialization,
 } from '../../modules/preferences/preference.taxonomy.js';
-import type { SupportedLanguage } from '../session.js';
 import logger from '../../shared/utils/logger.js';
 
-export function getExperienceStepPromptMessage(lang: SupportedLanguage = 'ar'): string {
-  if (lang === 'en') {
-    return (
-      `📊 *Step 3:* Pick your experience level:\n\n` +
-      `Select your seniority level to filter and receive opportunities best matched for you.\n` +
-      `*(Tap your choice to mark it with a green checkmark ✅, then tap Next)*`
-    );
-  }
-
-  return (
-    `📊 *الخطوة 3:* حدد مستوى خبرتك المهنية:\n\n` +
-    `اختار مستواك لتصفية واستلام الوظائف الأنسب لخبرتك في السوق.\n` +
-    `*(اضغط على مستواك لتحديده بعلامة الصح الأخضر ✅ ثم اضغط التالي)*`
-  );
-}
+export { getExperienceStepPromptMessage };
 
 export interface ExperienceStepHandlerDependencies {
   userRepository?: IUserRepository;

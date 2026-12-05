@@ -43,12 +43,15 @@ import { preferenceService } from '../modules/preferences/preference.service.js'
 
 import { subscriptionService } from '../modules/subscriptions/subscription.service.js';
 
-import { bot } from '../bot/bot.js';
+import { bot } from '../bot/botInstance.js';
 import { advisoryLockService } from '../shared/database/advisoryLock.service.js';
 import { databaseHealthService } from '../shared/database/databaseHealth.service.js';
 import { ScheduledDigestRunner } from '../modules/delivery/scheduledDigest.runner.js';
 import { MissedSlotWatchdogService } from '../modules/delivery/missedSlotWatchdog.service.js';
-import { FirstDigestService } from '../modules/delivery/firstDigest.service.js';
+import {
+  FirstDigestService,
+  registerDefaultOnDemandCollector,
+} from '../modules/delivery/firstDigest.service.js';
 import { JobExplorerService } from '../modules/jobs/jobExplorer.service.js';
 import {
   formatDigestPageMessage,
@@ -113,17 +116,26 @@ export const jobExplorerService = new JobExplorerService({
   cache,
 });
 
-export const firstDigestService = new FirstDigestService({
-  sentJobRepository,
-  jobExplorer: jobExplorerService,
-});
-
 export const jobCollectionService = new JobCollectionService(
   jobSourceManager,
   prismaJobRepository,
   deduplicationService,
   fingerprintService,
 );
+
+const runOnDemandCollection = (query: { jobTitle: string; experienceLevel?: string }) =>
+  jobCollectionService.collectJobs({
+    jobTitle: query.jobTitle,
+    ...(query.experienceLevel ? { experienceLevel: query.experienceLevel as any } : {}),
+  });
+
+registerDefaultOnDemandCollector(runOnDemandCollection);
+
+export const firstDigestService = new FirstDigestService({
+  sentJobRepository,
+  jobExplorer: jobExplorerService,
+  onDemandCollector: runOnDemandCollection,
+});
 
 const aiProvider = new GeminiProvider();
 
