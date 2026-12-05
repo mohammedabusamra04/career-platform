@@ -1,4 +1,4 @@
-import type { Cache } from '../../cache/cache.interface.js';
+import type { Cache, CacheSetEntry } from '../../cache/cache.interface.js';
 import { cacheKeys } from '../../cache/cache.keys.js';
 import { CACHE_TTL } from '../../cache/cache.ttl.js';
 import type { Job } from '../jobs/job.types.js';
@@ -38,25 +38,38 @@ export class MatchingService {
 
   async analyzeJobs(jobs: Job[]): Promise<Map<string, JobAnalysis>> {
     const analyses = new Map<string, JobAnalysis>();
+    if (jobs.length === 0) {
+      return analyses;
+    }
+
+    const fingerprints = jobs.map((job) => this.fingerprintService.generate(job));
+    if (this.cache) {
+      const cachedValues = await this.cache.mget<JobAnalysis>(
+        fingerprints.map((fp) => cacheKeys.jobAnalysis(fp)),
+      );
+      for (let i = 0; i < jobs.length; i++) {
+        const cached = cachedValues[i];
+        if (cached) {
+          analyses.set(fingerprints[i], cached);
+        }
+      }
+    }
+
+    const pendingIndices = jobs
+      .map((_, index) => index)
+      .filter((index) => !analyses.has(fingerprints[index]));
+
     const deadline = Date.now() + ANALYSIS_BUDGET_MS;
+    const newCacheEntries: CacheSetEntry<JobAnalysis>[] = [];
     let cursor = 0;
     let skipped = 0;
 
     const worker = async (): Promise<void> => {
-      while (cursor < jobs.length) {
-        const job = jobs[cursor++];
-        const fingerprint = this.fingerprintService.generate(job);
+      while (cursor < pendingIndices.length) {
+        const idx = pendingIndices[cursor++];
+        const job = jobs[idx];
+        const fingerprint = fingerprints[idx];
         const analysisKey = cacheKeys.jobAnalysis(fingerprint);
-
-        /*
-         * Redis first: reuse analyses from previous pipeline runs.
-         */
-        const cached = this.cache ? await this.cache.get<JobAnalysis>(analysisKey) : null;
-
-        if (cached) {
-          analyses.set(fingerprint, cached);
-          continue;
-        }
 
         /*
          * If every API-key/model slot is in cooldown, wait for the
@@ -85,9 +98,11 @@ export class MatchingService {
             workType: result.workType,
           };
 
-          if (this.cache) {
-            await this.cache.set(analysisKey, analysis, CACHE_TTL.JOB_ANALYSIS);
-          }
+          newCacheEntries.push({
+            key: analysisKey,
+            value: analysis,
+            ttl: CACHE_TTL.JOB_ANALYSIS,
+          });
 
           analyses.set(fingerprint, analysis);
 
@@ -101,6 +116,10 @@ export class MatchingService {
     };
 
     await Promise.all(Array.from({ length: ANALYSIS_CONCURRENCY }, () => worker()));
+
+    if (this.cache && newCacheEntries.length > 0) {
+      await this.cache.mset(newCacheEntries);
+    }
 
     if (skipped > 0) {
       logger.warn(

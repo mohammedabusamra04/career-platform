@@ -109,40 +109,23 @@ export class JobPipelineService {
         `AI analysis completed. ${analyses.size}/${collection.uniqueJobs.length} jobs have analysis data.`,
       );
 
+      const dispatchTotals = await this.dispatchStage.deliverSubscribersChunked(
+        subscribers,
+        collection.userPreferences,
+        collection.userJobs,
+        (jobs, preferences) => this.matchStage.matchQualityJobs(jobs, preferences, analyses),
+      );
+
       const result: PipelineRunResult = {
         subscribers: subscribers.length,
         processed: subscribers.length,
-        notifiedWithJobs: 0,
-        notifiedNoMatch: 0,
+        notifiedWithJobs: dispatchTotals.notifiedWithJobs,
+        notifiedNoMatch: dispatchTotals.notifiedNoMatch,
         skippedNoPreferences: collection.skippedNoPreferences,
-        errors: collection.errors,
+        errors: collection.errors + dispatchTotals.errors,
         totalJobsCollected: collection.totalJobsCollected,
         executed: true,
       };
-
-      for (const userId of subscribers) {
-        const preferences = collection.userPreferences.get(userId);
-        if (!preferences) continue;
-
-        try {
-          const jobs = collection.userJobs.get(userId) ?? [];
-          const outcome = await this.matchAndDispatchUser(userId, jobs, preferences, analyses, {
-            balanceSource: true,
-          });
-          if (outcome === 'sent_jobs') {
-            result.notifiedWithJobs += 1;
-          } else {
-            result.notifiedNoMatch += 1;
-          }
-        } catch (error) {
-          result.errors += 1;
-          logger.error(
-            `Failed to process user ${userId}: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          );
-        }
-      }
 
       this.lastStats = {
         lastRunAt: new Date(),

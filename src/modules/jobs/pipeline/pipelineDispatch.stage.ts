@@ -1,8 +1,18 @@
 import logger from '../../../shared/utils/logger.js';
 import type { MatchedJob } from '../../matching/matching.service.js';
 import { MAX_DIGEST_TOTAL_JOBS } from '../../notifications/telegram/digestCard.formatter.js';
-import type { PipelineCacheStage } from './pipelineCache.stage.js';
+import type { UserPreferences } from '../../preferences/preference.types.js';
+import type { Job } from '../job.types.js';
+import type { PipelineCacheStage, UserMatchBatch } from './pipelineCache.stage.js';
 import type { JobNotifier } from './pipeline.types.js';
+
+const DEFAULT_DISPATCH_CHUNK_SIZE = 50;
+
+export interface BatchDispatchTotals {
+  notifiedWithJobs: number;
+  notifiedNoMatch: number;
+  errors: number;
+}
 
 /**
  * Enforces fair source diversity so that no single source (e.g. Jooble or Adzuna)
@@ -36,7 +46,7 @@ export function balanceMatchesBySource(
 }
 
 /**
- * Handles deduplicated notification dispatch and sent-state recording per user.
+ * Handles deduplicated notification dispatch and batched sent-state recording.
  */
 export class PipelineDispatchStage {
   constructor(
@@ -52,7 +62,7 @@ export class PipelineDispatchStage {
   }
 
   /**
-   * Filters previously sent matches, optionally balances sources, notifies the user, and caches sent items.
+   * Filters previously sent matches, optionally balances sources, notifies a single user, and caches sent items.
    */
   public async deliverMatches(
     userId: number,
@@ -84,5 +94,94 @@ export class PipelineDispatchStage {
     await this.cacheStage.recordSentMatches(userId, jobsToNotify);
 
     return 'sent_jobs';
+  }
+
+  /**
+   * Processes subscribed users in chunks, batching Redis sent-job reads (MGET) and writes (pipeline MSET).
+   */
+  public async deliverSubscribersChunked(
+    subscribers: number[],
+    userPreferences: Map<number, UserPreferences>,
+    userJobs: Map<number, Job[]>,
+    matchQualityJobs: (jobs: Job[], preferences: UserPreferences) => Promise<MatchedJob[]>,
+    chunkSize: number = DEFAULT_DISPATCH_CHUNK_SIZE,
+  ): Promise<BatchDispatchTotals> {
+    const totals: BatchDispatchTotals = { notifiedWithJobs: 0, notifiedNoMatch: 0, errors: 0 };
+
+    for (let i = 0; i < subscribers.length; i += chunkSize) {
+      const chunkUserIds = subscribers.slice(i, i + chunkSize);
+      const candidates: UserMatchBatch[] = [];
+
+      for (const userId of chunkUserIds) {
+        const preferences = userPreferences.get(userId);
+        if (!preferences) continue;
+
+        try {
+          const jobs = userJobs.get(userId) ?? [];
+          if (jobs.length === 0) {
+            logger.info(`No jobs available for user ${userId}. Sending no-match notification.`);
+            await this.notifyNoMatch(userId);
+            totals.notifiedNoMatch += 1;
+            continue;
+          }
+
+          const qualityMatches = await matchQualityJobs(jobs, preferences);
+          if (qualityMatches.length === 0) {
+            await this.notifyNoMatch(userId);
+            totals.notifiedNoMatch += 1;
+            continue;
+          }
+
+          candidates.push({ userId, matches: qualityMatches });
+        } catch (error) {
+          totals.errors += 1;
+          logger.error(
+            `Failed to process user ${userId}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        }
+      }
+
+      if (candidates.length === 0) continue;
+
+      const unsentByUser = await this.cacheStage.filterUnsentMatchesBatch(candidates);
+      const deliveredInChunk: UserMatchBatch[] = [];
+
+      for (const { userId, matches } of candidates) {
+        try {
+          const unsentMatches = unsentByUser.get(userId) ?? [];
+          if (unsentMatches.length === 0) {
+            logger.info(
+              `All ${matches.length} matching jobs were already sent to user ${userId} previously.`,
+            );
+            totals.notifiedNoMatch += 1;
+            continue;
+          }
+
+          const jobsToNotify = balanceMatchesBySource(unsentMatches, MAX_DIGEST_TOTAL_JOBS, 4);
+          logger.info(
+            `Sending ${jobsToNotify.length} of ${unsentMatches.length} new matched jobs to user ${userId}.`,
+          );
+
+          await this.notifier.sendJobs(userId, jobsToNotify);
+          deliveredInChunk.push({ userId, matches: jobsToNotify });
+          totals.notifiedWithJobs += 1;
+        } catch (error) {
+          totals.errors += 1;
+          logger.error(
+            `Failed to process user ${userId}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        }
+      }
+
+      if (deliveredInChunk.length > 0) {
+        await this.cacheStage.recordSentMatchesBatch(deliveredInChunk);
+      }
+    }
+
+    return totals;
   }
 }
