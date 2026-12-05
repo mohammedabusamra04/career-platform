@@ -8,6 +8,18 @@ export default tseslint.config(
     ignores: ['dist', 'node_modules'],
   },
   {
+    files: ['**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: {
+        module: 'readonly',
+        require: 'readonly',
+        __dirname: 'readonly',
+        __filename: 'readonly',
+      },
+    },
+  },
+  {
     rules: {
       '@typescript-eslint/no-unused-vars': [
         'error',
@@ -20,6 +32,24 @@ export default tseslint.config(
       'no-useless-assignment': 'off',
       'no-control-regex': 'off',
       'no-constant-condition': 'off',
+    },
+  },
+  {
+    files: ['src/modules/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'warn',
+        {
+          selector: 'ClassDeclaration[id.name=/(?:Manager|Helper|Utils)$/]',
+          message:
+            'Architecture Rule: Avoid vague "*Manager", "*Helper", or "*Utils" class names in src/modules/. Use cohesive domain nouns instead.',
+        },
+        {
+          selector: 'ClassExpression[id.name=/(?:Manager|Helper|Utils)$/]',
+          message:
+            'Architecture Rule: Avoid vague "*Manager", "*Helper", or "*Utils" class names in src/modules/. Use cohesive domain nouns instead.',
+        },
+      ],
     },
   },
   {

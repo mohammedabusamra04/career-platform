@@ -1,0 +1,38 @@
+name: Architecture Fitness Audit
+
+on:
+  pull_request:
+    branches: [main, master, develop]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  architecture-audit:
+    name: Architecture Fitness & Query Budget Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Architecture Fitness Auditor
+        run: npm run audit:arch
+
+      - name: Run ESLint Architecture & Naming Checks
+        run: npm run lint
+
+      - name: Run Architecture & Query-Budget Tests
+        run: npx vitest run tests/architecture tests/integration/queryBudget.test.ts

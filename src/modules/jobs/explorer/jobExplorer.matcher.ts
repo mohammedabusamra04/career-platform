@@ -1,4 +1,4 @@
-import { mapToScorableJob, type RawDatabaseJob } from '../../delivery/firstDigest.service.js';
+import type { ScorableJob } from '../../matching/scoring.calculator.js';
 import { EquivalenceMatchingService } from '../../matching/equivalenceMatching.service.js';
 import {
   ARAB_COUNTRY_CODES,
@@ -10,6 +10,47 @@ import { RegionPreference as RegionPrefEnum } from '../../preferences/preference
 import { negativeExclusionMatcher } from '../classifier/negativeExclusion.matcher.js';
 import type { JobEntity } from '../repositories/job.repository.interface.js';
 import type { ExplorerJobItem, RegionQueryFilter } from './jobExplorer.types.js';
+
+export interface RawDatabaseJob {
+  id: string;
+  title: string;
+  company?: string | null;
+  source?: string | null;
+  url?: string | null;
+  applicationUrl?: string | null;
+  location?: string | null;
+  country?: string | null;
+  remoteScope?: string | null;
+  primarySpecialization?: Specialization | string | null;
+  secondarySpecialization?: Specialization | string | null;
+  experienceLevel?: string | null;
+  workType?: string | null;
+  publishedAt?: Date | null;
+}
+
+/**
+ * Explicitly maps database job records into strongly-typed ScorableJob models,
+ * validating required fields and eliminating unsafe unchecked casts.
+ */
+export function mapToScorableJob(job: RawDatabaseJob): ScorableJob {
+  return {
+    id: job.id,
+    title: job.title,
+    company: job.company ?? null,
+    primarySpecialization: (job.primarySpecialization as Specialization) ?? null,
+    secondarySpecialization: (job.secondarySpecialization as Specialization) ?? null,
+    remoteScope: job.remoteScope,
+    country: job.country,
+    location: job.location,
+    workType: job.workType,
+    source: job.source,
+    url: job.url,
+    applicationUrl: job.applicationUrl,
+    experienceLevel: job.experienceLevel,
+    publishedAt: job.publishedAt,
+    publicationDate: job.publishedAt,
+  };
+}
 
 /**
  * Builds database-level regional eligibility filter matching hard-filter taxonomy.

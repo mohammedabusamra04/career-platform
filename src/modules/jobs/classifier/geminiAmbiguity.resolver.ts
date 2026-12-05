@@ -6,7 +6,7 @@ import type {
   AmbiguityResolver,
   AmbiguityResolutionInput,
   AmbiguityResolutionOutput,
-} from './job.classifier.js';
+} from './classificationTypes.js';
 
 /**
  * Zod Schema for Structured AI Ambiguity Resolution (TASK-31.2 / Issue #95).
