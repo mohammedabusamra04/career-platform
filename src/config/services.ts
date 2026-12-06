@@ -9,7 +9,7 @@ import { JobPipelineService } from '../modules/jobs/job.pipeline.service.js';
 import env from './env.js';
 
 import {
-  JobSourceManager,
+  JobSourceCoordinator,
   ArbeitnowJobSource,
   AdzunaJobSource,
   JoobleJobSource,
@@ -92,7 +92,7 @@ export const activeJobSources: JobSource[] = [
 
 import { PrismaJobRepository } from '../modules/jobs/repositories/prismaJob.repository.js';
 
-export const jobSourceManager = new JobSourceManager(activeJobSources);
+export const jobSourceManager = new JobSourceCoordinator(activeJobSources);
 
 export const fingerprintService = new FingerprintService();
 

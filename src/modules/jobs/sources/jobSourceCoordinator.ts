@@ -31,7 +31,7 @@ export interface CollectionExecutionSummary {
   sourceHealth?: Record<string, SourceHealthStatus>;
 }
 
-export class JobSourceManager {
+export class JobSourceCoordinator {
   private lastFailedSources: string[] = [];
   private lastTelemetry: SourceTelemetry[] = [];
   private readonly circuitBreakers = new Map<string, CircuitBreaker>();
@@ -102,7 +102,7 @@ export class JobSourceManager {
         const nextAttempt = breaker.getNextAttemptAt();
         const nextTimeStr = nextAttempt ? ` (until ${nextAttempt.toISOString()})` : '';
         logger.warn(
-          `[JobSourceManager] Skipping source ${source.type}: Circuit breaker is OPEN${nextTimeStr}`,
+          `[JobSourceCoordinator] Skipping source ${source.type}: Circuit breaker is OPEN${nextTimeStr}`,
         );
 
         this.lastTelemetry.push({
