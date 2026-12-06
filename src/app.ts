@@ -41,6 +41,10 @@ app.get('/', (_req, res) => {
   });
 });
 
+function bytesToMegabytes(bytes: number): number {
+  return Math.round((bytes / (1024 * 1024)) * 100) / 100;
+}
+
 export function buildHealthTelemetry(overrides?: {
   database?: {
     status: 'connected' | 'disconnected';
@@ -148,11 +152,17 @@ export function buildHealthTelemetry(overrides?: {
     status = 'DEGRADED';
   }
 
+  const memoryUsage = process.memoryUsage();
+
   return {
     status,
     uptime: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
     timezone: env.timezone,
+    memory: {
+      rssMb: bytesToMegabytes(memoryUsage.rss),
+      heapUsedMb: bytesToMegabytes(memoryUsage.heapUsed),
+    },
     database: dbHealth,
     redis: redisClient.isOpen ? 'connected' : 'disconnected',
     scheduler,

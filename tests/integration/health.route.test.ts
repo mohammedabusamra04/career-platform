@@ -272,6 +272,10 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
               idle: 3,
             }),
           }),
+          memory: {
+            rssMb: expect.any(Number),
+            heapUsedMb: expect.any(Number),
+          },
         }),
       }),
     );
