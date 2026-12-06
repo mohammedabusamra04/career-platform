@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { JobCollectionService } from '../../../src/modules/jobs/job.collection.service.js';
-import { JobSourceManager } from '../../../src/modules/jobs/sources/jobSource.manager.js';
+import { JobSourceCoordinator } from '../../../src/modules/jobs/sources/jobSourceCoordinator.js';
 import type { IJobRepository } from '../../../src/modules/jobs/repositories/job.repository.interface.js';
 import { DeduplicationService } from '../../../src/modules/deduplication/deduplication.service.js';
 import { FingerprintService } from '../../../src/modules/deduplication/fingerprint.service.js';
@@ -44,7 +44,7 @@ describe('JobCollectionService.ingestJobs (LinkedIn Email Alerts Pipeline)', () 
       fetchJobs: vi.fn().mockResolvedValue([]),
       getLastTelemetry: vi.fn().mockReturnValue([]),
       getSources: vi.fn().mockReturnValue([]),
-    } as unknown as JobSourceManager;
+    } as unknown as JobSourceCoordinator;
 
     service = new JobCollectionService(
       mockSourceManager,

@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ms from 'ms';
 import {
-  JobSourceManager,
+  JobSourceCoordinator,
   DEFAULT_SOURCE_TIMEOUT_MS,
-} from '../../src/modules/jobs/sources/jobSource.manager.js';
+} from '../../src/modules/jobs/sources/jobSourceCoordinator.js';
 import type { JobSource } from '../../src/modules/jobs/sources/jobSource.interface.js';
 import { JobSourceType, type Job } from '../../src/modules/jobs/job.types.js';
 
-describe('JobSourceManager - Standardized Job Source Contract & Error Isolation (TASK-25.1)', () => {
+describe('JobSourceCoordinator - Standardized Job Source Contract & Error Isolation (TASK-25.1)', () => {
   const dummyJob1: Job = {
     title: 'Senior Backend Engineer',
     company: 'Tech Corp',
@@ -63,7 +63,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
         fetchJobs: vi.fn().mockResolvedValue([dummyJob3]),
       };
 
-      const manager = new JobSourceManager([source1, source2, source3]);
+      const manager = new JobSourceCoordinator([source1, source2, source3]);
       const jobs = await manager.fetchJobs();
 
       expect(jobs).toHaveLength(2);
@@ -92,7 +92,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
         fetchJobs: vi.fn().mockResolvedValue([dummyJob2]),
       };
 
-      const manager = new JobSourceManager([mockSource]);
+      const manager = new JobSourceCoordinator([mockSource]);
       const jobs = await manager.fetchJobs();
 
       expect(jobs).toEqual([dummyJob2]);
@@ -106,7 +106,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
       };
 
       const query = { jobTitle: 'Frontend' };
-      const manager = new JobSourceManager([mockSource]);
+      const manager = new JobSourceCoordinator([mockSource]);
       const jobs = await manager.fetchJobs(query);
 
       expect(jobs).toEqual([dummyJob2]);
@@ -128,7 +128,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
           ),
         };
 
-        const manager = new JobSourceManager([slowSource]);
+        const manager = new JobSourceCoordinator([slowSource]);
         const summaryPromise = manager.fetchJobsDetailed();
 
         await vi.advanceTimersByTimeAsync(25_000);
@@ -161,7 +161,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
           ),
         };
 
-        const manager = new JobSourceManager([fastSource, hangingSource]);
+        const manager = new JobSourceCoordinator([fastSource, hangingSource]);
         const summaryPromise = manager.fetchJobsDetailed();
 
         await vi.advanceTimersByTimeAsync(45_000);
@@ -196,7 +196,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
       };
 
       // Set timeout to 50ms for test execution speed
-      const manager = new JobSourceManager([fastSource, hangingSource], 50);
+      const manager = new JobSourceCoordinator([fastSource, hangingSource], 50);
       const jobs = await manager.fetchJobs();
 
       expect(jobs).toEqual([dummyJob1]);
@@ -222,7 +222,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
         fetchJobs: vi.fn().mockRejectedValue(new Error('Connection reset by peer')),
       };
 
-      const manager = new JobSourceManager([workingSource, failingSource]);
+      const manager = new JobSourceCoordinator([workingSource, failingSource]);
       const summary = await manager.fetchJobsDetailed();
 
       expect(summary.attempted).toBe(2);

@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import app from '../../src/app.js';
 import { SourceHealthMonitor } from '../../src/modules/jobs/sources/sourceHealthMonitor.js';
 import { CircuitState, CircuitBreaker } from '../../src/modules/jobs/sources/circuitBreaker.js';
-import { JobSourceManager } from '../../src/modules/jobs/sources/jobSource.manager.js';
+import { JobSourceCoordinator } from '../../src/modules/jobs/sources/jobSourceCoordinator.js';
 import type { JobSource } from '../../src/modules/jobs/sources/jobSource.interface.js';
 import { JobSourceType, type Job } from '../../src/modules/jobs/job.types.js';
 import { jobSourceManager } from '../../src/config/services.js';
@@ -173,7 +173,7 @@ describe('TASK-29.2: Consecutive Failure Detection & Source Health Telemetry (#9
     });
   });
 
-  describe('JobSourceManager Integration with Health Monitor', () => {
+  describe('JobSourceCoordinator Integration with Health Monitor', () => {
     it('automatically records health status during collection runs', async () => {
       const workingSource: JobSource = {
         type: JobSourceType.REMOTIVE,
@@ -190,7 +190,7 @@ describe('TASK-29.2: Consecutive Failure Detection & Source Health Telemetry (#9
         fetchJobs: vi.fn().mockRejectedValue(new Error('HTTP 500: Server Error')),
       };
 
-      const manager = new JobSourceManager([workingSource, emptySource, failingSource]);
+      const manager = new JobSourceCoordinator([workingSource, emptySource, failingSource]);
 
       // Run 1
       await manager.fetchJobs();

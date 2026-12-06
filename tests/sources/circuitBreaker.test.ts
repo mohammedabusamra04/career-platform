@@ -9,7 +9,7 @@ import {
   DEFAULT_FAILURE_THRESHOLD,
   DEFAULT_COOLDOWN_MS,
 } from '../../src/modules/jobs/sources/circuitBreaker.js';
-import { JobSourceManager } from '../../src/modules/jobs/sources/jobSource.manager.js';
+import { JobSourceCoordinator } from '../../src/modules/jobs/sources/jobSourceCoordinator.js';
 import type { JobSource } from '../../src/modules/jobs/sources/jobSource.interface.js';
 import { JobSourceType, type Job } from '../../src/modules/jobs/job.types.js';
 
@@ -181,7 +181,7 @@ describe('TASK-29.1: Circuit Breaker & Exponential Backoff for Source Outages (#
     });
   });
 
-  describe('Integration with JobSourceManager (Acceptance Criteria & Test Specifications)', () => {
+  describe('Integration with JobSourceCoordinator (Acceptance Criteria & Test Specifications)', () => {
     it('simulates 3 consecutive 503 errors on Source X and verifies 4th call is skipped immediately without making HTTP calls', async () => {
       const mockFetchJobs = vi.fn().mockRejectedValue(new Error('HTTP 503: Service Unavailable'));
 
@@ -190,7 +190,7 @@ describe('TASK-29.1: Circuit Breaker & Exponential Backoff for Source Outages (#
         fetchJobs: mockFetchJobs,
       };
 
-      const manager = new JobSourceManager([failingSource], 1000, {
+      const manager = new JobSourceCoordinator([failingSource], 1000, {
         failureThreshold: 3,
         cooldownMs: 60000,
       });
@@ -242,7 +242,7 @@ describe('TASK-29.1: Circuit Breaker & Exponential Backoff for Source Outages (#
         fetchJobs: failingFetch,
       };
 
-      const manager = new JobSourceManager([healthySource, brokenSource], 1000, {
+      const manager = new JobSourceCoordinator([healthySource, brokenSource], 1000, {
         failureThreshold: 2,
       });
 
