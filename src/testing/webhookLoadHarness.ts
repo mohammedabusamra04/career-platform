@@ -78,7 +78,8 @@ export async function runWebhookLoadTest(
   const cacheEnabled = options.cacheEnabled ?? true;
   const subscribersCount = options.subscribersCount ?? 500;
   const jobsCount = options.jobsCount ?? 100;
-  const telegramServer = options.telegramServer ?? new MockTelegramServer();
+  const telegramServer =
+    options.telegramServer ?? new MockTelegramServer({ retainMessages: false });
 
   telegramServer.reset();
   clearDeduplicationCache();
