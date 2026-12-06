@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ms from 'ms';
 import {
-  JobSourceManager,
+  JobSourceCoordinator,
   DEFAULT_SOURCE_TIMEOUT_MS,
-} from '../../src/modules/jobs/sources/jobSource.manager.js';
+} from '../../src/modules/jobs/sources/jobSourceCoordinator.js';
 import type { JobSource } from '../../src/modules/jobs/sources/jobSource.interface.js';
 import { JobSourceType, type Job } from '../../src/modules/jobs/job.types.js';
 
-describe('JobSourceManager - Standardized Job Source Contract & Error Isolation (TASK-25.1)', () => {
+describe('JobSourceCoordinator - Standardized Job Source Contract & Error Isolation (TASK-25.1)', () => {
   const dummyJob1: Job = {
     title: 'Senior Backend Engineer',
     company: 'Tech Corp',
@@ -41,8 +41,9 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
     scrapedAt: new Date(),
   };
 
-  it('defines default source timeout of 10s using ms', () => {
-    expect(DEFAULT_SOURCE_TIMEOUT_MS).toBe(ms('10s'));
+  it('defines default source timeout of 45s using ms', () => {
+    expect(DEFAULT_SOURCE_TIMEOUT_MS).toBe(ms('45s'));
+    expect(DEFAULT_SOURCE_TIMEOUT_MS).toBe(45000);
   });
 
   describe('3-Source Error Isolation (Promise.allSettled)', () => {
@@ -62,7 +63,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
         fetchJobs: vi.fn().mockResolvedValue([dummyJob3]),
       };
 
-      const manager = new JobSourceManager([source1, source2, source3]);
+      const manager = new JobSourceCoordinator([source1, source2, source3]);
       const jobs = await manager.fetchJobs();
 
       expect(jobs).toHaveLength(2);
@@ -91,7 +92,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
         fetchJobs: vi.fn().mockResolvedValue([dummyJob2]),
       };
 
-      const manager = new JobSourceManager([mockSource]);
+      const manager = new JobSourceCoordinator([mockSource]);
       const jobs = await manager.fetchJobs();
 
       expect(jobs).toEqual([dummyJob2]);
@@ -105,7 +106,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
       };
 
       const query = { jobTitle: 'Frontend' };
-      const manager = new JobSourceManager([mockSource]);
+      const manager = new JobSourceCoordinator([mockSource]);
       const jobs = await manager.fetchJobs(query);
 
       expect(jobs).toEqual([dummyJob2]);
@@ -113,7 +114,72 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
     });
   });
 
-  describe('Timeout Handling (10s Abort Guarantee)', () => {
+  describe('Timeout Handling (45s Abort Guarantee)', () => {
+    it('allows slow sources up to 45000ms during background collection before timing out', async () => {
+      vi.useFakeTimers();
+      try {
+        const slowSource: JobSource = {
+          type: JobSourceType.BAYT,
+          fetchJobs: vi.fn().mockImplementation(
+            () =>
+              new Promise((resolve) => {
+                setTimeout(() => resolve([dummyJob1]), 25_000);
+              }),
+          ),
+        };
+
+        const manager = new JobSourceCoordinator([slowSource]);
+        const summaryPromise = manager.fetchJobsDetailed();
+
+        await vi.advanceTimersByTimeAsync(25_000);
+        const summary = await summaryPromise;
+
+        expect(summary.succeeded).toBe(1);
+        expect(summary.failed).toBe(0);
+        expect(summary.jobs).toEqual([dummyJob1]);
+        expect(summary.telemetry[0]?.status).toBe('fulfilled');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('times out a hanging source after 45000ms by default during background collection', async () => {
+      vi.useFakeTimers();
+      try {
+        const fastSource: JobSource = {
+          type: JobSourceType.REMOTIVE,
+          fetchJobs: vi.fn().mockResolvedValue([dummyJob1]),
+        };
+
+        const hangingSource: JobSource = {
+          type: JobSourceType.WUZZUF,
+          fetchJobs: vi.fn().mockImplementation(
+            () =>
+              new Promise((resolve) => {
+                setTimeout(() => resolve([dummyJob2]), 60_000);
+              }),
+          ),
+        };
+
+        const manager = new JobSourceCoordinator([fastSource, hangingSource]);
+        const summaryPromise = manager.fetchJobsDetailed();
+
+        await vi.advanceTimersByTimeAsync(45_000);
+        const summary = await summaryPromise;
+
+        expect(summary.jobs).toEqual([dummyJob1]);
+        expect(summary.succeeded).toBe(1);
+        expect(summary.failed).toBe(1);
+        expect(manager.getLastFailedSources()).toEqual([JobSourceType.WUZZUF]);
+
+        const wuzzufTelemetry = summary.telemetry.find((t) => t.source === JobSourceType.WUZZUF);
+        expect(wuzzufTelemetry?.status).toBe('timeout');
+        expect(wuzzufTelemetry?.error).toContain('Request timed out after 45000ms');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('times out hanging source and isolates failure without blocking other sources', async () => {
       const fastSource: JobSource = {
         type: JobSourceType.REMOTIVE,
@@ -130,7 +196,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
       };
 
       // Set timeout to 50ms for test execution speed
-      const manager = new JobSourceManager([fastSource, hangingSource], 50);
+      const manager = new JobSourceCoordinator([fastSource, hangingSource], 50);
       const jobs = await manager.fetchJobs();
 
       expect(jobs).toEqual([dummyJob1]);
@@ -156,7 +222,7 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
         fetchJobs: vi.fn().mockRejectedValue(new Error('Connection reset by peer')),
       };
 
-      const manager = new JobSourceManager([workingSource, failingSource]);
+      const manager = new JobSourceCoordinator([workingSource, failingSource]);
       const summary = await manager.fetchJobsDetailed();
 
       expect(summary.attempted).toBe(2);

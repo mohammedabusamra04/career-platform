@@ -1,6 +1,6 @@
 import ms from 'ms';
 import { JobSourceType, type Job, type JobSearchQuery } from './job.types.js';
-import { JobSourceManager } from './sources/jobSource.manager.js';
+import { JobSourceCoordinator } from './sources/jobSourceCoordinator.js';
 import { validateJob } from './job.validator.js';
 import { normalizeJob, type RawJob } from './job.normalizer.js';
 import type {
@@ -75,7 +75,7 @@ export class JobCollectionService {
   private static readonly MAX_HISTORY_SIZE = 10;
 
   constructor(
-    private readonly sourceManager: JobSourceManager,
+    private readonly sourceManager: JobSourceCoordinator,
     private readonly jobRepository?: IJobRepository,
     private readonly deduplicationService?: DeduplicationService,
     private readonly fingerprintService?: FingerprintService,

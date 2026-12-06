@@ -1,10 +1,10 @@
 export { BaseJobSource, type BaseFetchOptions } from './base.source.js';
 export {
-  JobSourceManager,
+  JobSourceCoordinator,
   DEFAULT_SOURCE_TIMEOUT_MS,
   type SourceTelemetry,
   type CollectionExecutionSummary,
-} from './jobSource.manager.js';
+} from './jobSourceCoordinator.js';
 export {
   CircuitBreaker,
   CircuitState,
