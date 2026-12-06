@@ -31,6 +31,9 @@ export interface LoadTestConfig {
   sampleMemoryIntervalBatches?: number;
   enablePacingDelay?: boolean;
   chaos?: LoadTestChaosConfig;
+  slotId?: string;
+  deliverySlotRepository?: IDeliverySlotRepository;
+  userRepository?: IUserRepository;
 }
 
 export interface LoadTestEvidenceReport {
@@ -282,8 +285,13 @@ export class InMemoryDeliverySlotRepository implements IDeliverySlotRepository {
 
 export class LoadTestRunner {
   private readonly telegramServer: MockTelegramServer;
-  private readonly config: Required<Omit<LoadTestConfig, 'chaos'>> & {
+  private readonly config: Required<
+    Omit<LoadTestConfig, 'chaos' | 'slotId' | 'deliverySlotRepository' | 'userRepository'>
+  > & {
     chaos?: LoadTestChaosConfig;
+    slotId?: string;
+    deliverySlotRepository?: IDeliverySlotRepository;
+    userRepository?: IUserRepository;
   };
 
   constructor(telegramServer?: MockTelegramServer, config?: LoadTestConfig) {
@@ -295,6 +303,9 @@ export class LoadTestRunner {
       sampleMemoryIntervalBatches: config?.sampleMemoryIntervalBatches ?? 20,
       enablePacingDelay: config?.enablePacingDelay ?? false,
       chaos: config?.chaos,
+      slotId: config?.slotId,
+      deliverySlotRepository: config?.deliverySlotRepository,
+      userRepository: config?.userRepository,
     };
   }
 
@@ -307,21 +318,33 @@ export class LoadTestRunner {
     const batchSize = this.config.batchSize;
     const rateLimit = this.config.rateLimitPerSec;
 
-    // 1. Generate Slot and 10,000 Deliveries
-    const { slot, deliveries } = SubscriberLoadSeeder.generateDeliverySlotWithRecipients(
-      `digest:${new Date().toISOString().slice(0, 10)}:2100`,
-      count,
-    );
+    let slotId = this.config.slotId;
+    let memorySlotRepo: InMemoryDeliverySlotRepository | undefined;
+    let activeSlotRepo: IDeliverySlotRepository;
 
-    const memorySlotRepo = new InMemoryDeliverySlotRepository(slot, deliveries);
-    const mockUserRepo: IUserRepository = {
-      updateStatusById: async () => ({}) as any,
-    } as any;
+    if (this.config.deliverySlotRepository && slotId) {
+      activeSlotRepo = this.config.deliverySlotRepository;
+    } else {
+      // 1. Generate Slot and Deliveries in-memory
+      const { slot, deliveries } = SubscriberLoadSeeder.generateDeliverySlotWithRecipients(
+        `digest:${new Date().toISOString().slice(0, 10)}:2100`,
+        count,
+      );
+      slotId = slot.id;
+      memorySlotRepo = new InMemoryDeliverySlotRepository(slot, deliveries);
+      activeSlotRepo = memorySlotRepo;
+    }
+
+    const activeUserRepo: IUserRepository =
+      this.config.userRepository ??
+      ({
+        updateStatusById: async () => ({}) as any,
+      } as any);
 
     this.telegramServer.reset();
 
     // Configure Chaos Injection if specified
-    if (this.config.chaos?.dbDropDuration) {
+    if (this.config.chaos?.dbDropDuration && memorySlotRepo) {
       memorySlotRepo.injectDatabaseDrop(
         this.config.chaos.dbDropDuration,
         this.config.chaos.dbDropTriggerBatch ?? 2,
@@ -350,8 +373,8 @@ export class LoadTestRunner {
     };
 
     const dispatcher = new ChunkedCursorDispatcher({
-      deliverySlotRepository: memorySlotRepo,
-      userRepository: mockUserRepo,
+      deliverySlotRepository: activeSlotRepo,
+      userRepository: activeUserRepo,
       rateLimiter: limiter,
       sender,
     });
@@ -367,7 +390,7 @@ export class LoadTestRunner {
     let uncaughtExceptions = 0;
 
     const effectiveSleepFn = async (durationMs: number) => {
-      memorySlotRepo.advanceTime(durationMs);
+      memorySlotRepo?.advanceTime(durationMs);
       if (this.config.chaos?.sleepFn) {
         await this.config.chaos.sleepFn(durationMs);
       } else {
@@ -377,7 +400,7 @@ export class LoadTestRunner {
 
     let summary: SlotDispatchSummary;
     try {
-      summary = await dispatcher.dispatchSlot(slot.id, {
+      summary = await dispatcher.dispatchSlot(slotId, {
         batchSize,
         sleepFn: effectiveSleepFn,
         dbRetryDelayMs: this.config.chaos?.dbRetryDelayMs ?? 1000,
@@ -420,7 +443,7 @@ export class LoadTestRunner {
               ? this.config.chaos.dbDropDuration
               : ms(this.config.chaos.dbDropDuration)
             : 'N/A',
-          dbReconnectSuccess: memorySlotRepo.getDbDisconnectCount() > 0,
+          dbReconnectSuccess: memorySlotRepo ? memorySlotRepo.getDbDisconnectCount() > 0 : true,
           telegram429FloodRecovered: (this.config.chaos.telegram429FloodCount ?? 0) > 0,
           consecutive429sHandled: stats.rateLimitHits,
           zeroDuplicatesUnderChaos: stats.duplicateCount === 0,

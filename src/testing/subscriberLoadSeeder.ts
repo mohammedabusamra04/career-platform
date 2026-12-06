@@ -1,6 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
 import ms from 'ms';
 import { WorkType, ExperienceLevel } from '../shared/types/job.js';
+import { Specialization, RegionPreference, RemoteScope } from '../shared/types/domain.types.js';
+import { computePreferenceHash } from '../modules/preferences/preference.hasher.js';
 import type {
   DeliverySlotEntity,
   DigestDeliveryEntity,
@@ -189,31 +191,46 @@ export class SubscriberLoadSeeder {
 
     // 1. Bulk insert Users and Preferences in batches of 1,000
     const batchSize = 1000;
+    const now = new Date();
     for (let i = 0; i < subscribers.length; i += batchSize) {
       const chunk = subscribers.slice(i, i + batchSize);
-      await (prisma as any).user.createMany({
+      await prisma.user.createMany({
         data: chunk.map((s) => ({
           id: s.id,
           telegramId: s.telegramId,
           username: s.username,
           firstName: s.firstName,
           status: s.status,
-          updatedAt: new Date(),
+          updatedAt: now,
         })),
         skipDuplicates: true,
       });
 
-      await (prisma as any).userPreference.createMany({
-        data: chunk.map((s) => ({
-          userId: s.id,
-          specializations: s.preferences.specializations,
-          experienceLevels: s.preferences.experienceLevels,
-          workTypes: s.preferences.workTypes,
-          targetRegions: s.preferences.targetRegions,
-          keywords: s.preferences.keywords,
-          negativeKeywords: s.preferences.negativeKeywords,
-          updatedAt: new Date(),
-        })),
+      await prisma.userPreference.createMany({
+        data: chunk.map((s) => {
+          const spec = this.toPrismaSpecialization(s.preferences.specializations[0] ?? 'backend');
+          const regionPreference = s.preferences.targetRegions.includes('Remote Worldwide')
+            ? RegionPreference.BOTH
+            : RegionPreference.ARAB;
+          const experienceLevel = this.toPrismaExperience(
+            s.preferences.experienceLevels[0] ?? ExperienceLevel.MID,
+          );
+          const workType = 'FULL_TIME';
+          return {
+            userId: s.id,
+            specializations: [spec],
+            regionPreference,
+            experienceLevel,
+            workType,
+            preferenceHash: computePreferenceHash({
+              specializations: [spec],
+              regionPreference,
+              experienceLevel,
+              workType,
+            }),
+            updatedAt: now,
+          };
+        }),
         skipDuplicates: true,
       });
     }
@@ -221,22 +238,28 @@ export class SubscriberLoadSeeder {
     // 2. Bulk insert Jobs in batches of 1,000
     for (let i = 0; i < jobs.length; i += batchSize) {
       const chunk = jobs.slice(i, i + batchSize);
-      await (prisma as any).job.createMany({
+      await prisma.job.createMany({
         data: chunk.map((j) => ({
           id: j.id,
+          deduplicationKey: `load_dedup_${j.id}`,
+          semanticKey: `load_sem_${j.id}`,
           title: j.title,
           company: j.company,
           source: j.source,
           url: j.url,
-          workType: j.workType,
-          experienceLevel: j.experienceLevel,
-          primarySpecialization: j.primarySpecialization,
-          secondarySpecializations: j.secondarySpecializations,
-          regionScope: j.regionScope,
+          applicationUrl: j.url,
+          location: j.regionScope === 'global' ? 'Remote Worldwide' : 'Cairo',
+          remoteScope: j.regionScope === 'global' ? RemoteScope.WORLDWIDE : RemoteScope.REGION,
+          primarySpecialization: this.toPrismaSpecialization(j.primarySpecialization),
+          secondarySpecialization: null,
+          experienceLevel: this.toPrismaExperience(j.experienceLevel),
+          workType: 'FULL_TIME',
           skills: j.skills,
           description: j.description,
-          isActive: true,
-          scrapedAt: new Date(),
+          publishedAt: now,
+          scrapedAt: now,
+          lastSeenAt: now,
+          status: 'ACTIVE',
         })),
         skipDuplicates: true,
       });
@@ -249,6 +272,74 @@ export class SubscriberLoadSeeder {
       durationMs,
       durationFormatted: ms(durationMs),
     };
+  }
+
+  /**
+   * Seeds a DeliverySlot and chunked pending DigestDelivery rows in PostgreSQL.
+   */
+  public static async seedDeliverySlot(
+    prisma: PrismaClient,
+    slotKey: string,
+    userIds: string[],
+  ): Promise<{ slotId: string; deliveriesSeeded: number }> {
+    const now = new Date();
+    const slot = await prisma.deliverySlot.upsert({
+      where: { slotKey },
+      update: {
+        status: 'PENDING',
+        totalRecipients: userIds.length,
+        sentCount: 0,
+        failedCount: 0,
+        startedAt: now,
+        completedAt: null,
+      },
+      create: {
+        slotKey,
+        scheduledTime: now,
+        status: 'PENDING',
+        totalRecipients: userIds.length,
+        startedAt: now,
+      },
+    });
+
+    const batchSize = 1000;
+    for (let i = 0; i < userIds.length; i += batchSize) {
+      const chunk = userIds.slice(i, i + batchSize);
+      await prisma.digestDelivery.createMany({
+        data: chunk.map((userId) => ({
+          slotId: slot.id,
+          userId,
+          status: 'PENDING',
+          attempts: 0,
+        })),
+        skipDuplicates: true,
+      });
+    }
+
+    return { slotId: slot.id, deliveriesSeeded: userIds.length };
+  }
+
+  private static toPrismaSpecialization(raw: string): Specialization {
+    const map: Record<string, Specialization> = {
+      backend: Specialization.BACKEND,
+      frontend: Specialization.FRONTEND,
+      fullstack: Specialization.FULLSTACK,
+      mobile: Specialization.MOBILE,
+      devops: Specialization.DEVOPS,
+      ai_ml: Specialization.AI_ENGINEER,
+      ai_engineer: Specialization.AI_ENGINEER,
+      data: Specialization.DATA,
+      qa: Specialization.QA,
+      security: Specialization.SECURITY,
+      uiux: Specialization.UIUX,
+    };
+    return map[raw.toLowerCase()] ?? Specialization.BACKEND;
+  }
+
+  private static toPrismaExperience(level: ExperienceLevel): 'JUNIOR' | 'MID' | 'SENIOR' {
+    if (level === ExperienceLevel.JUNIOR || level === ExperienceLevel.INTERN) return 'JUNIOR';
+    if (level === ExperienceLevel.SENIOR || level === ExperienceLevel.LEAD) return 'SENIOR';
+    return 'MID';
   }
 
   private static pickWeightedSpecialization(id: number): string {
