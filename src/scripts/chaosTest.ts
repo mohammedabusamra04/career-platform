@@ -10,9 +10,10 @@ async function run(): Promise<void> {
 
   const telegramServer = new MockTelegramServer();
 
-  // Test 1,000 subscribers with simulated 10-second DB drop and 50 consecutive 429 flood
+  const subscribersCount = Number(process.env.CHAOS_SUBSCRIBERS ?? 1000);
+  // Test subscribers with simulated 10-second DB drop and 50 consecutive 429 flood
   const runner = new LoadTestRunner(telegramServer, {
-    subscribersCount: 1000,
+    subscribersCount,
     batchSize: 25,
     rateLimitPerSec: 25,
     enablePacingDelay: false,
@@ -33,9 +34,9 @@ async function run(): Promise<void> {
   // Assertions
   const passedCriteria =
     report.status === 'PASSED' &&
-    stats.totalSent === 1000 &&
+    stats.totalSent === subscribersCount &&
     stats.duplicateCount === 0 &&
-    stats.uniqueRecipients === 1000 &&
+    stats.uniqueRecipients === subscribersCount &&
     stats.rateLimitHits === 50 &&
     report.uncaughtExceptions === 0;
 
@@ -45,7 +46,7 @@ async function run(): Promise<void> {
   }
 
   logger.info(
-    `Chaos test PASSED all acceptance criteria: 10s DB drop survived, 50 429s recovered, 1,000 deliveries in ${ms(report.durationMs)} with 0 duplicates.`,
+    `Chaos test PASSED all acceptance criteria: 10s DB drop survived, 50 429s recovered, ${subscribersCount} deliveries in ${ms(report.durationMs)} with 0 duplicates.`,
   );
   process.exit(0);
 }

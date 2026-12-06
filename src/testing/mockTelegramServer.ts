@@ -33,12 +33,14 @@ export interface ChaosConfig {
  */
 export class MockTelegramServer {
   private messages: TelegramRecordedMessage[] = [];
+  private deliveryTimestamps: number[] = [];
   private recipientDeliveryCounts = new Map<string, number>();
   private messageCounter = 0;
   private duplicateCounter = 0;
   private startTime: number = Date.now();
   private endTime: number = Date.now();
   private rateLimitCounter = 0;
+  private readonly retainMessages: boolean;
 
   private chaos: ChaosConfig = {
     remaining429s: 0,
@@ -47,12 +49,14 @@ export class MockTelegramServer {
     serverErrorCount: 0,
   };
 
-  constructor() {
+  constructor(options?: { retainMessages?: boolean }) {
+    this.retainMessages = options?.retainMessages ?? true;
     this.reset();
   }
 
   public reset(): void {
     this.messages = [];
+    this.deliveryTimestamps = [];
     this.recipientDeliveryCounts.clear();
     this.messageCounter = 0;
     this.duplicateCounter = 0;
@@ -133,14 +137,16 @@ export class MockTelegramServer {
       this.duplicateCounter++;
     }
 
-    const recordedMsg: TelegramRecordedMessage = {
-      chatId: strChatId,
-      text,
-      timestamp: now,
-      messageId: this.messageCounter,
-    };
-
-    this.messages.push(recordedMsg);
+    this.deliveryTimestamps.push(now);
+    if (this.retainMessages) {
+      const recordedMsg: TelegramRecordedMessage = {
+        chatId: strChatId,
+        text,
+        timestamp: now,
+        messageId: this.messageCounter,
+      };
+      this.messages.push(recordedMsg);
+    }
     this.endTime = now;
 
     return {
@@ -151,13 +157,13 @@ export class MockTelegramServer {
 
   public getStats(): TelegramServerStats {
     const durationMs = Math.max(1, this.endTime - this.startTime);
-    const totalSent = this.messages.length;
+    const totalSent = this.messageCounter;
     const uniqueRecipients = this.recipientDeliveryCounts.size;
 
     // Calculate maximum observed throughput per 1-second rolling window
     let maxObservedRatePerSec = 0;
     if (totalSent > 0) {
-      const timestamps = this.messages.map((m) => m.timestamp);
+      const timestamps = this.deliveryTimestamps;
       let left = 0;
       for (let right = 0; right < timestamps.length; right++) {
         while (timestamps[right]! - timestamps[left]! > 1000) {
