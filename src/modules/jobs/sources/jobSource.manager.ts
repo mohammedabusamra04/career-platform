@@ -11,7 +11,7 @@ import {
 } from './sourceHealthMonitor.js';
 import logger from '../../../shared/utils/logger.js';
 
-export const DEFAULT_SOURCE_TIMEOUT_MS = ms('10s');
+export const DEFAULT_SOURCE_TIMEOUT_MS = ms('45s');
 
 export interface SourceTelemetry {
   source: string;

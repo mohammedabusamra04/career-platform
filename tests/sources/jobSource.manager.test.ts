@@ -41,8 +41,9 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
     scrapedAt: new Date(),
   };
 
-  it('defines default source timeout of 10s using ms', () => {
-    expect(DEFAULT_SOURCE_TIMEOUT_MS).toBe(ms('10s'));
+  it('defines default source timeout of 45s using ms', () => {
+    expect(DEFAULT_SOURCE_TIMEOUT_MS).toBe(ms('45s'));
+    expect(DEFAULT_SOURCE_TIMEOUT_MS).toBe(45000);
   });
 
   describe('3-Source Error Isolation (Promise.allSettled)', () => {
@@ -113,7 +114,72 @@ describe('JobSourceManager - Standardized Job Source Contract & Error Isolation 
     });
   });
 
-  describe('Timeout Handling (10s Abort Guarantee)', () => {
+  describe('Timeout Handling (45s Abort Guarantee)', () => {
+    it('allows slow sources up to 45000ms during background collection before timing out', async () => {
+      vi.useFakeTimers();
+      try {
+        const slowSource: JobSource = {
+          type: JobSourceType.BAYT,
+          fetchJobs: vi.fn().mockImplementation(
+            () =>
+              new Promise((resolve) => {
+                setTimeout(() => resolve([dummyJob1]), 25_000);
+              }),
+          ),
+        };
+
+        const manager = new JobSourceManager([slowSource]);
+        const summaryPromise = manager.fetchJobsDetailed();
+
+        await vi.advanceTimersByTimeAsync(25_000);
+        const summary = await summaryPromise;
+
+        expect(summary.succeeded).toBe(1);
+        expect(summary.failed).toBe(0);
+        expect(summary.jobs).toEqual([dummyJob1]);
+        expect(summary.telemetry[0]?.status).toBe('fulfilled');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('times out a hanging source after 45000ms by default during background collection', async () => {
+      vi.useFakeTimers();
+      try {
+        const fastSource: JobSource = {
+          type: JobSourceType.REMOTIVE,
+          fetchJobs: vi.fn().mockResolvedValue([dummyJob1]),
+        };
+
+        const hangingSource: JobSource = {
+          type: JobSourceType.WUZZUF,
+          fetchJobs: vi.fn().mockImplementation(
+            () =>
+              new Promise((resolve) => {
+                setTimeout(() => resolve([dummyJob2]), 60_000);
+              }),
+          ),
+        };
+
+        const manager = new JobSourceManager([fastSource, hangingSource]);
+        const summaryPromise = manager.fetchJobsDetailed();
+
+        await vi.advanceTimersByTimeAsync(45_000);
+        const summary = await summaryPromise;
+
+        expect(summary.jobs).toEqual([dummyJob1]);
+        expect(summary.succeeded).toBe(1);
+        expect(summary.failed).toBe(1);
+        expect(manager.getLastFailedSources()).toEqual([JobSourceType.WUZZUF]);
+
+        const wuzzufTelemetry = summary.telemetry.find((t) => t.source === JobSourceType.WUZZUF);
+        expect(wuzzufTelemetry?.status).toBe('timeout');
+        expect(wuzzufTelemetry?.error).toContain('Request timed out after 45000ms');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('times out hanging source and isolates failure without blocking other sources', async () => {
       const fastSource: JobSource = {
         type: JobSourceType.REMOTIVE,
