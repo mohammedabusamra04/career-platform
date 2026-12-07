@@ -74,4 +74,49 @@ describe('BaeedJobSource (TASK-25.2: Arabic Remote Jobs)', () => {
     const jobs = await source.fetchJobs({ jobTitle: 'developer' });
     expect(jobs).toEqual([]);
   });
+
+  it('paginates 4 pages (92 jobs), halts at 48h cutoff, and splits across 10 specializations', async () => {
+    const makeCards = (prefix: string, count: number, dateText = 'منذ 5 ساعات'): string =>
+      Array.from(
+        { length: count },
+        (_, i) => `
+        <div class="job-item">
+          <h2><a href="/jobs/${prefix}-${i}">${prefix} Remote Role ${i}</a></h2>
+          <div class="company-name">شركة بعيد</div>
+          <span class="date">${dateText}</span>
+        </div>`,
+      ).join('');
+
+    global.fetch = vi.fn().mockImplementation(async (url: string) => {
+      const match = /[?&]page=(\d+)/.exec(url);
+      const page = match ? Number(match[1]) : 1;
+      return { ok: true, text: async () => (page <= 4 ? makeCards(`p${page}`, 23) : '') };
+    });
+    const jobs = await source.fetchJobs({ jobTitle: 'Backend' });
+    expect(jobs).toHaveLength(92);
+
+    const earlyStopFetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('page=2')) {
+        return { ok: true, text: async () => makeCards('old', 2, 'منذ 4 أيام') };
+      }
+      return { ok: true, text: async () => makeCards('fresh', 5, 'منذ ساعتين') };
+    });
+    global.fetch = earlyStopFetch;
+    const freshJobs = await source.fetchJobs({ jobTitle: 'Backend' });
+    expect(freshJobs).toHaveLength(5);
+    expect(earlyStopFetch.mock.calls.some(([u]) => String(u).includes('page=3'))).toBe(false);
+
+    const seenQueries = new Set<string>();
+    global.fetch = vi.fn().mockImplementation(async (url: string) => {
+      const parsed = new URL(String(url));
+      const q = parsed.searchParams.get('q') || '';
+      const page = Number(parsed.searchParams.get('page') || '1');
+      seenQueries.add(q);
+      if (page > 1) return { ok: true, text: async () => '' };
+      return { ok: true, text: async () => makeCards(q, 9) };
+    });
+    const splitJobs = await source.fetchJobs();
+    expect(seenQueries.size).toBe(10);
+    expect(splitJobs).toHaveLength(90);
+  });
 });

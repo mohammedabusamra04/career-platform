@@ -75,4 +75,49 @@ describe('NaukrigulfJobSource (TASK-25.2: GCC & Gulf Job Board)', () => {
     const jobs = await source.fetchJobs({ jobTitle: 'developer' });
     expect(jobs).toEqual([]);
   });
+
+  it('paginates 5 pages (100 jobs), stops on 48h cutoff, and splits across 10 specializations', async () => {
+    const makeCards = (prefix: string, count: number, dateText = '15 hours ago'): string =>
+      Array.from(
+        { length: count },
+        (_, i) => `
+        <article class="ng-job-tuple">
+          <h2 class="title"><a href="/job-listings-${prefix}-${i}">${prefix} Role ${i}</a></h2>
+          <div class="company-name">GCC Corp</div>
+          <span class="location">Riyadh</span>
+          <span class="time">${dateText}</span>
+        </article>`,
+      ).join('');
+
+    global.fetch = vi.fn().mockImplementation(async (url: string) => {
+      const match = /[?&]page=(\d+)/.exec(url);
+      const page = match ? Number(match[1]) : 1;
+      return { ok: true, text: async () => (page <= 5 ? makeCards(`p${page}`, 20) : '') };
+    });
+    const jobs = await source.fetchJobs({ jobTitle: 'Data Engineer' });
+    expect(jobs).toHaveLength(100);
+
+    const earlyStopFetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('page=2')) {
+        return { ok: true, text: async () => makeCards('old', 2, '4 days ago') };
+      }
+      return { ok: true, text: async () => makeCards('fresh', 8, '15 hours ago') };
+    });
+    global.fetch = earlyStopFetch;
+    const freshJobs = await source.fetchJobs({ jobTitle: 'Data Engineer' });
+    expect(freshJobs).toHaveLength(8);
+    expect(earlyStopFetch.mock.calls.some(([u]) => String(u).includes('page=3'))).toBe(false);
+
+    const seenUrls = new Set<string>();
+    global.fetch = vi.fn().mockImplementation(async (url: string) => {
+      const parsed = new URL(String(url));
+      const page = Number(parsed.searchParams.get('page') || '1');
+      if (page > 1) return { ok: true, text: async () => '' };
+      seenUrls.add(parsed.pathname);
+      return { ok: true, text: async () => makeCards(parsed.pathname.replace(/\W+/g, ''), 9) };
+    });
+    const splitJobs = await source.fetchJobs();
+    expect(seenUrls.size).toBe(10);
+    expect(splitJobs).toHaveLength(90);
+  });
 });
