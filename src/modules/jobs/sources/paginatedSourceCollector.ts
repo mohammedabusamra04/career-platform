@@ -1,6 +1,7 @@
 import type * as cheerio from 'cheerio';
 import ms from 'ms';
-import type { JobSearchQuery } from '../job.types.js';
+import type { Job, JobSearchQuery, JobSourceType } from '../job.types.js';
+import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
 import { tryParsePublicationDate } from '../sanitization/dateNormalizer.js';
 import { buildSpecializationQueries } from './specializationSearchQueries.js';
 import logger from '../../../shared/utils/logger.js';
@@ -98,7 +99,52 @@ export function isListingOlderThan(
 }
 
 /**
- * Fetches an HTML page with timeout and explicit warning logging on failures.
+ * Logs an explicit diagnostic warning when a non-empty response yields zero parsed jobs.
+ */
+export function logZeroYieldHtml(sourceTag: string, htmlLength: number, url?: string): void {
+  const target = url ? ` for ${url}` : '';
+  logger.warn(`[${sourceTag}] Parsed 0 jobs (htmlLength=${htmlLength})${target}`);
+}
+
+export interface BuildPaginatedJobInput {
+  title: string;
+  company: string;
+  source: JobSourceType;
+  link: string;
+  location: string;
+  description: string;
+  isRemote: boolean;
+  publishedAt: Date;
+  scrapedAt: Date;
+  query: JobSearchQuery;
+  skills?: string[];
+}
+
+/**
+ * Builds a normalized raw Job record without injecting synthetic seniority or country guesses.
+ */
+export function buildPaginatedJob(input: BuildPaginatedJobInput): Job {
+  return {
+    title: input.title,
+    company: input.company,
+    source: input.source,
+    applicationUrl: input.link,
+    url: input.link,
+    location: input.location,
+    country: undefined,
+    remote: input.isRemote,
+    workType: input.isRemote ? WorkType.REMOTE : input.query.workType || WorkType.ON_SITE,
+    experienceLevel: ExperienceLevel.UNKNOWN,
+    description: input.description,
+    skills: input.skills ?? input.query.skills ?? [],
+    publicationDate: input.publishedAt,
+    publishedAt: input.publishedAt,
+    scrapedAt: input.scrapedAt,
+  };
+}
+
+/**
+ * Fetches an HTML/JSON page with timeout and explicit warning logging on HTTP errors and length.
  */
 export async function fetchHtmlPage(
   sourceTag: string,
@@ -113,12 +159,21 @@ export async function fetchHtmlPage(
     });
 
     if (!response.ok) {
+      const errorBody =
+        typeof response.text === 'function' ? await response.text().catch(() => '') : '';
+      logger.warn(
+        `[${sourceTag}] HTTP ${response.status} ${response.statusText || 'Error'} (htmlLength=${errorBody.length}) for ${url}`,
+      );
       return null;
     }
 
-    return await response.text();
+    const body = await response.text();
+    if (!body || body.trim().length === 0) {
+      logger.warn(`[${sourceTag}] Empty response body (htmlLength=0) for ${url}`);
+    }
+    return body;
   } catch (err: unknown) {
-    logger.warn(`[${sourceTag}] Fetch error: ${(err as Error).message}`);
+    logger.warn(`[${sourceTag}] Fetch error for ${url}: ${(err as Error).message}`);
     return null;
   }
 }
