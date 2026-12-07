@@ -174,4 +174,66 @@ describe('MostaqlJobSource (TASK-25.2: Fixture Testing & Robust Filtering)', () 
     const jobs = await source.fetchJobs({ jobTitle: 'developer' });
     expect(jobs).toEqual([]);
   });
+
+  it('removes 6-candidate cap, paginates 4 pages (88 projects), stops on 48h cutoff, and splits across 10 specializations', async () => {
+    const makeProjectsHtml = (prefix: string, count: number, dateText = 'منذ 3 ساعات'): string =>
+      `<div class="projects-list">${Array.from(
+        { length: count },
+        (_, i) => `
+        <div class="project-card">
+          <h2><a href="/project/${prefix}${i}-build-app">تطوير تطبيق ${prefix} ${i}</a></h2>
+          <p class="project-brief">وصف المشروع</p>
+          <span class="date">${dateText}</span>
+        </div>`,
+      ).join('')}</div>`;
+
+    global.fetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('/projects?')) {
+        const match = /[?&]page=(\d+)/.exec(url);
+        const page = match ? Number(match[1]) : 1;
+        return {
+          ok: true,
+          text: async () => (page <= 4 ? makeProjectsHtml(`10${page}`, 22) : ''),
+        };
+      }
+      return { ok: false, text: async () => '' };
+    });
+
+    const jobs = await source.fetchJobs({ jobTitle: 'Backend Developer' });
+    expect(jobs).toHaveLength(88);
+
+    const earlyStopFetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('/projects?') && url.includes('page=2')) {
+        return { ok: true, text: async () => makeProjectsHtml('902', 2, 'منذ 3 أيام') };
+      }
+      if (url.includes('/projects?')) {
+        return { ok: true, text: async () => makeProjectsHtml('901', 5, 'منذ 3 ساعات') };
+      }
+      return { ok: false, text: async () => '' };
+    });
+    global.fetch = earlyStopFetch;
+    const freshJobs = await source.fetchJobs({ jobTitle: 'Backend Developer' });
+    expect(freshJobs).toHaveLength(5);
+    expect(earlyStopFetch.mock.calls.some(([u]) => String(u).includes('page=3'))).toBe(false);
+
+    const seenQueries = new Set<string>();
+    global.fetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('/projects?')) {
+        const parsed = new URL(String(url));
+        const page = Number(parsed.searchParams.get('page') || '1');
+        if (page > 1) return { ok: true, text: async () => '' };
+        const key = `${parsed.searchParams.get('category')}:${parsed.searchParams.get('keyword') || ''}`;
+        seenQueries.add(key);
+        return {
+          ok: true,
+          text: async () => makeProjectsHtml(String(seenQueries.size), 9),
+        };
+      }
+      return { ok: false, text: async () => '' };
+    });
+
+    const splitJobs = await source.fetchJobs();
+    expect(seenQueries.size).toBe(10);
+    expect(splitJobs).toHaveLength(90);
+  });
 });

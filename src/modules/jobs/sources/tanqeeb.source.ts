@@ -4,51 +4,52 @@ import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
 import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
-import logger from '../../../shared/utils/logger.js';
+import {
+  DEFAULT_MAX_JOBS_PER_SOURCE,
+  DEFAULT_MAX_PAGES_PER_QUERY,
+  collectPaginatedItems,
+  extractHtmlListingDate,
+  fetchHtmlPage,
+  isListingOlderThan,
+  type PageParseResult,
+} from './paginatedSourceCollector.js';
 
 /**
- * Scrapes Tanqeeb (MENA/Arabic job search engine).
+ * Scrapes Tanqeeb (MENA/Arabic job search engine) across paginated pages and all 10 specializations.
  */
 export class TanqeebJobSource extends BaseJobSource {
   public readonly type = JobSourceType.TANQEEB;
   public readonly displayName = { ar: 'تنقيب (Tanqeeb)', en: 'Tanqeeb' };
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
-    const effectiveQuery: JobSearchQuery = query ?? { jobTitle: 'Developer' };
-    const searchTerm = effectiveQuery.jobTitle.trim();
-    const url = `https://www.tanqeeb.com/en/jobs/search?keywords=${encodeURIComponent(searchTerm)}`;
-
-    try {
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-          Accept: 'text/html,application/xhtml+xml,application/xml',
-          'Accept-Language': 'en-US,en;q=0.9,ar;q=0.8',
-        },
-        signal: AbortSignal.timeout(8000),
-      });
-
-      if (!response.ok) {
-        return [];
-      }
-
-      const html = await response.text();
-      return this.parseJobs(html, effectiveQuery);
-    } catch (err: unknown) {
-      logger.warn(`[TanqeebJobSource] Fetch error: ${(err as Error).message}`);
-      return [];
-    }
+    return collectPaginatedItems<Job>({
+      query,
+      maxJobs: DEFAULT_MAX_JOBS_PER_SOURCE,
+      maxPages: DEFAULT_MAX_PAGES_PER_QUERY,
+      fetchPage: (searchQuery, page) => {
+        const baseUrl = `https://www.tanqeeb.com/en/jobs/search?keywords=${encodeURIComponent(searchQuery.jobTitle.trim())}`;
+        const url = page > 1 ? `${baseUrl}&page=${page}` : baseUrl;
+        return fetchHtmlPage('TanqeebJobSource', url, this.defaultHeaders, this.defaultTimeoutMs);
+      },
+      parsePage: (html, searchQuery, context) => this.parsePage(html, searchQuery, context),
+    });
   }
 
-  private parseJobs(html: string, query: JobSearchQuery): Job[] {
+  private parsePage(
+    html: string,
+    query: JobSearchQuery,
+    context: { maxAgeMs: number; now: Date },
+  ): PageParseResult<Job> {
     const $ = cheerio.load(html);
-    const jobs: Job[] = [];
+    const items: Job[] = [];
     const seenUrls = new Set<string>();
+    let reachedStaleCutoff = false;
 
-    $('.card-list-item, .job-listing, .card-item, article').each((_, el) => {
-      if (jobs.length >= 15) {
-        return;
+    for (const el of $('.card-list-item, .job-listing, .card-item, article').toArray()) {
+      const explicitDate = extractHtmlListingDate($, el, context.now);
+      if (isListingOlderThan(explicitDate, context.maxAgeMs, context.now)) {
+        reachedStaleCutoff = true;
+        break;
       }
 
       const titleEl = $(el)
@@ -60,7 +61,7 @@ export class TanqeebJobSource extends BaseJobSource {
       let link = titleEl.attr('href');
 
       if (!title || !link) {
-        return;
+        continue;
       }
 
       // Filter out non-job navigation links, category pages, search filters, and share URLs
@@ -73,7 +74,7 @@ export class TanqeebJobSource extends BaseJobSource {
           title,
         );
       if (isNavOrCategory || isNavTitle) {
-        return;
+        continue;
       }
 
       if (!link.startsWith('http')) {
@@ -81,7 +82,7 @@ export class TanqeebJobSource extends BaseJobSource {
       }
 
       if (seenUrls.has(link)) {
-        return;
+        continue;
       }
       seenUrls.add(link);
 
@@ -112,8 +113,9 @@ export class TanqeebJobSource extends BaseJobSource {
       const isRemote =
         query.workType === WorkType.REMOTE ||
         /remote|عن بعد/i.test(`${title} ${location} ${description}`);
+      const publishedAt = explicitDate ?? context.now;
 
-      jobs.push({
+      items.push({
         title,
         company,
         source: JobSourceType.TANQEEB,
@@ -126,12 +128,12 @@ export class TanqeebJobSource extends BaseJobSource {
         experienceLevel: ExperienceLevel.UNKNOWN,
         description,
         skills: query.skills || [],
-        publicationDate: new Date(),
-        publishedAt: new Date(),
-        scrapedAt: new Date(),
+        publicationDate: publishedAt,
+        publishedAt,
+        scrapedAt: context.now,
       });
-    });
+    }
 
-    return jobs;
+    return { items, reachedStaleCutoff };
   }
 }

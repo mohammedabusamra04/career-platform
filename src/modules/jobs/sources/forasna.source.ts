@@ -4,50 +4,52 @@ import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
 import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
-import logger from '../../../shared/utils/logger.js';
+import {
+  DEFAULT_MAX_JOBS_PER_SOURCE,
+  DEFAULT_MAX_PAGES_PER_QUERY,
+  collectPaginatedItems,
+  extractHtmlListingDate,
+  fetchHtmlPage,
+  isListingOlderThan,
+  type PageParseResult,
+} from './paginatedSourceCollector.js';
 
 /**
- * Scrapes Forasna search results.
+ * Scrapes Forasna search results across paginated pages and all 10 specializations.
  * Selectors adapted from Daily_Jobs_Bot tools/forasnaJobs.js.
- * Note: Forasna is stronger for general/manual roles than pure tech roles.
  */
 export class ForasnaJobSource extends BaseJobSource {
   public readonly type = JobSourceType.FORASNA;
   public readonly displayName = { ar: 'فرصنا (Forasna)', en: 'Forasna' };
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
-    const effectiveQuery: JobSearchQuery = query ?? { jobTitle: 'Developer' };
-    const url = `https://forasna.com/jobs/search?q=${encodeURIComponent(effectiveQuery.jobTitle.trim())}`;
-
-    try {
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-          Accept: 'text/html,application/xhtml+xml,application/xml',
-        },
-        signal: AbortSignal.timeout(8000),
-      });
-
-      if (!response.ok) {
-        return [];
-      }
-
-      const html = await response.text();
-      return this.parseJobs(html, effectiveQuery);
-    } catch (err: unknown) {
-      logger.warn(`[ForasnaJobSource] Fetch error: ${(err as Error).message}`);
-      return [];
-    }
+    return collectPaginatedItems<Job>({
+      query,
+      maxJobs: DEFAULT_MAX_JOBS_PER_SOURCE,
+      maxPages: DEFAULT_MAX_PAGES_PER_QUERY,
+      fetchPage: (searchQuery, page) => {
+        const baseUrl = `https://forasna.com/jobs/search?q=${encodeURIComponent(searchQuery.jobTitle.trim())}`;
+        const url = page > 1 ? `${baseUrl}&page=${page}` : baseUrl;
+        return fetchHtmlPage('ForasnaJobSource', url, this.defaultHeaders, this.defaultTimeoutMs);
+      },
+      parsePage: (html, searchQuery, context) => this.parsePage(html, searchQuery, context),
+    });
   }
 
-  private parseJobs(html: string, query: JobSearchQuery): Job[] {
+  private parsePage(
+    html: string,
+    query: JobSearchQuery,
+    context: { maxAgeMs: number; now: Date },
+  ): PageParseResult<Job> {
     const $ = cheerio.load(html);
-    const jobs: Job[] = [];
+    const items: Job[] = [];
+    let reachedStaleCutoff = false;
 
-    $('.job-card, .job-item, div[class*="job-listing"]').each((_, el) => {
-      if (jobs.length >= 15) {
-        return;
+    for (const el of $('.job-card, .job-item, div[class*="job-listing"]').toArray()) {
+      const explicitDate = extractHtmlListingDate($, el, context.now);
+      if (isListingOlderThan(explicitDate, context.maxAgeMs, context.now)) {
+        reachedStaleCutoff = true;
+        break;
       }
 
       const titleEl = $(el).find('h2 a, h3 a, a[class*="title"]').first();
@@ -64,13 +66,14 @@ export class ForasnaJobSource extends BaseJobSource {
         $(el).find('[class*="location"]').first().text().trim() || query.location || 'Egypt';
 
       if (!title || !link) {
-        return;
+        continue;
       }
 
       const isRemote =
         query.workType === WorkType.REMOTE || /remote|عن بعد/i.test(`${title} ${location}`);
+      const publishedAt = explicitDate ?? context.now;
 
-      jobs.push({
+      items.push({
         title,
         company,
         source: JobSourceType.FORASNA,
@@ -83,12 +86,12 @@ export class ForasnaJobSource extends BaseJobSource {
         experienceLevel: ExperienceLevel.UNKNOWN,
         description: `${title} at ${company} in ${location}`,
         skills: query.skills || [],
-        publicationDate: new Date(),
-        publishedAt: new Date(),
-        scrapedAt: new Date(),
+        publicationDate: publishedAt,
+        publishedAt,
+        scrapedAt: context.now,
       });
-    });
+    }
 
-    return jobs;
+    return { items, reachedStaleCutoff };
   }
 }

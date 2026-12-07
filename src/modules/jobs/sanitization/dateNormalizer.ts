@@ -62,18 +62,18 @@ function parseEnglishRelativeDate(text: string, now: Date): Date | null {
 
 /**
  * Parses Date, epoch (s/ms), ISO-8601, RFC-2822, and relative Arabic/English dates.
- * Falls back to `scrapedAt` when missing or unparseable.
+ * Returns `null` when missing or unparseable instead of fabricating a fallback date.
  */
-export function parsePublicationDate(
+export function tryParsePublicationDate(
   value: string | number | Date | undefined | null,
-  scrapedAt: Date = new Date(),
-): Date {
+  referenceDate: Date = new Date(),
+): Date | null {
   if (value === undefined || value === null || value === '') {
-    return scrapedAt;
+    return null;
   }
 
   if (value instanceof Date) {
-    return Number.isNaN(value.getTime()) ? scrapedAt : value;
+    return Number.isNaN(value.getTime()) ? null : value;
   }
 
   if (
@@ -81,10 +81,10 @@ export function parsePublicationDate(
     (typeof value === 'string' && /^\d+(\.\d+)?$/.test(value.trim()))
   ) {
     const num = typeof value === 'number' ? value : parseFloat(value.trim());
-    if (Number.isNaN(num) || num <= 0) return scrapedAt;
+    if (Number.isNaN(num) || num <= 0) return null;
     const ts = num < 1e11 ? num * 1000 : num;
     const date = new Date(ts);
-    return Number.isNaN(date.getTime()) ? scrapedAt : date;
+    return Number.isNaN(date.getTime()) ? null : date;
   }
 
   const str = String(value).trim();
@@ -92,15 +92,26 @@ export function parsePublicationDate(
   for (const [pattern, getOffset] of ARABIC_RELATIVE_DATE_PATTERNS) {
     const match = pattern.exec(str);
     if (match) {
-      return new Date(scrapedAt.getTime() + getOffset(match));
+      return new Date(referenceDate.getTime() + getOffset(match));
     }
   }
 
-  const englishRelative = parseEnglishRelativeDate(str, scrapedAt);
+  const englishRelative = parseEnglishRelativeDate(str, referenceDate);
   if (englishRelative) {
     return englishRelative;
   }
 
   const parsed = new Date(str);
-  return Number.isNaN(parsed.getTime()) ? scrapedAt : parsed;
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/**
+ * Parses Date, epoch (s/ms), ISO-8601, RFC-2822, and relative Arabic/English dates.
+ * Falls back to `scrapedAt` when missing or unparseable.
+ */
+export function parsePublicationDate(
+  value: string | number | Date | undefined | null,
+  scrapedAt: Date = new Date(),
+): Date {
+  return tryParsePublicationDate(value, scrapedAt) ?? scrapedAt;
 }
