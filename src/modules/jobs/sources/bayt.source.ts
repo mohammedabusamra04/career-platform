@@ -4,10 +4,18 @@ import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
 import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
-import logger from '../../../shared/utils/logger.js';
+import {
+  DEFAULT_MAX_JOBS_PER_SOURCE,
+  DEFAULT_MAX_PAGES_PER_QUERY,
+  collectPaginatedItems,
+  extractHtmlListingDate,
+  fetchHtmlPage,
+  isListingOlderThan,
+  type PageParseResult,
+} from './paginatedSourceCollector.js';
 
 /**
- * Scrapes Bayt.com job listings.
+ * Scrapes Bayt.com job listings across paginated pages and all 10 specializations.
  * Selectors adapted from Daily_Jobs_Bot tools/baytJobs.js.
  */
 export class BaytJobSource extends BaseJobSource {
@@ -15,39 +23,33 @@ export class BaytJobSource extends BaseJobSource {
   public readonly displayName = { ar: 'بيت.كوم (Bayt)', en: 'Bayt' };
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
-    const effectiveQuery: JobSearchQuery = query ?? { jobTitle: 'Developer' };
-    const url = `https://www.bayt.com/en/jobs/?q=${encodeURIComponent(effectiveQuery.jobTitle.trim())}`;
-
-    try {
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-          Accept: 'text/html,application/xhtml+xml,application/xml',
-          'Accept-Language': 'en-US,en;q=0.9',
-        },
-        signal: AbortSignal.timeout(8000),
-      });
-
-      if (!response.ok) {
-        return [];
-      }
-
-      const html = await response.text();
-      return this.parseJobs(html, effectiveQuery);
-    } catch (err: unknown) {
-      logger.warn(`[BaytJobSource] Fetch error: ${(err as Error).message}`);
-      return [];
-    }
+    return collectPaginatedItems<Job>({
+      query,
+      maxJobs: DEFAULT_MAX_JOBS_PER_SOURCE,
+      maxPages: DEFAULT_MAX_PAGES_PER_QUERY,
+      fetchPage: (searchQuery, page) => {
+        const baseUrl = `https://www.bayt.com/en/jobs/?q=${encodeURIComponent(searchQuery.jobTitle.trim())}`;
+        const url = page > 1 ? `${baseUrl}&page=${page}` : baseUrl;
+        return fetchHtmlPage('BaytJobSource', url, this.defaultHeaders, this.defaultTimeoutMs);
+      },
+      parsePage: (html, searchQuery, context) => this.parsePage(html, searchQuery, context),
+    });
   }
 
-  private parseJobs(html: string, query: JobSearchQuery): Job[] {
+  private parsePage(
+    html: string,
+    query: JobSearchQuery,
+    context: { maxAgeMs: number; now: Date },
+  ): PageParseResult<Job> {
     const $ = cheerio.load(html);
-    const jobs: Job[] = [];
+    const items: Job[] = [];
+    let reachedStaleCutoff = false;
 
-    $('li[data-js-job], .has-pointer-d').each((_, el) => {
-      if (jobs.length >= 15) {
-        return;
+    for (const el of $('li[data-js-job], .has-pointer-d').toArray()) {
+      const explicitDate = extractHtmlListingDate($, el, context.now);
+      if (isListingOlderThan(explicitDate, context.maxAgeMs, context.now)) {
+        reachedStaleCutoff = true;
+        break;
       }
 
       const titleEl = $(el).find('h2 a, a[data-js-aid="jobID"]').first();
@@ -67,13 +69,14 @@ export class BaytJobSource extends BaseJobSource {
         'Middle East';
 
       if (!title || !link) {
-        return;
+        continue;
       }
 
       const isRemote =
         query.workType === WorkType.REMOTE || /remote|عن بعد/i.test(`${title} ${location}`);
+      const publishedAt = explicitDate ?? context.now;
 
-      jobs.push({
+      items.push({
         title,
         company,
         source: JobSourceType.BAYT,
@@ -86,12 +89,12 @@ export class BaytJobSource extends BaseJobSource {
         experienceLevel: ExperienceLevel.UNKNOWN,
         description: `${title} at ${company} in ${location}`,
         skills: query.skills || [],
-        publicationDate: new Date(),
-        publishedAt: new Date(),
-        scrapedAt: new Date(),
+        publicationDate: publishedAt,
+        publishedAt,
+        scrapedAt: context.now,
       });
-    });
+    }
 
-    return jobs;
+    return { items, reachedStaleCutoff };
   }
 }

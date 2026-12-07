@@ -3,10 +3,18 @@ import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
 import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
-import logger from '../../../shared/utils/logger.js';
+import {
+  DEFAULT_MAX_JOBS_PER_SOURCE,
+  DEFAULT_MAX_PAGES_PER_QUERY,
+  collectPaginatedItems,
+  extractHtmlListingDate,
+  fetchHtmlPage,
+  isListingOlderThan,
+  type PageParseResult,
+} from './paginatedSourceCollector.js';
 
 /**
- * Scrapes Naukrigulf.com (primary job search portal in the GCC / Gulf region).
+ * Scrapes Naukrigulf.com (GCC / Gulf region) across paginated pages and all 10 specializations.
  * Covers Saudi Arabia, UAE, Qatar, Kuwait, Bahrain, and Oman.
  */
 export class NaukrigulfJobSource extends BaseJobSource {
@@ -15,41 +23,42 @@ export class NaukrigulfJobSource extends BaseJobSource {
   private readonly baseUrl = 'https://www.naukrigulf.com';
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
-    const keyword = query?.jobTitle?.trim() || '';
-    const url = keyword
-      ? `${this.baseUrl}/${encodeURIComponent(keyword)}-jobs`
-      : `${this.baseUrl}/jobs-in-gulf`;
+    return collectPaginatedItems<Job>({
+      query,
+      maxJobs: DEFAULT_MAX_JOBS_PER_SOURCE,
+      maxPages: DEFAULT_MAX_PAGES_PER_QUERY,
+      fetchPage: (searchQuery, page) => {
+        const keyword = searchQuery.jobTitle.trim();
+        const basePath = keyword
+          ? `${this.baseUrl}/${encodeURIComponent(keyword)}-jobs`
+          : `${this.baseUrl}/jobs-in-gulf`;
+        const url = page > 1 ? `${basePath}?page=${page}` : basePath;
 
-    try {
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-          Accept: 'text/html,application/xhtml+xml,application/xml',
-          'Accept-Language': 'en-US,en;q=0.9,ar;q=0.8',
-        },
-        signal: AbortSignal.timeout(8000),
-      });
-
-      if (!response.ok) {
-        return [];
-      }
-
-      const html = await response.text();
-      return this.parseJobs(html, query);
-    } catch (err: unknown) {
-      logger.warn(`[NaukrigulfJobSource] Fetch error: ${(err as Error).message}`);
-      return [];
-    }
+        return fetchHtmlPage(
+          'NaukrigulfJobSource',
+          url,
+          this.defaultHeaders,
+          this.defaultTimeoutMs,
+        );
+      },
+      parsePage: (html, searchQuery, context) => this.parsePage(html, searchQuery, context),
+    });
   }
 
-  private parseJobs(html: string, query?: JobSearchQuery): Job[] {
+  private parsePage(
+    html: string,
+    query: JobSearchQuery,
+    context: { maxAgeMs: number; now: Date },
+  ): PageParseResult<Job> {
     const $ = cheerio.load(html);
-    const jobs: Job[] = [];
+    const items: Job[] = [];
+    let reachedStaleCutoff = false;
 
-    $('article.ng-job-tuple, .job-tuple').each((_, el) => {
-      if (jobs.length >= 15) {
-        return;
+    for (const el of $('article.ng-job-tuple, .job-tuple').toArray()) {
+      const explicitDate = extractHtmlListingDate($, el, context.now);
+      if (isListingOlderThan(explicitDate, context.maxAgeMs, context.now)) {
+        reachedStaleCutoff = true;
+        break;
       }
 
       const titleEl = $(el)
@@ -59,7 +68,7 @@ export class NaukrigulfJobSource extends BaseJobSource {
       let link = titleEl.attr('href');
 
       if (!title || !link) {
-        return;
+        continue;
       }
 
       if (!link.startsWith('http')) {
@@ -75,7 +84,7 @@ export class NaukrigulfJobSource extends BaseJobSource {
 
       const location =
         $(el).find('.location, .loc, span[class*="loc"], .exp-loc').first().text().trim() ||
-        query?.location ||
+        query.location ||
         'Gulf Region / Middle East';
 
       const description =
@@ -83,10 +92,11 @@ export class NaukrigulfJobSource extends BaseJobSource {
         `${title} at ${company} in ${location}`;
 
       const isRemote =
-        query?.workType === WorkType.REMOTE ||
+        query.workType === WorkType.REMOTE ||
         /remote|عن بعد/i.test(`${title} ${location} ${description}`);
+      const publishedAt = explicitDate ?? context.now;
 
-      jobs.push({
+      items.push({
         title,
         company,
         source: JobSourceType.NARIGULF,
@@ -95,16 +105,16 @@ export class NaukrigulfJobSource extends BaseJobSource {
         location,
         country: undefined,
         remote: isRemote,
-        workType: isRemote ? WorkType.REMOTE : query?.workType || WorkType.ON_SITE,
+        workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.ON_SITE,
         experienceLevel: ExperienceLevel.UNKNOWN,
         description,
-        skills: query?.skills || [],
-        publicationDate: new Date(),
-        publishedAt: new Date(),
-        scrapedAt: new Date(),
+        skills: query.skills || [],
+        publicationDate: publishedAt,
+        publishedAt,
+        scrapedAt: context.now,
       });
-    });
+    }
 
-    return jobs;
+    return { items, reachedStaleCutoff };
   }
 }
