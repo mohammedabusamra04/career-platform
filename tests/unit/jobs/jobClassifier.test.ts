@@ -1947,4 +1947,39 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       expect(result.primarySpecialization).toBeNull();
     });
   });
+
+  describe('TASK-58: Specialization Taxonomy Additions (magento & application developer)', () => {
+    it('maps magento and Magento Developer titles to Specialization.BACKEND', () => {
+      expect(DeterministicJobClassifier.TOKEN_MAP.get('magento')?.spec).toBe(
+        Specialization.BACKEND,
+      );
+
+      const magentoDev = classifier.classify({ title: 'Senior Magento 2 Developer' });
+      expect(magentoDev.primarySpecialization).toBe(Specialization.BACKEND);
+      expect(magentoDev.classificationMethod).toBe('RULE_TITLE');
+
+      const magentoSkillOnly = classifier.classify({
+        title: 'E-Commerce Software Engineer',
+        skills: ['Magento', 'PHP'],
+        description: 'Maintain and scale Magento e-commerce backend modules.',
+      });
+      expect(magentoSkillOnly.primarySpecialization).toBe(Specialization.BACKEND);
+    });
+
+    it('maps standalone application developer to FULLSTACK while preserving framework specificity', () => {
+      expect(DeterministicJobClassifier.TOKEN_MAP.get('application developer')?.spec).toBe(
+        Specialization.FULLSTACK,
+      );
+
+      const standalone = classifier.classify({ title: 'Senior Application Developer' });
+      expect(standalone.primarySpecialization).toBe(Specialization.FULLSTACK);
+      expect(standalone.classificationMethod).toBe('RULE_TITLE');
+
+      const vueAppDev = classifier.classify({ title: 'Vue.js Application Developer' });
+      expect(vueAppDev.primarySpecialization).toBe(Specialization.FRONTEND);
+
+      const rnAppDev = classifier.classify({ title: 'React Native Application Developer' });
+      expect(rnAppDev.primarySpecialization).toBe(Specialization.MOBILE);
+    });
+  });
 });

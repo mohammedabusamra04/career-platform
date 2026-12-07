@@ -11,9 +11,11 @@ import {
   DEFAULT_MAX_PAGES_PER_QUERY,
   collectPaginatedItems,
   extractHtmlListingDate,
+  fetchHtmlPage,
   isListingOlderThan,
 } from '../../src/modules/jobs/sources/paginatedSourceCollector.js';
 import { Specialization } from '../../src/shared/types/domain.types.js';
+import logger from '../../src/shared/utils/logger.js';
 
 describe('TASK-57: Specialization Search Queries & Paginated Source Collector', () => {
   beforeEach(() => {
@@ -139,5 +141,35 @@ describe('TASK-57: Specialization Search Queries & Paginated Source Collector', 
 
     expect(queriedTitles).toHaveLength(10);
     expect(items).toHaveLength(100);
+  });
+
+  it('logs HTTP error status and body length when fetchHtmlPage receives non-OK response or empty body', async () => {
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      statusText: 'Forbidden',
+      text: async () => '<html>Just a moment...</html>',
+    });
+
+    const denied = await fetchHtmlPage('WuzzufJobSource', 'https://wuzzuf.net/search/jobs');
+    expect(denied).toBeNull();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('HTTP 403'));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('htmlLength=29'));
+
+    warnSpy.mockClear();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => '   ',
+    });
+
+    const empty = await fetchHtmlPage(
+      'BaeedJobSource',
+      'https://baaeed.com/categories/remote-programming-jobs',
+    );
+    expect(empty).toBe('   ');
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('htmlLength=0'));
   });
 });
