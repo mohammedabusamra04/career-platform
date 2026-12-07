@@ -43,3 +43,19 @@ export { LinkedinJobSource } from './linkedin.source.js';
 export { FirecrawlLinkedInSource } from './firecrawlLinkedin.source.js';
 export { BaeedJobSource } from './baeed.source.js';
 export { NaukrigulfJobSource } from './naukrigulf.source.js';
+export {
+  SPECIALIZATION_SEARCH_QUERIES,
+  buildSpecializationQueries,
+  type SpecializationSearchQuery,
+} from './specializationSearchQueries.js';
+export {
+  collectPaginatedItems,
+  extractHtmlListingDate,
+  isListingOlderThan,
+  fetchHtmlPage,
+  DEFAULT_MAX_JOBS_PER_SOURCE,
+  DEFAULT_MAX_PAGES_PER_QUERY,
+  DEFAULT_MAX_AGE_MS,
+  type PageParseResult,
+  type PaginatedCollectOptions,
+} from './paginatedSourceCollector.js';
