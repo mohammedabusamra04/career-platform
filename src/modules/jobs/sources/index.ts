@@ -53,6 +53,7 @@ export {
   extractHtmlListingDate,
   isListingOlderThan,
   fetchHtmlPage,
+  logZeroYieldHtml,
   DEFAULT_MAX_JOBS_PER_SOURCE,
   DEFAULT_MAX_PAGES_PER_QUERY,
   DEFAULT_MAX_AGE_MS,

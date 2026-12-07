@@ -175,7 +175,7 @@ describe('Job Source Fixture Testing & Mock Harness (TASK-25.2)', () => {
     expect(jobs[0].company).toBe('شركة إبتكار للتقنية');
     expect(jobs[0].remote).toBe(true);
     expect(jobs[0].source).toBe(JobSourceType.BAEED);
-    expect(jobs[0].applicationUrl).toMatch(/^https:\/\/baeed\.com/);
+    expect(jobs[0].applicationUrl).toMatch(/^https:\/\/baaeed\.com/);
   });
 
   it('validates Naukrigulf HTML parser extraction for GCC jobs', async () => {
