@@ -56,25 +56,30 @@ export class BaytJobSource extends BaseJobSource {
    const primaryJobs: Job[] = [];
 const seenUrls = new Set<string>();
 
-for (const categoryUrl of BAYT_TECH_CATEGORY_URLS) {
-const categoryJobs = await collectPaginatedItems<Job>({
-query,
-maxJobs: DEFAULT_MAX_JOBS_PER_SOURCE,
-maxPages: DEFAULT_MAX_PAGES_PER_QUERY,
-fetchPage: (_searchQuery, page) => {
-const url = page > 1 ? `${categoryUrl}?page=${page}` : categoryUrl;
-return fetchHtmlPage('BaytJobSource', url, this.defaultHeaders, this.defaultTimeoutMs);
-},
-parsePage: (html, searchQuery, context) => this.parsePage(html, searchQuery, context),
-});
+    const categoryResults = await Promise.allSettled(
+      BAYT_TECH_CATEGORY_URLS.map((categoryUrl) =>
+        collectPaginatedItems<Job>({
+          query,
+          maxJobs: 20,
+          maxPages: 1,
+          fetchPage: (_searchQuery, page) => {
+            const url = page > 1 ? `${categoryUrl}?page=${page}` : categoryUrl;
+            return fetchHtmlPage('BaytJobSource', url, this.defaultHeaders, this.defaultTimeoutMs);
+          },
+          parsePage: (html, searchQuery, context) => this.parsePage(html, searchQuery, context),
+        }),
+      ),
+    );
 
-for (const job of categoryJobs) {
-if (!seenUrls.has(job.url)) {
-seenUrls.add(job.url);
-primaryJobs.push(job);
-}
-}
-}
+    for (const result of categoryResults) {
+      if (result.status !== 'fulfilled') continue;
+      for (const job of result.value) {
+        if (!seenUrls.has(job.url)) {
+          seenUrls.add(job.url);
+          primaryJobs.push(job);
+        }
+      }
+      }  
 
     if (!isBackgroundCycle) {
       return primaryJobs;
