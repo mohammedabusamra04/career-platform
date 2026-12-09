@@ -58,6 +58,8 @@ export const envSchema = z.object({
   GREENHOUSE_BOARDS: z.string().optional().default(''),
   LEVER_BOARDS: z.string().optional().default(''),
   ASHBY_BOARDS: z.string().optional().default(''),
+  GOOGLE_CSE_API_KEY: z.string().optional().default(''),
+  GOOGLE_CSE_CX: z.string().optional().default(''),
 });
 
 export type RawEnv = z.infer<typeof envSchema>;
@@ -111,6 +113,8 @@ const env = {
   greenhouseBoards: parseCommaList(rawValidated.GREENHOUSE_BOARDS),
   leverBoards: parseCommaList(rawValidated.LEVER_BOARDS),
   ashbyBoards: parseCommaList(rawValidated.ASHBY_BOARDS),
+  googleCseApiKey: rawValidated.GOOGLE_CSE_API_KEY,
+  googleCseCx: rawValidated.GOOGLE_CSE_CX,
 };
 
 export default env;
