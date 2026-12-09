@@ -50,10 +50,19 @@
 // Configuration Defaults
 var CONFIG = {
   SEARCH_QUERY:
-    'from:(jobalerts-noreply@linkedin.com OR jobs-noreply@linkedin.com) newer_than:1d -label:Processed-DeployMe',
+    '(from:(jobalerts-noreply@linkedin.com OR jobs-noreply@linkedin.com) OR from:googlealerts-noreply@google.com) newer_than:1d -label:Processed-DeployMe',
   LABEL_NAME: 'Processed-DeployMe',
   MAX_THREADS: 15,
   REQUEST_TIMEOUT_MS: 30000,
+  PAYWALLED_DOMAINS: [
+    'lensa.com',
+    'jobright.ai',
+    'flexjobs.com',
+    'jobleads.com',
+    'bebee.com',
+    'ziprecruiter.com',
+    'remotive.com/accelerator',
+  ],
 };
 
 /**
@@ -94,14 +103,18 @@ function ingestLinkedInAlerts() {
 
     for (var m = 0; m < messages.length; m++) {
       var message = messages[m];
+      var fromHeader = (message.getFrom() || '').toLowerCase();
       var htmlBody = message.getBody();
       var messageDate = message.getDate();
 
-      var parsedJobs = extractJobsFromHtml(htmlBody, messageDate);
+      var parsedJobs =
+        fromHeader.indexOf('googlealerts-noreply@google.com') !== -1
+          ? extractGoogleAlertsFromHtml(htmlBody, messageDate)
+          : extractJobsFromHtml(htmlBody, messageDate);
 
       for (var j = 0; j < parsedJobs.length; j++) {
         var job = parsedJobs[j];
-        if (job.url && !seenUrls[job.url]) {
+        if (job.url && !isPaywalledUrl(job.url) && !seenUrls[job.url]) {
           seenUrls[job.url] = true;
           collectedJobs.push(job);
         }
@@ -197,6 +210,67 @@ function extractJobsFromHtml(html, messageDate) {
   }
 
   return jobs;
+}
+
+/**
+ * Extracts Internship + Remote opportunities from Google Alerts HTML emails,
+ * unwrapping Google redirect links and filtering out paywalled middleman domains.
+ */
+function extractGoogleAlertsFromHtml(html, messageDate) {
+  var jobs = [];
+  if (!html) return jobs;
+
+  var alertLinkRegex =
+    /<a[^>]+href=["'](https?:\/\/(?:www\.)?google\.com\/url\?[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  var match;
+  var seen = {};
+
+  while ((match = alertLinkRegex.exec(html)) !== null) {
+    var rawRedirect = match[1].replace(/&amp;/g, '&');
+    var targetUrl = unwrapGoogleAlertUrl(rawRedirect);
+    var title = cleanHtmlText(match[2]);
+
+    if (!targetUrl || !title || title.length < 4 || isGenericText(title)) {
+      continue;
+    }
+    if (isPaywalledUrl(targetUrl) || seen[targetUrl]) {
+      continue;
+    }
+    seen[targetUrl] = true;
+
+    jobs.push({
+      title: title,
+      company: 'Google Alert Listing',
+      location: /remote/i.test(title) ? 'Remote' : 'Unspecified',
+      url: targetUrl,
+      source: 'google_alerts',
+      description: title + ' (Google Alerts Internship + Remote feed)',
+      publishedAt: messageDate ? messageDate.toISOString() : new Date().toISOString(),
+    });
+  }
+
+  return jobs;
+}
+
+function unwrapGoogleAlertUrl(redirectUrl) {
+  var paramMatch = /[?&](?:url|q)=([^&]+)/i.exec(redirectUrl);
+  if (!paramMatch) return '';
+  try {
+    var decoded = decodeURIComponent(paramMatch[1]);
+    return /^https?:\/\//i.test(decoded) ? decoded : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function isPaywalledUrl(url) {
+  var lower = (url || '').toLowerCase();
+  for (var i = 0; i < CONFIG.PAYWALLED_DOMAINS.length; i++) {
+    if (lower.indexOf(CONFIG.PAYWALLED_DOMAINS[i]) !== -1) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
