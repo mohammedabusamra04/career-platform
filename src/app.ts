@@ -9,6 +9,7 @@ import env from './config/env.js';
 import redisClient from './config/redis.js';
 import logger from './shared/utils/logger.js';
 import * as services from './config/services.js';
+import { getLastPruningStats } from './shared/database/pruning.service.js';
 
 const app = express();
 
@@ -265,14 +266,14 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
     );
   }
 
-  return buildHealthTelemetry({
+  return { ...buildHealthTelemetry({
     database: {
       status: dbStatus,
       pool,
     },
     lastDigestSlot,
     subscribers: subscribersSummary,
-  });
+  }), pruning: getLastPruningStats() };
 }
 
 app.get('/health', async (_req, res, next) => {
