@@ -7,7 +7,6 @@ import logger from '../../../shared/utils/logger.js';
 import {
   DEFAULT_MAX_AGE_MS,
   DEFAULT_MAX_JOBS_PER_SOURCE,
-  DEFAULT_MAX_PAGES_PER_QUERY,
   collectPaginatedItems,
   fetchHtmlPage,
   isListingOlderThan,
@@ -31,20 +30,25 @@ export class ForasnaJobSource extends BaseJobSource {
       return this.collectForasnaPages(query, true, 30, 2);
     }
 
-    const jobs = await this.collectForasnaPages(
-      query,
+   if (query?.jobTitle?.trim()) {
+     return this.collectForasnaPages(query, false, DEFAULT_MAX_JOBS_PER_SOURCE, 2);
+   }
+    const [jobsResult, internResult] = await Promise.allSettled([
+      this.collectForasnaPages(
+        query,
       false,
       DEFAULT_MAX_JOBS_PER_SOURCE,
-      DEFAULT_MAX_PAGES_PER_QUERY,
-    );
-    if (query?.jobTitle?.trim()) return jobs;
-
-    const internJobs = await this.collectForasnaPages(
-      { ...query, jobTitle: 'تدريب', experienceLevel: ExperienceLevel.INTERN },
+        2,
+        ),      
+         this.collectForasnaPages(
+           { ...query, jobTitle: 'تدريب', experienceLevel: ExperienceLevel.INTERN },
       true,
       25,
-      2,
-    );
+          1,
+        ),
+      ]);
+      const jobs = jobsResult.status === 'fulfilled' ? jobsResult.value : [];
+      const internJobs = internResult.status === 'fulfilled' ? internResult.value : [];
     return mergeUniqueJobsByUrl(jobs, internJobs);
   }
 
