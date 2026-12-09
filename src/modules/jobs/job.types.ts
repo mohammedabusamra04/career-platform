@@ -23,7 +23,9 @@ export enum JobSourceType {
   JOBMATCH_PALESTINE = 'jobmatch_palestine',
   GREENHOUSE = 'greenhouse',
   LEVER = 'lever',
+  ASHBY = 'ashby',
   LINKEDIN = 'linkedin',
+  GOOGLE_ALERTS = 'google_alerts',
   OTHER = 'other',
 }
 

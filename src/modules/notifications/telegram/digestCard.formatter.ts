@@ -21,7 +21,7 @@ export interface DigestCardJob {
   location?: string | null;
   country?: string | null;
   remoteScope?: 'WORLDWIDE' | 'REGION' | 'COUNTRY' | 'UNKNOWN' | string | null;
-  experienceLevel?: 'JUNIOR' | 'MID' | 'SENIOR' | 'UNKNOWN' | string | null;
+  experienceLevel?: 'INTERN' | 'JUNIOR' | 'MID' | 'SENIOR' | 'UNKNOWN' | string | null;
   score?: number | null;
   primarySpecialization?: string | null;
   explanationAr?: string | null;
@@ -143,6 +143,8 @@ export function formatExperienceLevel(level?: string | null, lang: 'ar' | 'en' =
 
   if (lang === 'en') {
     switch (norm) {
+      case 'INTERN':
+        return '🎓 Intern / Student';
       case 'JUNIOR':
         return 'Junior / Entry-Level';
       case 'MID':
@@ -155,6 +157,8 @@ export function formatExperienceLevel(level?: string | null, lang: 'ar' | 'en' =
   }
 
   switch (norm) {
+    case 'INTERN':
+      return '🎓 تدريب / متدرب (Intern)';
     case 'JUNIOR':
       return 'مستوى مبتدئ (Junior)';
     case 'MID':

@@ -54,7 +54,7 @@ describe('TASK-59: Direct Free ATS Portals (Greenhouse & Lever)', () => {
       const source = new GreenhouseJobSource(['missing-board', 'acmecloud']);
       const jobs = await source.fetchJobs();
 
-      expect(jobs).toHaveLength(1);
+      expect(jobs).toHaveLength(2);
       expect(jobs[0].company).toBe('Acmecloud');
     });
   });

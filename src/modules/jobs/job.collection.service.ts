@@ -3,6 +3,7 @@ import { JobSourceType, type Job, type JobSearchQuery } from './job.types.js';
 import { JobSourceCoordinator } from './sources/jobSourceCoordinator.js';
 import { validateJob } from './job.validator.js';
 import { normalizeJob, type RawJob } from './job.normalizer.js';
+import { unwrapRedirectUrl } from './sanitization/redirectUrl.js';
 import type {
   IJobRepository,
   NormalizedJobInput,
@@ -57,6 +58,7 @@ export interface ExternalJobIngestInput {
   url: string;
   description?: string;
   publishedAt?: string | number | Date;
+  source?: string;
 }
 
 export interface IngestJobsResult {
@@ -433,16 +435,18 @@ export class JobCollectionService {
     // 1. Map to RawJob interface and normalize
     const normalizedJobs = rawJobs
       .map((item) => {
+        const resolvedUrl = unwrapRedirectUrl(item.url);
+        const resolvedSource = item.source?.trim() || JobSourceType.LINKEDIN;
         const raw: RawJob = {
           title: item.title,
           company: item.company,
           location: item.location,
-          url: item.url,
-          applicationUrl: item.url,
+          url: resolvedUrl,
+          applicationUrl: resolvedUrl,
           description: item.description,
           publishedAt: item.publishedAt ?? new Date(),
           publicationDate: item.publishedAt ?? new Date(),
-          source: JobSourceType.LINKEDIN,
+          source: resolvedSource,
         };
         return normalizeJob(raw);
       })
@@ -487,7 +491,7 @@ export class JobCollectionService {
           semanticKey,
           title: job.title,
           company: job.company,
-          source: JobSourceType.LINKEDIN,
+          source: job.source || JobSourceType.LINKEDIN,
           url: job.url,
           applicationUrl: job.applicationUrl || null,
           location: job.location || null,

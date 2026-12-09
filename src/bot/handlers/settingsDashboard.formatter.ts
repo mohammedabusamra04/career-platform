@@ -6,6 +6,7 @@ import {
   type MarketScope,
 } from '../../modules/preferences/preference.taxonomy.js';
 import { SPECIALIZATION_OPTIONS } from '../keyboards/specialization.keyboard.js';
+import { EXPERIENCE_OPTIONS } from '../keyboards/experience.keyboard.js';
 import { escapeTelegramMarkdown } from '../../modules/notifications/telegram/digestCard.formatter.js';
 import type { SupportedLanguage } from '../session.js';
 
@@ -31,6 +32,8 @@ export function formatExperienceDisplay(
   const norm = level?.toUpperCase() || 'ALL';
   if (lang === 'en') {
     switch (norm) {
+      case 'INTERN':
+        return '🎓 Intern / Student';
       case 'JUNIOR':
         return 'Junior / Entry-Level';
       case 'MID':
@@ -42,6 +45,8 @@ export function formatExperienceDisplay(
     }
   }
   switch (norm) {
+    case 'INTERN':
+      return '🎓 متدرب / تدريب (Intern)';
     case 'JUNIOR':
       return 'مستوى مبتدئ (Junior)';
     case 'MID':
@@ -61,14 +66,7 @@ export function buildExperienceSettingsKeyboard(
   const isAr = lang === 'ar';
   const norm = currentLevel?.toUpperCase() || 'ALL';
 
-  const options = [
-    { id: 'JUNIOR', labelAr: 'Junior (مبتدئ)', labelEn: 'Junior / Entry-Level' },
-    { id: 'MID', labelAr: 'Mid-Level (متوسط)', labelEn: 'Mid-Level' },
-    { id: 'SENIOR', labelAr: 'Senior (متقدم / خبير)', labelEn: 'Senior / Lead' },
-    { id: 'ALL', labelAr: 'الكل (مفتوح للجميع)', labelEn: 'Open to All Levels' },
-  ];
-
-  for (const opt of options) {
+  for (const opt of EXPERIENCE_OPTIONS) {
     const isSelected = norm === opt.id;
     const text = `${isSelected ? '✅ ' : ''}${isAr ? opt.labelAr : opt.labelEn}`;
     keyboard.text(text, `settings_exp:${opt.id}`).row();

@@ -32,7 +32,7 @@ export function registerExperienceStepHandler(
   const userRepo = deps?.userRepository ?? defaultUserRepository;
   const preferenceRepo = deps?.preferenceRepository ?? defaultPreferenceRepository;
   // 1. Select Experience Level: exp_step_select:<LEVEL>
-  bot.callbackQuery(/^exp_step_select:(JUNIOR|MID|SENIOR|ALL)$/, async (ctx) => {
+  bot.callbackQuery(/^exp_step_select:(INTERN|JUNIOR|MID|SENIOR|ALL)$/, async (ctx) => {
     const rawLevel = ctx.match[1];
 
     if (!ctx.session) {

@@ -184,8 +184,17 @@ describe('WuzzufJobSource', () => {
     ).toBe(false);
 
     const seenQueries = new Set<string>();
+    let hitStudentFeed = false;
     global.fetch = vi.fn().mockImplementation(async (url: string) => {
-      const parsed = new URL(String(url));
+      const rawUrl = String(url);
+      const parsed = new URL(rawUrl);
+      if (
+        rawUrl.includes('filters[career_level]') ||
+        rawUrl.includes('filters%5Bcareer_level%5D')
+      ) {
+        hitStudentFeed = true;
+        return { ok: true, text: async () => '' };
+      }
       const q = parsed.searchParams.get('q') || '';
       const offset = Number(parsed.searchParams.get('page[offset]') || '0');
       seenQueries.add(q);
@@ -194,6 +203,7 @@ describe('WuzzufJobSource', () => {
     });
     const multiStackJobs = await source.fetchJobs();
     expect(seenQueries.size).toBe(10);
+    expect(hitStudentFeed).toBe(true);
     expect(multiStackJobs).toHaveLength(90);
   });
 });

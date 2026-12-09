@@ -90,7 +90,7 @@ export class TransparentExplanationBuilder {
     }
 
     // 2. Experience Level explanation
-    if (breakdown.levelScore === 15) {
+    if (breakdown.levelScore >= 15) {
       reasons.push(`💻 مستوى الخبرة مفصّل على بروفايلك`);
     } else if (breakdown.levelScore === 10) {
       const jobLevel = context?.job?.experienceLevel;
@@ -171,7 +171,7 @@ export class TransparentExplanationBuilder {
     }
 
     // 2. Experience Level explanation
-    if (breakdown.levelScore === 15) {
+    if (breakdown.levelScore >= 15) {
       reasons.push(`💻 Seniority level matches your profile`);
     } else if (breakdown.levelScore === 10) {
       const jobLevel = context?.job?.experienceLevel;

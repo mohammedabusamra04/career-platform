@@ -181,8 +181,17 @@ describe('ForasnaJobSource', () => {
     ).toBe(false);
 
     const seenQueries = new Set<string>();
+    let hitInternFeed = false;
     global.fetch = vi.fn().mockImplementation(async (url: string) => {
-      const parsed = new URL(String(url));
+      const rawUrl = String(url);
+      if (
+        rawUrl.includes('filters[jobType]=internship') ||
+        rawUrl.includes('filters%5BjobType%5D=internship')
+      ) {
+        hitInternFeed = true;
+        return { ok: true, text: async () => '' };
+      }
+      const parsed = new URL(rawUrl);
       const q = parsed.searchParams.get('q') || '';
       const offset = Number(parsed.searchParams.get('page[offset]') || '0');
       seenQueries.add(q);
@@ -191,6 +200,7 @@ describe('ForasnaJobSource', () => {
     });
     const splitJobs = await source.fetchJobs();
     expect(seenQueries.size).toBe(10);
+    expect(hitInternFeed).toBe(true);
     expect(splitJobs).toHaveLength(80);
   });
 });

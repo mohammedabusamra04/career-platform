@@ -68,6 +68,7 @@ enum FeedbackType {
 }
 
 enum ExperienceLevel {
+  INTERN
   JUNIOR
   MID
   SENIOR

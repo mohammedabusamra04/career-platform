@@ -90,10 +90,32 @@ export class EquivalenceMatchingService {
       return b.scoring.breakdown.specializationScore - a.scoring.breakdown.specializationScore;
     });
 
-    // Cache rankings for this group hash
-    this.runCache.set(group.preferenceHash, scoredCandidates);
+    // 4. Smart Internship Fallback (TASK-61):
+    // Keep pure INTERN matches at top; only include eligible JUNIOR/entry-level fallback
+    // roles below them when fewer than 5 pure INTERN matches exist.
+    const finalCandidates =
+      group.experienceLevel?.trim().toUpperCase() === 'INTERN'
+        ? this.applyInternSmartFallback(scoredCandidates)
+        : scoredCandidates;
 
-    return scoredCandidates;
+    // Cache rankings for this group hash
+    this.runCache.set(group.preferenceHash, finalCandidates);
+
+    return finalCandidates;
+  }
+
+  private applyInternSmartFallback(candidates: ScoredCandidateJob[]): ScoredCandidateJob[] {
+    const isPureIntern = (job: ScorableJob): boolean =>
+      job.experienceLevel?.trim().toUpperCase() === 'INTERN' ||
+      job.workType?.trim().toUpperCase() === 'INTERNSHIP';
+
+    const pureInterns = candidates.filter((item) => isPureIntern(item.job));
+    if (pureInterns.length >= 5) {
+      return pureInterns;
+    }
+
+    const fallbackEntryRoles = candidates.filter((item) => !isPureIntern(item.job));
+    return [...pureInterns, ...fallbackEntryRoles];
   }
 
   /**

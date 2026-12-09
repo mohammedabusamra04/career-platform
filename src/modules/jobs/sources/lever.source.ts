@@ -8,7 +8,7 @@ import {
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
   formatSlugDisplayName,
-  isDeferredInternship,
+  isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
 } from './regionalJobSupport.js';
 
@@ -96,13 +96,12 @@ export class LeverJobSource extends BaseJobSource {
         const title = (item.text || '').trim();
         const hostedUrl = (item.hostedUrl || '').trim();
         const applyUrl = (item.applyUrl || hostedUrl).trim();
-        const commitment = item.categories?.commitment || '';
 
         if (
           !title ||
           !hostedUrl ||
           seenUrls.has(hostedUrl) ||
-          isDeferredInternship(title, commitment, hostedUrl)
+          isPaywalledOrMiddlemanUrl(applyUrl)
         ) {
           continue;
         }

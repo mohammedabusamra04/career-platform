@@ -227,10 +227,38 @@ export class HardFilterEngine {
         jobTitle,
       );
 
-    const isJuniorTitle =
-      /\b(?:junior|jr\.?|entry[- ]level|associate|intern|internship|trainee|apprentice|fresh\s+grad)\b|(?:مبتدئ|جونيور|متدرب|حديث\s+التخرج|مساعد)/i.test(
+    const isMidTitle = /\b(?:mid[- ]level|intermediate|medior)\b|(?:متوسط\s+الخبرة)/i.test(
+      jobTitle,
+    );
+
+    const isInternTitle =
+      /\b(?:intern|internship|trainee|apprentice|co[- ]?op|summer\s+training)\b|(?:تدريب\s+صيفي|تدريب\s+ميداني|تدريب\s+تعاوني|تدريب\s+عملي|متدرب|تدريب)/i.test(
         jobTitle,
       );
+
+    const isJuniorTitle =
+      /\b(?:junior|jr\.?|entry[- ]level|associate|fresh\s+grad(?:uate)?)\b|(?:مبتدئ|جونيور|حديث\s+التخرج|مساعد)/i.test(
+        jobTitle,
+      );
+
+    if (normCandidate === 'INTERN') {
+      // Student / Intern candidates MUST NOT receive senior, mid-level, or leadership/manager roles;
+      // eligible JUNIOR / entry-level roles remain allowed for <5 smart fallback.
+      if (
+        jobLevel === 'SENIOR' ||
+        jobLevel === 'MID' ||
+        jobLevel === 'LEAD' ||
+        jobLevel === 'PRINCIPAL' ||
+        jobLevel === 'STAFF' ||
+        jobLevel === 'DIRECTOR' ||
+        jobLevel === 'VP' ||
+        isLeadershipOrSeniorTitle ||
+        isMidTitle
+      ) {
+        return false;
+      }
+      return true;
+    }
 
     if (normCandidate === 'JUNIOR') {
       // Junior candidates MUST NOT receive senior, mid-level, or leadership/manager roles
@@ -240,7 +268,8 @@ export class HardFilterEngine {
         jobLevel === 'LEAD' ||
         jobLevel === 'PRINCIPAL' ||
         jobLevel === 'STAFF' ||
-        isLeadershipOrSeniorTitle
+        isLeadershipOrSeniorTitle ||
+        isMidTitle
       ) {
         return false;
       }
@@ -252,15 +281,22 @@ export class HardFilterEngine {
       if (jobLevel === 'SENIOR' || isLeadershipOrSeniorTitle) {
         return false;
       }
-      if (jobLevel === 'JUNIOR' || isJuniorTitle) {
+      if (jobLevel === 'INTERN' || jobLevel === 'JUNIOR' || isInternTitle || isJuniorTitle) {
         return false;
       }
       return true;
     }
 
     if (normCandidate === 'SENIOR') {
-      // Senior candidates MUST NOT receive junior or mid roles
-      if (jobLevel === 'JUNIOR' || jobLevel === 'MID' || isJuniorTitle) {
+      // Senior candidates MUST NOT receive intern, junior, or mid roles
+      if (
+        jobLevel === 'INTERN' ||
+        jobLevel === 'JUNIOR' ||
+        jobLevel === 'MID' ||
+        isInternTitle ||
+        isJuniorTitle ||
+        isMidTitle
+      ) {
         return false;
       }
       return true;

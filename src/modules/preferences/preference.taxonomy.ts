@@ -29,6 +29,7 @@ export function isApprovedSpecialization(value: string): value is Specialization
  * Candidate seniority levels for preference filtering.
  */
 export enum ExperienceLevelPreference {
+  INTERN = 'INTERN',
   JUNIOR = 'JUNIOR',
   MID = 'MID',
   SENIOR = 'SENIOR',

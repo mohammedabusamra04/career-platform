@@ -50,9 +50,9 @@ export const PARAMETERIZED_CALLBACK_PATTERNS = [
   /^market_toggle:(ARAB_REMOTE|GLOBAL_REMOTE|LOCAL)$/,
   /^country_select:([A-Z]{2})$/,
   /^country_page:([1-9][0-9]*)$/,
-  /^exp_step_select:(JUNIOR|MID|SENIOR|ALL)$/,
+  /^exp_step_select:(INTERN|JUNIOR|MID|SENIOR|ALL)$/,
   /^spec_toggle:([a-zA-Z0-9_-]+)$/,
-  /^settings_exp:(JUNIOR|MID|SENIOR|ALL)$/,
+  /^settings_exp:(INTERN|JUNIOR|MID|SENIOR|ALL)$/,
 ];
 
 /**
