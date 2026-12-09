@@ -1,7 +1,7 @@
 import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
-import { env } from '../../../config/env.js';
+import env from '../../../config/env.js';
 
 interface GoogleCseItem {
   title?: string;
@@ -85,7 +85,7 @@ export class GoogleBooleanJobSource extends BaseJobSource {
         const response = await this.fetchWithTimeout(
           `${GoogleBooleanJobSource.CSE_ENDPOINT}?${params.toString()}`,
         );
-        if (!response.ok) {
+        if (!response || !response.ok) {
           continue;
         }
 
