@@ -43,6 +43,12 @@ export { LinkedinJobSource } from './linkedin.source.js';
 export { FirecrawlLinkedInSource } from './firecrawlLinkedin.source.js';
 export { BaeedJobSource } from './baeed.source.js';
 export { NaukrigulfJobSource } from './naukrigulf.source.js';
+export { For9aJobSource } from './for9a.source.js';
+export { AkhtabootJobSource } from './akhtaboot.source.js';
+export { GulfTalentJobSource } from './gulftalent.source.js';
+export { JobMatchPalestineJobSource } from './jobmatchPalestine.source.js';
+export { GreenhouseJobSource, DEFAULT_GREENHOUSE_BOARDS } from './greenhouse.source.js';
+export { LeverJobSource, DEFAULT_LEVER_BOARDS } from './lever.source.js';
 export {
   SPECIALIZATION_SEARCH_QUERIES,
   buildSpecializationQueries,

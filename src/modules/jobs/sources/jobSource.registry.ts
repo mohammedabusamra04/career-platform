@@ -19,6 +19,15 @@ export class JobSourceRegistry {
     ['we_work_remotely', { ar: 'WeWorkRemotely', en: 'WeWorkRemotely' }],
     ['weworkremotely', { ar: 'WeWorkRemotely', en: 'WeWorkRemotely' }],
     ['naukrigulf', { ar: 'Naukrigulf', en: 'Naukrigulf' }],
+    ['for9a', { ar: 'فرصة (For9a)', en: 'For9a' }],
+    ['akhtaboot', { ar: 'أخطبوط (Akhtaboot)', en: 'Akhtaboot' }],
+    ['gulftalent', { ar: 'جلف تالنت (GulfTalent)', en: 'GulfTalent' }],
+    [
+      'jobmatch_palestine',
+      { ar: 'جوب ماتش فلسطين (JobMatch Palestine)', en: 'JobMatch Palestine' },
+    ],
+    ['greenhouse', { ar: 'جرين هاوس (Greenhouse)', en: 'Greenhouse' }],
+    ['lever', { ar: 'ليفر (Lever)', en: 'Lever' }],
   ]);
 
   /**

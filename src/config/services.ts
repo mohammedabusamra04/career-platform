@@ -22,6 +22,12 @@ import {
   ForasnaJobSource,
   BaeedJobSource,
   NaukrigulfJobSource,
+  For9aJobSource,
+  AkhtabootJobSource,
+  GulfTalentJobSource,
+  JobMatchPalestineJobSource,
+  GreenhouseJobSource,
+  LeverJobSource,
 } from '../modules/jobs/sources/index.js';
 import type { JobSource } from '../modules/jobs/sources/jobSource.interface.js';
 
@@ -84,6 +90,12 @@ export const activeJobSources: JobSource[] = [
   new ForasnaJobSource(),
   new BaeedJobSource(),
   new NaukrigulfJobSource(),
+  new For9aJobSource(),
+  new AkhtabootJobSource(),
+  new GulfTalentJobSource(),
+  new JobMatchPalestineJobSource(),
+  new GreenhouseJobSource(env.greenhouseBoards.length > 0 ? env.greenhouseBoards : undefined),
+  new LeverJobSource(env.leverBoards.length > 0 ? env.leverBoards : undefined),
   ...(env.adzunaAppId && env.adzunaAppKey
     ? [new AdzunaJobSource(env.adzunaAppId, env.adzunaAppKey)]
     : []),

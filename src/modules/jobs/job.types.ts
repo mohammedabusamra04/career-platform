@@ -16,6 +16,12 @@ export enum JobSourceType {
   REMOTIVE = 'remotive',
   WUZZUF = 'wuzzuf',
   FORASNA = 'forasna',
+  FOR9A = 'for9a',
+  AKHTABOOT = 'akhtaboot',
+  GULF_TALENT = 'gulftalent',
+  JOBMATCH_PALESTINE = 'jobmatch_palestine',
+  GREENHOUSE = 'greenhouse',
+  LEVER = 'lever',
   LINKEDIN = 'linkedin',
   OTHER = 'other',
 }

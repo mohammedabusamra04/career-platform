@@ -1,0 +1,32 @@
+[
+  {
+    "id": "lever-1111-aaaa",
+    "text": "Staff Full Stack Engineer",
+    "hostedUrl": "https://jobs.lever.co/menatech/lever-1111-aaaa",
+    "applyUrl": "https://jobs.lever.co/menatech/lever-1111-aaaa/apply",
+    "categories": {
+      "team": "Platform",
+      "department": "Engineering",
+      "location": "Remote, EMEA / MENA",
+      "commitment": "Full-time"
+    },
+    "workplaceType": "remote",
+    "createdAt": 1796803200000,
+    "descriptionPlain": "Design distributed TypeScript and React systems for regional scale."
+  },
+  {
+    "id": "lever-2222-bbbb",
+    "text": "Backend Developer Intern",
+    "hostedUrl": "https://jobs.lever.co/menatech/lever-2222-bbbb",
+    "applyUrl": "https://jobs.lever.co/menatech/lever-2222-bbbb/apply",
+    "categories": {
+      "team": "Platform",
+      "department": "Engineering",
+      "location": "Cairo, Egypt",
+      "commitment": "Internship"
+    },
+    "workplaceType": "onsite",
+    "createdAt": 1796800000000,
+    "descriptionPlain": "3-month backend internship."
+  }
+]
