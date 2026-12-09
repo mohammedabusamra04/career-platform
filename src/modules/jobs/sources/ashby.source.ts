@@ -70,26 +70,26 @@ export class AshbyJobSource extends BaseJobSource {
     const seenUrls = new Set<string>();
     const now = new Date();
 
-    for (const slug of this.boardSlugs) {
+    const boardPayloads = await Promise.allSettled(
+      this.boardSlugs.map(async (slug) => {
+        const url = `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}`;
+        const response = await this.fetchWithTimeout(url, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!response || !response.ok) return null;
+        const payload = (await response.json()) as AshbyBoardResponse | null;
+        return payload && Array.isArray(payload.jobs) ? { slug, jobs: payload.jobs } : null;
+      }),
+    );
+
+    for (const result of boardPayloads) {
       if (collected.length >= this.maxJobs) break;
+      if (result.status !== 'fulfilled' || !result.value) continue;
 
-      const url = `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}`;
-      const response = await this.fetchWithTimeout(url, {
-        headers: { Accept: 'application/json' },
-      });
-
-      if (!response || !response.ok) {
-        continue;
-      }
-
-      const payload = (await response.json()) as AshbyBoardResponse | null;
-      if (!payload || !Array.isArray(payload.jobs)) {
-        continue;
-      }
-
+      const { slug, jobs } = result.value;
       const companyName = formatSlugDisplayName(slug);
 
-      for (const item of payload.jobs) {
+      for (const item of jobs) {
         if (collected.length >= this.maxJobs) break;
 
         const title = (item.title || '').trim();
