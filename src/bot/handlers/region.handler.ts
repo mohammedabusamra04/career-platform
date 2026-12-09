@@ -4,12 +4,19 @@ import type { IUserRepository } from '../../modules/users/repositories/user.repo
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
 import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
 import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
-import { RegionPreference, Specialization } from '../../modules/preferences/preference.taxonomy.js';
+import {
+  MarketScope,
+  RegionPreference,
+  Specialization,
+  deriveMarketsFromRegionPreference,
+  deriveRegionPreferenceFromMarkets,
+} from '../../modules/preferences/preference.taxonomy.js';
 import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
-import { buildExperienceKeyboard } from '../keyboards/experience.keyboard.js';
-import { getRegionPromptMessage, getExperienceStepPromptMessage } from './onboardingPrompts.js';
+import { buildCountryKeyboard } from '../keyboards/country.keyboard.js';
+import { getRegionPromptMessage, getCountryPromptMessage } from './onboardingPrompts.js';
 import { buildSpecializationKeyboard } from '../keyboards/specialization.keyboard.js';
 import { getWelcomeMessage } from './start.handler.js';
+import { finalizeMarketSelectionStep, registerCountryHandler } from './country.handler.js';
 import logger from '../../shared/utils/logger.js';
 
 export { getRegionPromptMessage };
@@ -28,7 +35,49 @@ export function registerRegionHandler(
 ): void {
   const userRepo = deps?.userRepository ?? defaultUserRepository;
   const preferenceRepo = deps?.preferenceRepository ?? defaultPreferenceRepository;
-  // 1. Select Region Option: region_select:<REGION>
+
+  registerCountryHandler(bot, { userRepository: userRepo, preferenceRepository: preferenceRepo });
+
+  // 1a. Multi-Select Market Toggle: market_toggle:<ARAB_REMOTE|GLOBAL_REMOTE|LOCAL>
+  bot.callbackQuery(/^market_toggle:(ARAB_REMOTE|GLOBAL_REMOTE|LOCAL)$/, async (ctx) => {
+    const market = ctx.match[1] as MarketScope;
+    const lang = ctx.session?.language || 'ar';
+
+    if (!ctx.session) {
+      ctx.session = {
+        step: 'region',
+        language: 'ar',
+        selectedSpecializations: [],
+        selectedMarkets: [MarketScope.ARAB_REMOTE, MarketScope.GLOBAL_REMOTE],
+        selectedRegion: RegionPreference.BOTH,
+        preferences: {},
+      };
+    }
+
+    const current = ctx.session.selectedMarkets ?? [
+      MarketScope.ARAB_REMOTE,
+      MarketScope.GLOBAL_REMOTE,
+    ];
+    const next = current.includes(market)
+      ? current.filter((m) => m !== market)
+      : [...current, market];
+
+    ctx.session.selectedMarkets = next;
+    ctx.session.selectedRegion = deriveRegionPreferenceFromMarkets(
+      next,
+      ctx.session.selectedCountry,
+    );
+    await ctx.answerCallbackQuery();
+
+    const keyboard = buildRegionKeyboard(next, lang);
+    try {
+      await ctx.editMessageReplyMarkup({ reply_markup: keyboard });
+    } catch (err: unknown) {
+      logger.info(`[RegionHandler] market_toggle edit: ${(err as Error).message}`);
+    }
+  });
+
+  // 1b. Backward-compatible single-choice region selector: region_select:<REGION>
   bot.callbackQuery(/^region_select:(ARAB|INTERNATIONAL|BOTH)$/, async (ctx) => {
     const rawRegion = ctx.match[1] as RegionPreference;
 
@@ -42,12 +91,14 @@ export function registerRegionHandler(
       };
     }
 
+    const mappedMarkets = deriveMarketsFromRegionPreference(rawRegion);
     ctx.session.selectedRegion = rawRegion;
+    ctx.session.selectedMarkets = mappedMarkets;
     const lang = ctx.session.language || 'ar';
 
     await ctx.answerCallbackQuery();
 
-    const keyboard = buildRegionKeyboard(rawRegion, lang);
+    const keyboard = buildRegionKeyboard(mappedMarkets, lang);
     try {
       await ctx.editMessageReplyMarkup({
         reply_markup: keyboard,
@@ -88,20 +139,35 @@ export function registerRegionHandler(
     }
   });
 
-  // 3. Next Navigation: region_submit (Advance to Step 3: Confirmation)
+  // 3. Confirm Markets: region_submit
   bot.callbackQuery('region_submit', async (ctx) => {
     if (!ctx.session) {
       ctx.session = {
         step: 'region',
         language: 'ar',
         selectedSpecializations: [],
+        selectedMarkets: [MarketScope.ARAB_REMOTE, MarketScope.GLOBAL_REMOTE],
         selectedRegion: RegionPreference.BOTH,
         preferences: {},
       };
     }
 
-    if (!ctx.session.selectedRegion) {
-      ctx.session.selectedRegion = RegionPreference.BOTH;
+    if (ctx.session.selectedMarkets === undefined) {
+      ctx.session.selectedMarkets = deriveMarketsFromRegionPreference(
+        ctx.session.selectedRegion || RegionPreference.BOTH,
+      );
+    }
+
+    const lang = ctx.session.language || 'ar';
+    if (ctx.session.selectedMarkets.length === 0) {
+      await ctx.answerCallbackQuery({
+        text:
+          lang === 'en'
+            ? 'Pick at least 1 market scope to continue 📌'
+            : 'اختار نطاق سوق واحد على الأقل عشان نكمل 📌',
+        show_alert: false,
+      });
+      return;
     }
 
     // If session lost specializations (e.g. after deployment restart), restore from DB or fallback safely
@@ -120,34 +186,35 @@ export function registerRegionHandler(
       }
     }
 
-    ctx.session.step = 'experience-level';
-    if (!ctx.session.selectedExperience) {
-      ctx.session.selectedExperience = 'ALL';
-    }
-
-    const lang = ctx.session.language || 'ar';
     await ctx.answerCallbackQuery();
 
-    const experiencePrompt = getExperienceStepPromptMessage(lang);
-    const experienceKeyboard = buildExperienceKeyboard(ctx.session.selectedExperience, lang);
+    if (ctx.session.selectedMarkets.includes(MarketScope.LOCAL)) {
+      ctx.session.step = 'country';
+      const countryPrompt = getCountryPromptMessage(lang);
+      const countryKeyboard = buildCountryKeyboard(ctx.session.selectedCountry, lang, 1);
 
-    if (typeof ctx.editMessageText === 'function') {
-      try {
-        await ctx.editMessageText(experiencePrompt, {
-          parse_mode: 'Markdown',
-          reply_markup: experienceKeyboard,
-        });
-        return;
-      } catch (err: unknown) {
-        logger.info(
-          `[RegionHandler] region_submit editMessageText fallback: ${(err as Error).message}`,
-        );
+      if (typeof ctx.editMessageText === 'function') {
+        try {
+          await ctx.editMessageText(countryPrompt, {
+            parse_mode: 'Markdown',
+            reply_markup: countryKeyboard,
+          });
+          return;
+        } catch (err: unknown) {
+          logger.info(`[RegionHandler] country prompt edit fallback: ${(err as Error).message}`);
+        }
       }
+
+      await ctx.reply(countryPrompt, {
+        parse_mode: 'Markdown',
+        reply_markup: countryKeyboard,
+      });
+      return;
     }
 
-    await ctx.reply(experiencePrompt, {
-      parse_mode: 'Markdown',
-      reply_markup: experienceKeyboard,
+    await finalizeMarketSelectionStep(ctx, {
+      userRepository: userRepo,
+      preferenceRepository: preferenceRepo,
     });
   });
 }

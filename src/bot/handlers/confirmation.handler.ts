@@ -5,7 +5,12 @@ import type { IUserRepository } from '../../modules/users/repositories/user.repo
 import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
 import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
-import { RegionPreference, Specialization } from '../../modules/preferences/preference.taxonomy.js';
+import {
+  RegionPreference,
+  Specialization,
+  formatMarketScopeSummary,
+  type MarketScope,
+} from '../../modules/preferences/preference.taxonomy.js';
 import {
   buildSpecializationKeyboard,
   SPECIALIZATION_OPTIONS,
@@ -73,16 +78,19 @@ export function formatSummaryCard(
   region: RegionPreference,
   lang: SupportedLanguage = 'ar',
   experienceLevel?: string | null,
+  marketOptions?: { targetMarkets?: MarketScope[]; targetCountry?: string | null },
 ): string {
   const specsList =
     specializations.length > 0
       ? specializations.map(formatSpecializationDisplay).join(', ')
       : 'None';
-  const regionLabel = escapeTelegramMarkdown(
-    REGION_LABELS[region]
-      ? REGION_LABELS[region][lang]
-      : REGION_LABELS[RegionPreference.BOTH][lang],
-  );
+  const rawMarketText =
+    marketOptions?.targetMarkets && marketOptions.targetMarkets.length > 0
+      ? formatMarketScopeSummary(marketOptions.targetMarkets, marketOptions.targetCountry, lang)
+      : REGION_LABELS[region]
+        ? REGION_LABELS[region][lang]
+        : REGION_LABELS[RegionPreference.BOTH][lang];
+  const regionLabel = escapeTelegramMarkdown(rawMarketText);
   const expLabel = escapeTelegramMarkdown(formatExperienceDisplay(experienceLevel, lang));
 
   if (lang === 'en') {
@@ -157,9 +165,20 @@ export function registerConfirmationHandler(
         undefined;
       const experienceLevel = rawExp && rawExp !== 'ALL' ? rawExp : undefined;
 
+      const selectedMarkets = ctx.session?.selectedMarkets;
+      const selectedCountry = ctx.session?.selectedCountry;
+      const marketPayload =
+        selectedMarkets && selectedMarkets.length > 0
+          ? {
+              targetMarkets: selectedMarkets,
+              targetCountry: selectedCountry ?? null,
+            }
+          : {};
+
       await prefRepo.savePreferences(user.id, {
         specializations,
         regionPreference,
+        ...marketPayload,
         experienceLevel: experienceLevel as any,
       });
 
@@ -209,6 +228,7 @@ export function registerConfirmationHandler(
         const digest = await digestService.generateAndDeliverFirstDigest(user.id, {
           specializations,
           regionPreference,
+          ...marketPayload,
           experienceLevel,
         });
 
