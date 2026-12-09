@@ -74,6 +74,7 @@ export const FeedbackType = {
 export type FeedbackType = (typeof FeedbackType)[keyof typeof FeedbackType];
 
 export const ExperienceLevel = {
+  INTERN: 'INTERN',
   JUNIOR: 'JUNIOR',
   MID: 'MID',
   SENIOR: 'SENIOR',
