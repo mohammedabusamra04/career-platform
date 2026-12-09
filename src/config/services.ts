@@ -52,6 +52,11 @@ import { subscriptionService } from '../modules/subscriptions/subscription.servi
 import { bot } from '../bot/botInstance.js';
 import { advisoryLockService } from '../shared/database/advisoryLock.service.js';
 import { databaseHealthService } from '../shared/database/databaseHealth.service.js';
+import { pruningService } from '../shared/database/pruning.service.js';
+import {
+  deterministicJobClassifier,
+  geminiAmbiguityResolver,
+} from '../modules/jobs/classifier/job.classifier.js';
 import { ScheduledDigestRunner } from '../modules/delivery/scheduledDigest.runner.js';
 import { MissedSlotWatchdogService } from '../modules/delivery/missedSlotWatchdog.service.js';
 import {
@@ -133,6 +138,11 @@ export const jobCollectionService = new JobCollectionService(
   prismaJobRepository,
   deduplicationService,
   fingerprintService,
+  deterministicJobClassifier,
+  advisoryLockService,
+  geminiAmbiguityResolver,
+  undefined,
+  pruningService,
 );
 
 const runOnDemandCollection = (query: { jobTitle: string; experienceLevel?: string }) =>
@@ -198,6 +208,8 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
         preferenceHash: pref.preferenceHash,
         specializations: specs,
         regionPreference: pref.regionPreference,
+        targetMarkets: pref.targetMarkets,
+        targetCountry: pref.targetCountry,
         experienceLevel: pref.experienceLevel,
         workType: pref.workType,
         userIds: [userId],
