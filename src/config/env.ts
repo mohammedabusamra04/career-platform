@@ -13,6 +13,14 @@ function resolveGeminiApiKeys(envKeys?: string, singleKey?: string): string[] {
   return singleKey ? [singleKey] : [];
 }
 
+function parseCommaList(raw?: string): string[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().default(3000),
@@ -47,6 +55,8 @@ export const envSchema = z.object({
   MIN_MATCH_SCORE: z.coerce.number().default(40),
   MIN_DIGEST_SCORE_THRESHOLD: z.coerce.number().default(55),
   FIRECRAWL_API_KEY: z.string().optional().default(''),
+  GREENHOUSE_BOARDS: z.string().optional().default(''),
+  LEVER_BOARDS: z.string().optional().default(''),
 });
 
 export type RawEnv = z.infer<typeof envSchema>;
@@ -97,6 +107,8 @@ const env = {
   minMatchScore: rawValidated.MIN_MATCH_SCORE,
   minDigestScoreThreshold: rawValidated.MIN_DIGEST_SCORE_THRESHOLD,
   firecrawlApiKey: rawValidated.FIRECRAWL_API_KEY,
+  greenhouseBoards: parseCommaList(rawValidated.GREENHOUSE_BOARDS),
+  leverBoards: parseCommaList(rawValidated.LEVER_BOARDS),
 };
 
 export default env;
