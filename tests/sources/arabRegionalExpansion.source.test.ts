@@ -13,7 +13,7 @@ describe('TASK-59: Free Arab Remote & Regional Job Sources', () => {
   });
 
   describe('For9aJobSource', () => {
-    it('extracts normalized jobs from For9a HTML and excludes deferred internship postings', async () => {
+    it('extracts normalized jobs and remote internships from For9a HTML', async () => {
       const fixture = loadSourceFixture('for9a.html');
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
@@ -24,7 +24,7 @@ describe('TASK-59: Free Arab Remote & Regional Job Sources', () => {
       const jobs = await source.fetchJobs({ jobTitle: 'Backend' });
 
       expect(source.type).toBe(JobSourceType.FOR9A);
-      expect(jobs).toHaveLength(2);
+      expect(jobs).toHaveLength(3);
       expect(jobs[0]).toMatchObject({
         title: 'Senior Backend Engineer',
         company: 'Jordan Cloud Co',
@@ -35,7 +35,7 @@ describe('TASK-59: Free Arab Remote & Regional Job Sources', () => {
         experienceLevel: ExperienceLevel.UNKNOWN,
       });
       expect(jobs[1].remote).toBe(true);
-      expect(jobs.some((j) => /intern/i.test(j.title))).toBe(false);
+      expect(jobs.some((j) => /intern/i.test(j.title))).toBe(true);
     });
 
     it('supports Schema.org JobPosting JSON-LD extraction on For9a pages', async () => {
@@ -82,7 +82,7 @@ describe('TASK-59: Free Arab Remote & Regional Job Sources', () => {
   });
 
   describe('AkhtabootJobSource', () => {
-    it('extracts normalized jobs from Akhtaboot HTML and excludes trainee/internship listings', async () => {
+    it('extracts normalized jobs and trainee/internship listings from Akhtaboot HTML', async () => {
       const fixture = loadSourceFixture('akhtaboot.html');
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
@@ -93,7 +93,7 @@ describe('TASK-59: Free Arab Remote & Regional Job Sources', () => {
       const jobs = await source.fetchJobs({ jobTitle: 'Developer' });
 
       expect(source.type).toBe(JobSourceType.AKHTABOOT);
-      expect(jobs).toHaveLength(2);
+      expect(jobs).toHaveLength(3);
       expect(jobs[0]).toMatchObject({
         title: 'Senior Fullstack Developer',
         company: 'ZenHR Solutions',
@@ -104,7 +104,7 @@ describe('TASK-59: Free Arab Remote & Regional Job Sources', () => {
         experienceLevel: ExperienceLevel.UNKNOWN,
       });
       expect(jobs[1].remote).toBe(true);
-      expect(jobs.some((j) => /trainee|intern/i.test(j.title))).toBe(false);
+      expect(jobs.some((j) => /trainee|intern/i.test(j.title))).toBe(true);
     });
 
     it('returns empty array gracefully on HTTP 403 error', async () => {

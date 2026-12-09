@@ -124,8 +124,12 @@ describe('TASK-59 Integration: Arab Regional & Direct ATS Sources End-to-End Nor
       ]),
     );
 
-    // Ensure Internship feature stays deferred (no internships leaked into pool)
-    expect(persisted.some((j) => /\bintern\b|internship|trainee/i.test(j.title))).toBe(false);
+    // TASK-61: Internships are now ingested and classified as INTERN
+    expect(
+      persisted.some(
+        (j) => /\bintern\b|internship|trainee/i.test(j.title) && j.experienceLevel === 'INTERN',
+      ),
+    ).toBe(true);
 
     // Direct ATS precedence & Job Board tiers
     expect(getLinkTier('https://boards.greenhouse.io/acmecloud/jobs/900101', 'greenhouse')).toBe(

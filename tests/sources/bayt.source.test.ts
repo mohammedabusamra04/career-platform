@@ -126,12 +126,21 @@ describe('BaytJobSource', () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('page=3'))).toBe(false);
   });
 
-  it('splits global background collection across all 10 specializations', async () => {
+  it('splits global background collection across all 10 specializations and internship feeds', async () => {
     const seenQueries = new Set<string>();
+    const seenInternFeeds = new Set<string>();
     global.fetch = vi.fn().mockImplementation(async (url: string) => {
-      const parsed = new URL(String(url));
+      const rawUrl = String(url);
+      const parsed = new URL(rawUrl);
       const q = parsed.searchParams.get('q') || '';
       const page = Number(parsed.searchParams.get('page') || '1');
+      if (
+        rawUrl.includes('remote-internship-jobs') ||
+        rawUrl.includes('software-development-intern-jobs')
+      ) {
+        seenInternFeeds.add(parsed.pathname);
+        return { ok: true, text: async () => '<ul></ul>' };
+      }
       seenQueries.add(q);
       if (page > 1) {
         return { ok: true, text: async () => '<ul></ul>' };
@@ -150,6 +159,7 @@ describe('BaytJobSource', () => {
     const jobs = await source.fetchJobs();
 
     expect(seenQueries.size).toBe(10);
+    expect(seenInternFeeds.size).toBe(2);
     expect(jobs).toHaveLength(90);
   });
 });
