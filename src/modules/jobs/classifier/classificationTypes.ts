@@ -50,8 +50,23 @@ export interface AmbiguityResolutionOutput {
   reasoning?: string;
 }
 
+export interface RemoteScopeResolutionInput {
+  title: string;
+  location?: string;
+  description?: string;
+  country?: string;
+}
+
+export interface RemoteScopeResolutionOutput {
+  remoteScope: RemoteScope;
+  country?: string | null;
+  confidence: number;
+  reasoning?: string;
+}
+
 export interface AmbiguityResolver {
   resolve(input: AmbiguityResolutionInput): Promise<AmbiguityResolutionOutput>;
+  resolveRemoteScope?(input: RemoteScopeResolutionInput): Promise<RemoteScopeResolutionOutput>;
 }
 
 export interface StageContext {

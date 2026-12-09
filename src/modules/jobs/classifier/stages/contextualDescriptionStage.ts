@@ -84,11 +84,11 @@ export class ContextualDescriptionStage implements IClassificationStage {
     for (const rule of SPECIALIZATION_TAXONOMY_RULES) {
       let score = 0;
       if (rule.skillsRegex) {
-        // Skills text matches (explicit skills array) carry 2x weight
+        // Explicit skills array carries 3x priority over incidental description keywords
         const skillMatches = skillsText
           ? (skillsText.match(new RegExp(rule.skillsRegex.source, 'gi')) || []).length
           : 0;
-        score += skillMatches * rule.weight * 2;
+        score += skillMatches * rule.weight * 3;
 
         // Description skill occurrences
         const descSkillMatches = (
