@@ -69,6 +69,10 @@ export interface IngestJobsResult {
   droppedDuplicates: number;
 }
 
+export interface IPruningRunner {
+  runAllPruning(options?: { verifyAggregatorLinks?: boolean }): Promise<unknown>;
+}
+
 export class JobCollectionService {
   private lastStats: CollectionStats | null = null;
   private readonly history: CollectionStats[] = [];
@@ -83,6 +87,7 @@ export class JobCollectionService {
     private readonly advisoryLock: IAdvisoryLockService = new AdvisoryLockService(),
     private readonly ambiguityResolver?: AmbiguityResolver,
     private readonly detailEnricher?: JobDetailEnricher,
+    private readonly pruningRunner?: IPruningRunner,
   ) {}
 
   /**
@@ -175,9 +180,7 @@ export class JobCollectionService {
         for (const job of uniqueJobs) {
           const deduplicationKey = fpService.generate(job);
           const semanticKey = fpService.generateSemanticFingerprint(job);
-          const classification = this.ambiguityResolver
-            ? await this.classifier.classifyWithFallback(job, this.ambiguityResolver)
-            : this.classifier.classify(job);
+          const classification = await this.classifyJobOnce(job, deduplicationKey);
 
           // Drop non-technical / excluded postings from shared pool (TASK-30.2)
           if (classification.isExcluded || !classification.primarySpecialization) {
@@ -196,7 +199,7 @@ export class JobCollectionService {
             url: job.url,
             applicationUrl: job.applicationUrl || null,
             location: job.location || null,
-            country: job.country || null,
+            country: classification.country ?? job.country ?? null,
             remoteScope: classification.remoteScope,
             primarySpecialization: classification.primarySpecialization,
             secondarySpecialization: classification.secondarySpecialization,
@@ -224,6 +227,18 @@ export class JobCollectionService {
             await this.jobRepository.upsertJob(input);
             newJobsInserted++;
           }
+        }
+      }
+
+      if (this.pruningRunner) {
+        try {
+          await this.pruningRunner.runAllPruning();
+        } catch (pruneErr: unknown) {
+          logger.warn(
+            `[JobCollectionService] Post-collection pruning failed: ${
+              pruneErr instanceof Error ? pruneErr.message : String(pruneErr)
+            }`,
+          );
         }
       }
 
@@ -287,7 +302,7 @@ export class JobCollectionService {
         try {
           const deduplicationKey = fpService.generate(job);
           const semanticKey = fpService.generateSemanticFingerprint(job);
-          const classification = this.classifier.classify(job);
+          const classification = await this.classifyJobOnce(job, deduplicationKey);
 
           if (classification.isExcluded || !classification.primarySpecialization) {
             continue;
@@ -302,7 +317,7 @@ export class JobCollectionService {
             url: job.url,
             applicationUrl: job.applicationUrl || null,
             location: job.location || null,
-            country: job.country || null,
+            country: classification.country ?? job.country ?? null,
             remoteScope: classification.remoteScope,
             primarySpecialization: classification.primarySpecialization,
             secondarySpecialization: classification.secondarySpecialization,
@@ -352,6 +367,37 @@ export class JobCollectionService {
     if (this.history.length > JobCollectionService.MAX_HISTORY_SIZE) {
       this.history.pop();
     }
+  }
+
+  private async classifyJobOnce(job: Job, deduplicationKey: string) {
+    if (!this.ambiguityResolver) {
+      return this.classifier.classify(job);
+    }
+
+    if (this.jobRepository && typeof this.jobRepository.findByDeduplicationKey === 'function') {
+      try {
+        const existing = await this.jobRepository.findByDeduplicationKey(deduplicationKey);
+        if (existing && existing.remoteScope !== 'UNKNOWN' && existing.primarySpecialization) {
+          return {
+            primarySpecialization: existing.primarySpecialization,
+            secondarySpecialization: existing.secondarySpecialization,
+            remoteScope: existing.remoteScope,
+            country: existing.country,
+            experienceLevel: existing.experienceLevel,
+            workType: existing.workType,
+            confidence: 0.9,
+            classificationMethod: 'RULE_TITLE' as const,
+            isExcluded: false,
+          };
+        }
+      } catch (err: unknown) {
+        logger.debug(
+          `[JobCollectionService] Existing job lookup skipped for ${deduplicationKey}: ${(err as Error).message}`,
+        );
+      }
+    }
+
+    return this.classifier.classifyWithFallback(job, this.ambiguityResolver);
   }
 
   private isRecentJob(job: Job): boolean {
@@ -426,9 +472,7 @@ export class JobCollectionService {
       for (const job of uniqueJobs) {
         const deduplicationKey = fpService.generate(job);
         const semanticKey = fpService.generateSemanticFingerprint(job);
-        const classification = this.ambiguityResolver
-          ? await this.classifier.classifyWithFallback(job, this.ambiguityResolver)
-          : this.classifier.classify(job);
+        const classification = await this.classifyJobOnce(job, deduplicationKey);
 
         if (classification.isExcluded || !classification.primarySpecialization) {
           logger.info(
@@ -447,7 +491,7 @@ export class JobCollectionService {
           url: job.url,
           applicationUrl: job.applicationUrl || null,
           location: job.location || null,
-          country: job.country || null,
+          country: classification.country ?? job.country ?? null,
           remoteScope: classification.remoteScope,
           primarySpecialization: classification.primarySpecialization,
           secondarySpecialization: classification.secondarySpecialization,

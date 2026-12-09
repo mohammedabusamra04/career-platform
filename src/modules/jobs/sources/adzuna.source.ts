@@ -108,6 +108,8 @@ export class AdzunaJobSource extends BaseJobSource {
     const pubDate = item.created ? new Date(item.created) : new Date();
     const validPubDate = Number.isNaN(pubDate.getTime()) ? new Date() : pubDate;
     const applicationUrl = item.redirect_url || 'https://www.adzuna.com';
+    const rawCountry = this.country.trim().toLowerCase();
+    const normalizedCountry = rawCountry === 'uk' ? 'GB' : rawCountry.toUpperCase();
 
     return {
       title: cleanTitle,
@@ -116,7 +118,7 @@ export class AdzunaJobSource extends BaseJobSource {
       applicationUrl,
       url: applicationUrl,
       location: locationName,
-      country: undefined,
+      country: /^[A-Z]{2}$/.test(normalizedCountry) ? normalizedCountry : undefined,
       remote: isRemote,
       workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.HYBRID,
       experienceLevel: ExperienceLevel.UNKNOWN,

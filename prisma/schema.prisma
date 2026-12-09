@@ -34,6 +34,12 @@ enum RegionPreference {
   BOTH
 }
 
+enum MarketScope {
+  ARAB_REMOTE
+  GLOBAL_REMOTE
+  LOCAL
+}
+
 enum RemoteScope {
   WORLDWIDE
   REGION
@@ -98,6 +104,8 @@ model UserPreference {
   user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   specializations  Specialization[]
   regionPreference RegionPreference  @default(BOTH)
+  targetMarkets    MarketScope[]     @default([])
+  targetCountry    String?
   experienceLevel  String?
   workType         String?
   preferenceHash   String

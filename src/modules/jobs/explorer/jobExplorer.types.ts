@@ -1,4 +1,8 @@
-import type { RegionPreference, Specialization } from '../../preferences/preference.taxonomy.js';
+import type {
+  MarketScope,
+  RegionPreference,
+  Specialization,
+} from '../../preferences/preference.taxonomy.js';
 import type { Cache } from '../../../cache/cache.interface.js';
 import type { ISentJobRepository } from '../../notifications/repositories/sentJob.repository.interface.js';
 import type { IUserPreferenceRepository } from '../../preferences/repositories/userPreference.repository.interface.js';
@@ -21,6 +25,8 @@ export interface JobExplorerOptions {
   preferences?: {
     specializations: Specialization[];
     regionPreference: RegionPreference;
+    targetMarkets?: MarketScope[];
+    targetCountry?: string | null;
     experienceLevel?: string | null;
     workType?: string | null;
     preferenceHash?: string;

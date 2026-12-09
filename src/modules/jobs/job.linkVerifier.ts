@@ -3,6 +3,7 @@ import ms from 'ms';
 import type { Cache, ICache } from '../../cache/cache.interface.js';
 import { cacheKeys } from '../../cache/cache.keys.js';
 import { CACHE_TTL } from '../../cache/cache.ttl.js';
+import { isPaywalledOrMiddlemanUrl } from './sanitization/urlSanitizer.js';
 import logger from '../../shared/utils/logger.js';
 
 export interface JobLivenessResult {
@@ -58,6 +59,10 @@ export async function verifyJobLinkLiveness(
     return { isAlive: false, reason: 'Invalid or missing URL' };
   }
 
+  if (isPaywalledOrMiddlemanUrl(url)) {
+    return { isAlive: false, reason: 'Paywalled or forced-signup middleman URL blocked' };
+  }
+
   const hash = hashUrl(url);
   const cacheKey = cacheKeys.linkLiveness(hash);
 
@@ -101,6 +106,16 @@ export async function verifyJobLinkLiveness(
     });
 
     const status = response.status;
+
+    if (response.url && isPaywalledOrMiddlemanUrl(response.url)) {
+      const result: JobLivenessResult = {
+        isAlive: false,
+        statusCode: status,
+        reason: 'Redirected to paywalled or forced-signup middleman URL',
+      };
+      await saveToCache(cache, cacheKey, result);
+      return result;
+    }
 
     // Direct HTTP dead or gateway failure status (e.g. 404 Not Found, 410 Gone, 502 Bad Gateway, 504 Gateway Timeout)
     if (status === 404 || status === 410 || status === 502 || status === 504) {

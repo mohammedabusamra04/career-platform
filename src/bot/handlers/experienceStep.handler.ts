@@ -75,12 +75,13 @@ export function registerExperienceStepHandler(
 
     ctx.session.step = 'region';
     const lang = ctx.session.language || 'ar';
+    const selectedMarkets = ctx.session.selectedMarkets;
     const selectedRegion = ctx.session.selectedRegion || RegionPreference.BOTH;
 
     await ctx.answerCallbackQuery();
 
     const regionPrompt = getRegionPromptMessage(lang);
-    const keyboard = buildRegionKeyboard(selectedRegion, lang);
+    const keyboard = buildRegionKeyboard(selectedMarkets ?? selectedRegion, lang);
 
     try {
       await ctx.editMessageText(regionPrompt, {
@@ -135,7 +136,10 @@ export function registerExperienceStepHandler(
 
     await ctx.answerCallbackQuery();
 
-    const summaryText = formatSummaryCard(specs, region, lang, exp);
+    const summaryText = formatSummaryCard(specs, region, lang, exp, {
+      targetMarkets: ctx.session.selectedMarkets,
+      targetCountry: ctx.session.selectedCountry,
+    });
     const confirmationKeyboard = buildConfirmationKeyboard(lang);
 
     if (typeof ctx.editMessageText === 'function') {

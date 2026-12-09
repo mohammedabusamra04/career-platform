@@ -2,6 +2,7 @@ import type { UserPreferences } from '../modules/preferences/preference.types.js
 import type {
   Specialization,
   RegionPreference,
+  MarketScope,
 } from '../modules/preferences/preference.taxonomy.js';
 
 export type SupportedLanguage = 'ar' | 'en';
@@ -10,6 +11,7 @@ export type PreferenceStep =
   | 'language'
   | 'specializations'
   | 'region'
+  | 'country'
   | 'confirmation'
   | 'job-title'
   | 'work-type'
@@ -22,6 +24,9 @@ export interface PreferenceSession {
   language?: SupportedLanguage;
   selectedSpecializations?: Specialization[];
   selectedRegion?: RegionPreference;
+  selectedMarkets?: MarketScope[];
+  selectedCountry?: string | null;
+  regionEditContext?: 'onboarding' | 'settings';
   selectedExperience?: string;
   preferences: Partial<UserPreferences>;
   jobsSort?: 'BEST_MATCH' | 'LATEST';

@@ -21,8 +21,10 @@ async function main(): Promise<void> {
     console.log('--- Database Pruning Summary ---');
     console.log(`Sent Jobs pruned (>60d):       ${result.sentJobsDeleted}`);
     console.log(`Closed Jobs pruned (>30d):     ${result.closedJobsDeleted}`);
+    console.log(`Expired Jobs pruned (>21d):    ${result.expiredJobsDeleted ?? 0}`);
     console.log(`Delivery Slots pruned (>30d):  ${result.deliverySlotsDeleted}`);
     console.log(`Stale Active Jobs marked EXPIRED (>21d): ${result.staleJobsExpired}`);
+    console.log(`Unseen Active Jobs marked EXPIRED (>14d): ${result.unseenJobsExpired ?? 0}`);
     console.log(`Dead/Expired Links marked EXPIRED:      ${result.deadLinksExpired}`);
     console.log(`Non-Tech Jobs Closed:                   ${result.closedNonTechJobs ?? 0}`);
     console.log(`Fake Source Badges Corrected:           ${result.correctedSources ?? 0}`);

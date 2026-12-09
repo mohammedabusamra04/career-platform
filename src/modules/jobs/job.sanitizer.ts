@@ -16,9 +16,13 @@ export {
   URL_NORMALIZATION_CACHE_TTL_MS,
   urlSchema,
   TRACKING_QUERY_PARAMS,
+  PAYWALL_MIDDLEMAN_DOMAINS,
+  DIRECT_ATS_APPLY_DOMAINS,
   stripUtmParams,
   isValidUrl,
   cleanUrl,
+  isPaywalledOrMiddlemanUrl,
+  extractDirectAtsUrl,
   formatDurationMs,
 } from './sanitization/urlSanitizer.js';
 

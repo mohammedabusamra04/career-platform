@@ -2,8 +2,10 @@ import { z } from 'zod';
 import {
   Specialization,
   RegionPreference,
+  MarketScope,
   ExperienceLevelPreference,
   WorkTypePreference,
+  normalizeTargetCountry,
 } from './preference.taxonomy.js';
 
 export class PreferenceValidationError extends Error {
@@ -31,6 +33,22 @@ const PreprocessedRegionPreference = z.preprocess(
     }),
   }),
 );
+
+const PreprocessedMarketScope = z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim().toUpperCase() : val),
+  z.nativeEnum(MarketScope, {
+    errorMap: () => ({
+      message: `Invalid market scope. Must be one of: ${Object.values(MarketScope).join(', ')}`,
+    }),
+  }),
+);
+
+const PreprocessedTargetCountry = z.preprocess((val) => {
+  if (typeof val !== 'string') return val;
+  const trimmed = val.trim();
+  if (!trimmed) return null;
+  return normalizeTargetCountry(trimmed) ?? trimmed.toUpperCase();
+}, z.string().max(64).optional().nullable());
 
 const PreprocessedExperienceLevel = z.preprocess(
   (val) => (typeof val === 'string' ? val.trim().toUpperCase() : val),
@@ -71,6 +89,14 @@ export const UserPreferenceSchema = z.object({
       'Duplicate specializations are not allowed',
     ),
   regionPreference: PreprocessedRegionPreference.default(RegionPreference.BOTH),
+  targetMarkets: z
+    .array(PreprocessedMarketScope)
+    .refine(
+      (items) => new Set(items).size === items.length,
+      'Duplicate market scopes are not allowed',
+    )
+    .optional(),
+  targetCountry: PreprocessedTargetCountry,
   experienceLevel: PreprocessedExperienceLevel.optional().nullable(),
   workType: PreprocessedWorkType.optional().nullable(),
 });

@@ -1,5 +1,10 @@
 import type { RemoteScope, WorkType } from '../../shared/types/domain.types.js';
-import { Specialization, RegionPreference } from '../preferences/preference.taxonomy.js';
+import {
+  Specialization,
+  RegionPreference,
+  type MarketScope,
+} from '../preferences/preference.taxonomy.js';
+import { isMultiSelectMarketCompatible } from './marketFilter.evaluator.js';
 
 export const ARAB_COUNTRY_CODES = new Set<string>([
   'EG', // Egypt
@@ -38,6 +43,10 @@ export const ARAB_SOURCES = new Set<string>([
   'souq',
   'naukrigulf',
   'narigulf',
+  'for9a',
+  'akhtaboot',
+  'gulftalent',
+  'jobmatch_palestine',
 ]);
 
 const ARAB_REGION_REGEX =
@@ -55,6 +64,7 @@ export interface FilterableJob {
   country?: string | null;
   location?: string | null;
   workType?: WorkType | string | null;
+  remote?: boolean | null;
   source?: string | null;
   experienceLevel?: string | null;
 }
@@ -62,6 +72,8 @@ export interface FilterableJob {
 export interface CandidatePreferences {
   specializations: Specialization[];
   regionPreference: RegionPreference;
+  targetMarkets?: MarketScope[];
+  targetCountry?: string | null;
   experienceLevel?: string | null;
 }
 
@@ -174,6 +186,23 @@ export class HardFilterEngine {
   }
 
   /**
+   * Evaluates geographic market compatibility across multi-select MarketScopes
+   * (falling back to legacy RegionPreference when targetMarkets is unset).
+   */
+  public isMarketCompatible(job: FilterableJob, preferences: CandidatePreferences): boolean {
+    if (preferences.targetMarkets && preferences.targetMarkets.length > 0) {
+      return isMultiSelectMarketCompatible(
+        job,
+        preferences,
+        this.isArabMarketJob(job),
+        ARAB_COUNTRY_CODES,
+      );
+    }
+
+    return this.isRegionCompatible(job, preferences.regionPreference);
+  }
+
+  /**
    * Evaluates experience level compatibility:
    * - If candidate has no experience preference, or 'ALL' / 'ANY': allows all roles.
    * - If candidate is 'JUNIOR': strictly excludes 'SENIOR', 'LEAD', 'PRINCIPAL', 'STAFF', 'DIRECTOR', 'VP', etc.
@@ -205,7 +234,14 @@ export class HardFilterEngine {
 
     if (normCandidate === 'JUNIOR') {
       // Junior candidates MUST NOT receive senior, mid-level, or leadership/manager roles
-      if (jobLevel === 'SENIOR' || jobLevel === 'MID' || isLeadershipOrSeniorTitle) {
+      if (
+        jobLevel === 'SENIOR' ||
+        jobLevel === 'MID' ||
+        jobLevel === 'LEAD' ||
+        jobLevel === 'PRINCIPAL' ||
+        jobLevel === 'STAFF' ||
+        isLeadershipOrSeniorTitle
+      ) {
         return false;
       }
       return true;
@@ -271,11 +307,11 @@ export class HardFilterEngine {
       };
     }
 
-    if (!this.isRegionCompatible(job, preferences.regionPreference)) {
+    if (!this.isMarketCompatible(job, preferences)) {
       return {
         passed: false,
         exclusionReason: 'REGION_INCOMPATIBLE',
-        details: `Job with country "${job.country || 'N/A'}" and remoteScope "${job.remoteScope || 'N/A'}" does not match user region preference "${preferences.regionPreference}".`,
+        details: `Job with country "${job.country || 'N/A'}" and remoteScope "${job.remoteScope || 'N/A'}" does not match user market preference "${preferences.targetMarkets?.join(',') || preferences.regionPreference}".`,
       };
     }
 
@@ -307,7 +343,7 @@ export class HardFilterEngine {
 
       return (
         this.isSpecializationCompatible(job, userSpecsSet) &&
-        this.isRegionCompatible(job, preferences.regionPreference) &&
+        this.isMarketCompatible(job, preferences) &&
         this.isExperienceCompatible(job, preferences.experienceLevel)
       );
     });

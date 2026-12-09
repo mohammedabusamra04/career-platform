@@ -2,6 +2,9 @@ import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
 import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
+import { RemoteScope } from '../../../shared/types/domain.types.js';
+import { extractDirectAtsUrl, isPaywalledOrMiddlemanUrl } from '../sanitization/urlSanitizer.js';
+import { normalizeLocation } from '../sanitization/locationNormalizer.js';
 import logger from '../../../shared/utils/logger.js';
 
 interface RemotiveJobItem {
@@ -49,32 +52,44 @@ export class RemotiveJobSource extends BaseJobSource {
         return [];
       }
 
-      return data.jobs.map((item) => this.mapToJob(item, effectiveQuery));
+      return data.jobs
+        .map((item) => this.mapToJob(item, effectiveQuery))
+        .filter((job): job is Job => job !== null);
     } catch (err: unknown) {
       logger.warn(`[RemotiveJobSource] Fetch error: ${(err as Error).message}`);
       return [];
     }
   }
 
-  private mapToJob(item: RemotiveJobItem, _query: JobSearchQuery): Job {
+  private mapToJob(item: RemotiveJobItem, _query: JobSearchQuery): Job | null {
     const cleanDescription = (item.description || '')
       .replace(/<[^>]*>?/gm, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
+    const directAtsUrl = extractDirectAtsUrl(item.description || '');
+    const listingUrl = item.url || 'https://remotive.com';
+    const applicationUrl = directAtsUrl || listingUrl;
+    if (isPaywalledOrMiddlemanUrl(applicationUrl)) {
+      return null;
+    }
+
+    const rawLocation = item.candidate_required_location?.trim() || '';
+    const loc = normalizeLocation(rawLocation, true);
+    const isWorldwide = /\b(?:worldwide|anywhere|global)\b/i.test(rawLocation);
     const pubDate = new Date(item.publication_date);
     const validPubDate = Number.isNaN(pubDate.getTime()) ? new Date() : pubDate;
-    const applicationUrl = item.url || 'https://remotive.com';
 
     return {
       title: item.title,
       company: item.company_name || 'Remote Company',
       source: JobSourceType.REMOTIVE,
       applicationUrl,
-      url: applicationUrl,
-      location: item.candidate_required_location || 'Remote (Worldwide)',
-      country: undefined,
+      url: listingUrl,
+      location: rawLocation || 'Remote (Worldwide)',
+      country: loc.country,
       remote: true,
+      ...(isWorldwide ? { remoteScope: RemoteScope.WORLDWIDE } : {}),
       workType: WorkType.REMOTE,
       experienceLevel: ExperienceLevel.UNKNOWN,
       description: cleanDescription,

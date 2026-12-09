@@ -1,8 +1,12 @@
 import env from '../../config/env.js';
-import { Specialization, RegionPreference } from '../preferences/preference.taxonomy.js';
+import {
+  Specialization,
+  RegionPreference,
+  type MarketScope,
+} from '../preferences/preference.taxonomy.js';
 import { hardFilterEngine, type FilterableJob } from './hardFilter.engine.js';
 
-export const MIN_DIGEST_SCORE_THRESHOLD = env.minDigestScoreThreshold ?? 55;
+export const MIN_DIGEST_SCORE_THRESHOLD = env.minDigestScoreThreshold ?? 65;
 
 export const DIRECT_ATS_DOMAINS = [
   'lever.co',
@@ -39,6 +43,8 @@ export interface ScorableJob extends FilterableJob {
 export interface ScoringCandidatePreferences {
   specializations: Specialization[];
   regionPreference: RegionPreference;
+  targetMarkets?: MarketScope[];
+  targetCountry?: string | null;
   experienceLevel?: string | null;
   workType?: string | null;
 }
@@ -123,7 +129,22 @@ export class DeterministicScoringCalculator {
    * - Worldwide remote or direct geographic market fit: +15 points
    * - Mismatch or non-aligned: 0 points
    */
-  public calculateRegionFitScore(job: ScorableJob, preference: RegionPreference): number {
+  public calculateRegionFitScore(
+    job: ScorableJob,
+    preference: RegionPreference,
+    marketOptions?: { targetMarkets?: MarketScope[]; targetCountry?: string | null },
+  ): number {
+    if (marketOptions?.targetMarkets && marketOptions.targetMarkets.length > 0) {
+      return hardFilterEngine.isMarketCompatible(job, {
+        specializations: [],
+        regionPreference: preference,
+        targetMarkets: marketOptions.targetMarkets,
+        targetCountry: marketOptions.targetCountry,
+      })
+        ? 15
+        : 0;
+    }
+
     if (hardFilterEngine.isWorldwideJob(job)) {
       return 15;
     }
@@ -195,7 +216,10 @@ export class DeterministicScoringCalculator {
   ): ScoringResult {
     const specializationScore = this.calculateSpecializationScore(job, preferences.specializations);
     const levelScore = this.calculateExperienceLevelScore(job, preferences.experienceLevel);
-    const regionScore = this.calculateRegionFitScore(job, preferences.regionPreference);
+    const regionScore = this.calculateRegionFitScore(job, preferences.regionPreference, {
+      targetMarkets: preferences.targetMarkets,
+      targetCountry: preferences.targetCountry,
+    });
     const freshnessScore = this.calculateFreshnessScore(job, referenceDate);
     const atsScore = this.calculateAtsScore(job);
 

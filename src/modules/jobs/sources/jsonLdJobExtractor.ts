@@ -1,7 +1,10 @@
 import * as cheerio from 'cheerio';
 import type { Job, JobSourceType } from '../job.types.js';
+import { RemoteScope } from '../../../shared/types/domain.types.js';
+import { WorkType } from '../../../shared/types/job.js';
 import { sanitizeSingleLine } from '../sanitization/htmlSanitizer.js';
 import { tryParsePublicationDate } from '../sanitization/dateNormalizer.js';
+import { normalizeTargetCountry } from '../../preferences/marketScope.taxonomy.js';
 import { isListingOlderThan, type PageParseResult } from './paginatedSourceCollector.js';
 import {
   REMOTE_HINT_RE,
@@ -52,6 +55,95 @@ function collectJsonLdNodes(node: unknown, output: Record<string, unknown>[]): v
   }
 }
 
+function extractJsonLdCountry(jobLocation: unknown): string | undefined {
+  const entry = Array.isArray(jobLocation) ? jobLocation[0] : jobLocation;
+  if (!entry || typeof entry !== 'object') return undefined;
+  const loc = entry as Record<string, unknown>;
+  const address = loc.address as Record<string, unknown> | undefined;
+  if (!address || typeof address !== 'object') return undefined;
+  const rawCountry = address.addressCountry;
+  const countryStr =
+    typeof rawCountry === 'string'
+      ? rawCountry
+      : rawCountry &&
+          typeof rawCountry === 'object' &&
+          typeof (rawCountry as Record<string, unknown>).name === 'string'
+        ? String((rawCountry as Record<string, unknown>).name)
+        : '';
+  return normalizeTargetCountry(countryStr) ?? undefined;
+}
+
+function extractApplicantLocationRequirements(rawReq: unknown): string[] {
+  if (!rawReq) return [];
+  const entries = Array.isArray(rawReq) ? rawReq : [rawReq];
+  const results: string[] = [];
+
+  for (const item of entries) {
+    if (typeof item === 'string' && item.trim()) {
+      results.push(item.trim());
+    } else if (item && typeof item === 'object') {
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.name === 'string' && rec.name.trim()) {
+        results.push(rec.name.trim());
+      } else if (rec.address && typeof rec.address === 'object') {
+        const country = (rec.address as Record<string, unknown>).addressCountry;
+        if (typeof country === 'string' && country.trim()) {
+          results.push(country.trim());
+        }
+      }
+    }
+  }
+  return results;
+}
+
+function resolveJsonLdScopeAndCountry(
+  node: Record<string, unknown>,
+  rawLocation: string,
+  isTelecommute: boolean,
+): { location: string; country?: string; remoteScope?: RemoteScope } {
+  const reqs = extractApplicantLocationRequirements(node.applicantLocationRequirements);
+  const jobLocCountry = extractJsonLdCountry(node.jobLocation);
+
+  if (reqs.length > 0) {
+    const reqText = reqs.join(', ');
+    const location = rawLocation || reqText;
+    if (reqs.length === 1) {
+      const code = normalizeTargetCountry(reqs[0]);
+      if (code) {
+        return { location, country: code, remoteScope: RemoteScope.COUNTRY };
+      }
+      if (/\b(?:worldwide|anywhere|global)\b/i.test(reqs[0])) {
+        return { location, remoteScope: RemoteScope.WORLDWIDE };
+      }
+    }
+    return { location, remoteScope: RemoteScope.REGION };
+  }
+
+  if (isTelecommute) {
+    const hasExplicitTelecommute =
+      String(node.jobLocationType || '').toUpperCase() === 'TELECOMMUTE';
+    if (hasExplicitTelecommute && !jobLocCountry) {
+      return {
+        location: rawLocation || 'Remote (Worldwide)',
+        remoteScope: RemoteScope.WORLDWIDE,
+      };
+    }
+    return {
+      location: rawLocation,
+      ...(jobLocCountry ? { country: jobLocCountry } : {}),
+    };
+  }
+
+  if (jobLocCountry) {
+    return {
+      location: rawLocation,
+      country: jobLocCountry,
+      remoteScope: RemoteScope.COUNTRY,
+    };
+  }
+
+  return { location: rawLocation };
+}
 function extractJsonLdLocation(jobLocation: unknown): string {
   const entry = Array.isArray(jobLocation) ? jobLocation[0] : jobLocation;
   if (!entry || typeof entry !== 'object') return '';
@@ -66,6 +158,10 @@ function extractJsonLdLocation(jobLocation: unknown): string {
     .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
     .map((v) => v.trim())
     .join(', ');
+}
+
+function resolveFallbackJsonLdLocation(node: Record<string, unknown>): string {
+  return extractJsonLdLocation(node.jobLocation);
 }
 
 /**
@@ -113,11 +209,13 @@ export function extractJsonLdJobPostings(
     const org = node.hiringOrganization as Record<string, unknown> | undefined;
     const company =
       (org && typeof org.name === 'string' ? org.name : '') || options.fallbackCompany;
-    const location = extractJsonLdLocation(node.jobLocation) || options.fallbackLocation;
+    const extractedLoc = resolveFallbackJsonLdLocation(node);
     const isTelecommute =
-      options.defaultRemote ||
+      Boolean(options.defaultRemote) ||
       String(node.jobLocationType || '').toUpperCase() === 'TELECOMMUTE' ||
-      REMOTE_HINT_RE.test(`${title} ${location}`);
+      REMOTE_HINT_RE.test(`${title} ${extractedLoc}`);
+    const geo = resolveJsonLdScopeAndCountry(node, extractedLoc, isTelecommute);
+    const location = geo.location || options.fallbackLocation;
 
     items.push(
       buildNormalizedScrapedJob({
@@ -126,7 +224,10 @@ export function extractJsonLdJobPostings(
         source: options.source,
         url: link,
         location,
+        country: geo.country,
         remote: isTelecommute,
+        remoteScope: geo.remoteScope,
+        workType: isTelecommute ? WorkType.REMOTE : WorkType.ON_SITE,
         description: typeof node.description === 'string' ? node.description : undefined,
         skills: options.skills,
         publishedAt: explicitDate ?? options.now,

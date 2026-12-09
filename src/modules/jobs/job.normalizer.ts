@@ -6,6 +6,7 @@
  */
 
 import type { ExperienceLevel, WorkType } from '../../shared/types/job.js';
+import type { RemoteScope } from '../../shared/types/domain.types.js';
 
 import { Job, JobSourceType } from './job.types.js';
 import {
@@ -26,6 +27,7 @@ export interface RawJob {
   location?: string;
   country?: string;
   remote?: boolean;
+  remoteScope?: RemoteScope;
 
   workType?: WorkType;
   experienceLevel?: ExperienceLevel;
@@ -79,6 +81,7 @@ export function normalizeJob(rawJob: RawJob): Job {
     location: loc.location || rawJob.location?.trim(),
     country,
     remote: isRemote,
+    ...(rawJob.remoteScope ? { remoteScope: rawJob.remoteScope } : {}),
 
     workType: rawJob.workType,
     experienceLevel: rawJob.experienceLevel,

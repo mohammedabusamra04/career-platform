@@ -8,7 +8,10 @@ import { buildSpecializationKeyboard } from '../keyboards/specialization.keyboar
 import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
 import { getRegionPromptMessage } from './region.handler.js';
 import { getWelcomeMessage } from './start.handler.js';
-import { RegionPreference } from '../../modules/preferences/preference.taxonomy.js';
+import {
+  RegionPreference,
+  deriveMarketsFromRegionPreference,
+} from '../../modules/preferences/preference.taxonomy.js';
 import type { SupportedLanguage } from '../session.js';
 import logger from '../../shared/utils/logger.js';
 
@@ -143,10 +146,14 @@ export function registerSpecializationHandler(bot: Bot<BotContext>): void {
       return;
     }
 
-    // Progress to Step 2: Target Region (TASK-35)
+    // Progress to Step 2: Target Market Scope (TASK-35 / TASK-60)
     ctx.session.step = 'region';
+    ctx.session.regionEditContext = 'onboarding';
     if (!ctx.session.selectedRegion) {
       ctx.session.selectedRegion = RegionPreference.BOTH;
+    }
+    if (!ctx.session.selectedMarkets || ctx.session.selectedMarkets.length === 0) {
+      ctx.session.selectedMarkets = deriveMarketsFromRegionPreference(ctx.session.selectedRegion);
     }
 
     await ctx.answerCallbackQuery({
@@ -154,7 +161,7 @@ export function registerSpecializationHandler(bot: Bot<BotContext>): void {
     });
 
     const regionPrompt = getRegionPromptMessage(lang);
-    const regionKeyboard = buildRegionKeyboard(ctx.session.selectedRegion, lang);
+    const regionKeyboard = buildRegionKeyboard(ctx.session.selectedMarkets, lang);
 
     await ctx.reply(regionPrompt, {
       parse_mode: 'Markdown',

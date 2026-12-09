@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import ms from 'ms';
 import { prisma as defaultPrisma } from './prisma.service.js';
 import { verifyJobLinkLiveness } from '../../modules/jobs/job.linkVerifier.js';
+import { isPaywalledOrMiddlemanUrl } from '../../modules/jobs/sanitization/urlSanitizer.js';
 import { negativeExclusionMatcher } from '../../modules/jobs/classifier/negativeExclusion.matcher.js';
 import {
   DeterministicJobClassifier,
@@ -13,15 +14,19 @@ import logger from '../utils/logger.js';
 export const RETENTION_POLICIES = {
   SENT_JOBS: ms('60d'),
   CLOSED_JOBS: ms('30d'),
+  EXPIRED_JOBS: ms('21d'),
   DELIVERY_SLOTS: ms('30d'),
   ACTIVE_JOB_MAX_AGE_DAYS: 21,
+  UNSEEN_JOB_EXPIRY_DAYS: 14,
 } as const;
 
 export interface PruningOptions {
   sentJobsRetentionMs?: number;
   closedJobsRetentionMs?: number;
+  expiredJobsRetentionMs?: number;
   deliverySlotsRetentionMs?: number;
   activeJobMaxAgeDays?: number;
+  unseenJobExpiryDays?: number;
   now?: Date;
   cache?: Cache | null;
   verifyAggregatorLinks?: boolean;
@@ -30,8 +35,10 @@ export interface PruningOptions {
 export interface PruningResult {
   sentJobsDeleted: number;
   closedJobsDeleted: number;
+  expiredJobsDeleted?: number;
   deliverySlotsDeleted: number;
   staleJobsExpired: number;
+  unseenJobsExpired?: number;
   deadLinksExpired: number;
   closedNonTechJobs?: number;
   correctedSources?: number;
@@ -78,6 +85,49 @@ export class PruningService {
         lastSeenAt: {
           lt: cutoff,
         },
+      },
+    });
+
+    return result.count;
+  }
+
+  /**
+   * Prunes EXPIRED Job records older than retention threshold (default: ms('21d')).
+   */
+  public async pruneExpiredJobs(
+    retentionMs: number = RETENTION_POLICIES.EXPIRED_JOBS,
+    now: Date = new Date(),
+  ): Promise<number> {
+    const cutoff = new Date(now.getTime() - retentionMs);
+
+    const result = await this.db.job.deleteMany({
+      where: {
+        status: 'EXPIRED',
+        lastSeenAt: {
+          lt: cutoff,
+        },
+      },
+    });
+
+    return result.count;
+  }
+
+  /**
+   * Marks unseen ACTIVE jobs whose lastSeenAt is older than unseenDays (default: 14 days) as EXPIRED.
+   */
+  public async markUnseenActiveJobsAsExpired(
+    unseenDays: number = RETENTION_POLICIES.UNSEEN_JOB_EXPIRY_DAYS,
+    now: Date = new Date(),
+  ): Promise<number> {
+    const cutoff = new Date(now.getTime() - ms(`${unseenDays}d`));
+
+    const result = await this.db.job.updateMany({
+      where: {
+        status: 'ACTIVE',
+        lastSeenAt: { lt: cutoff },
+      },
+      data: {
+        status: 'EXPIRED',
       },
     });
 
@@ -137,13 +187,23 @@ export class PruningService {
   }> {
     const activeJobs = await this.db.job.findMany({
       where: { status: 'ACTIVE' },
-      select: { id: true, title: true, source: true, url: true },
+      select: { id: true, title: true, source: true, url: true, applicationUrl: true },
     });
 
     let closedNonTechCount = 0;
     let correctedSourceCount = 0;
 
     for (const job of activeJobs) {
+      if (isPaywalledOrMiddlemanUrl(job.applicationUrl || job.url)) {
+        await this.db.job.update({
+          where: { id: job.id },
+          data: { status: 'CLOSED' },
+        });
+        logger.info(`[PruningService] Closed paywalled/middleman job: "${job.title}"`);
+        closedNonTechCount++;
+        continue;
+      }
+
       const exclusion = negativeExclusionMatcher.evaluate(job.title);
       if (exclusion.isExcluded) {
         await this.db.job.update({
@@ -331,15 +391,19 @@ export class PruningService {
 
     const sentRetention = options?.sentJobsRetentionMs ?? RETENTION_POLICIES.SENT_JOBS;
     const closedRetention = options?.closedJobsRetentionMs ?? RETENTION_POLICIES.CLOSED_JOBS;
+    const expiredRetention = options?.expiredJobsRetentionMs ?? RETENTION_POLICIES.EXPIRED_JOBS;
     const slotRetention = options?.deliverySlotsRetentionMs ?? RETENTION_POLICIES.DELIVERY_SLOTS;
     const maxAgeDays = options?.activeJobMaxAgeDays ?? RETENTION_POLICIES.ACTIVE_JOB_MAX_AGE_DAYS;
+    const unseenDays = options?.unseenJobExpiryDays ?? RETENTION_POLICIES.UNSEEN_JOB_EXPIRY_DAYS;
 
     logger.info(`Starting automated data retention pruning...`);
 
     const sentJobsDeleted = await this.pruneSentJobs(sentRetention, now);
     const closedJobsDeleted = await this.pruneClosedJobs(closedRetention, now);
+    const expiredJobsDeleted = await this.pruneExpiredJobs(expiredRetention, now);
     const deliverySlotsDeleted = await this.pruneDeliverySlots(slotRetention, now);
     const staleJobsExpired = await this.markStaleActiveJobsAsExpired(maxAgeDays, now);
+    const unseenJobsExpired = await this.markUnseenActiveJobsAsExpired(unseenDays, now);
     const { closedNonTechCount, correctedSourceCount } =
       await this.cleanInvalidAndNonTechnicalJobs();
 
@@ -348,18 +412,21 @@ export class PruningService {
       deadLinksExpired = await this.verifyAndExpireDeadAggregatorLinks(options?.cache);
     }
 
-    const totalDeleted = sentJobsDeleted + closedJobsDeleted + deliverySlotsDeleted;
+    const totalDeleted =
+      sentJobsDeleted + closedJobsDeleted + expiredJobsDeleted + deliverySlotsDeleted;
     const durationMs = Date.now() - startTime;
 
     logger.info(
-      `Pruning completed in ${durationMs}ms: ${sentJobsDeleted} sent jobs deleted, ${closedJobsDeleted} closed jobs deleted, ${deliverySlotsDeleted} delivery slots deleted, ${staleJobsExpired} stale jobs marked EXPIRED, ${deadLinksExpired} dead links marked EXPIRED, ${closedNonTechCount} non-tech closed, ${correctedSourceCount} sources corrected (Total deleted: ${totalDeleted}).`,
+      `Pruning completed in ${durationMs}ms: ${sentJobsDeleted} sent jobs deleted, ${closedJobsDeleted} closed jobs deleted, ${expiredJobsDeleted} expired jobs deleted, ${deliverySlotsDeleted} delivery slots deleted, ${staleJobsExpired} stale jobs marked EXPIRED, ${unseenJobsExpired} unseen jobs marked EXPIRED, ${deadLinksExpired} dead links marked EXPIRED, ${closedNonTechCount} non-tech closed, ${correctedSourceCount} sources corrected (Total deleted: ${totalDeleted}).`,
     );
 
     return {
       sentJobsDeleted,
       closedJobsDeleted,
+      expiredJobsDeleted,
       deliverySlotsDeleted,
       staleJobsExpired,
+      unseenJobsExpired,
       deadLinksExpired,
       closedNonTechJobs: closedNonTechCount,
       correctedSources: correctedSourceCount,

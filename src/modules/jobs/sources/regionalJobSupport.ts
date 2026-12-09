@@ -1,5 +1,6 @@
 import type { Job, JobSearchQuery, JobSourceType } from '../job.types.js';
 import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
+import type { RemoteScope } from '../../../shared/types/domain.types.js';
 import {
   decodeHtmlEntities,
   sanitizeSingleLine,
@@ -25,7 +26,9 @@ export interface ScrapedJobFields {
   url: string;
   applicationUrl?: string;
   location?: string;
+  country?: string;
   remote?: boolean;
+  remoteScope?: RemoteScope;
   workType?: WorkType;
   description?: string;
   skills?: string[];
@@ -90,8 +93,9 @@ export function buildNormalizedScrapedJob(fields: ScrapedJobFields): Job {
     applicationUrl,
     url,
     location,
-    country: undefined,
+    country: fields.country,
     remote: isRemote,
+    ...(fields.remoteScope ? { remoteScope: fields.remoteScope } : {}),
     workType: fields.workType ?? (isRemote ? WorkType.REMOTE : WorkType.ON_SITE),
     experienceLevel: ExperienceLevel.UNKNOWN,
     description,

@@ -2,6 +2,7 @@ import type {
   JobStatus,
   RemoteScope,
   RegionPreference,
+  MarketScope,
   Specialization,
   ExperienceLevel,
   WorkType,
@@ -77,6 +78,8 @@ export interface JobFilter {
 export interface ExplorerJobQuery {
   specializations: Specialization[];
   regionPreference?: RegionPreference;
+  targetMarkets?: MarketScope[];
+  targetCountry?: string | null;
   publishedSince?: Date;
   excludedTitles?: string[];
   limit?: number;
