@@ -7,8 +7,14 @@ import {
 } from '../sanitization/htmlSanitizer.js';
 import { cleanUrl } from '../sanitization/urlSanitizer.js';
 
-const INTERNSHIP_TEXT_RE =
-  /\b(?:intern|internship|trainee|apprentice|co-?op)\b|تدريب\s*(?:تعاوني|عملي|صيفي)|متدرب|فرصة\s*تدريب/i;
+const INTERNSHIP_EN_RE = /\b(?:intern|internship|trainee|apprentice|co-op|coop)\b/i;
+const INTERNSHIP_AR_TOKENS = [
+  'تدريب تعاوني',
+  'تدريب عملي',
+  'تدريب صيفي',
+  'فرصة تدريب',
+  'متدرب',
+] as const;
 const INTERNSHIP_URL_RE = /\/internships?(?:\/|$|\?)/i;
 export const REMOTE_HINT_RE = /\b(?:remote|telecommute|work from home|wfh|anywhere)\b|عن\s*بعد/i;
 
@@ -39,7 +45,11 @@ export function isDeferredInternship(
   if (url && INTERNSHIP_URL_RE.test(url)) {
     return true;
   }
-  return INTERNSHIP_TEXT_RE.test(`${title} ${extraText}`);
+  const combined = `${title} ${extraText}`.replace(/\s+/g, ' ');
+  if (INTERNSHIP_EN_RE.test(combined)) {
+    return true;
+  }
+  return INTERNSHIP_AR_TOKENS.some((token) => combined.includes(token));
 }
 
 /**

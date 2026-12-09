@@ -75,7 +75,7 @@ export class GreenhouseJobSource extends BaseJobSource {
         continue;
       }
 
-      const payload = (await response.json()) as GreenhouseBoardResponse;
+      const payload = (await response.json()) as GreenhouseBoardResponse | null;
       if (!payload || !Array.isArray(payload.jobs)) {
         continue;
       }

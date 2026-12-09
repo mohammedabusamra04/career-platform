@@ -247,7 +247,7 @@ describe('JobExplorerService (TASK-44.1)', () => {
     });
 
     it('should break ties deterministically by id when publishedAt is identical in LATEST sort', async () => {
-      const identicalDate = new Date('2026-11-17T20:00:00Z');
+      const identicalDate = new Date(Date.now() - 3_600_000);
       const tieJobs = [
         {
           id: 'job-aaa',
