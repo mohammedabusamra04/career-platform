@@ -97,6 +97,8 @@ export class DeterministicScoringCalculator {
 
   /**
    * Calculates the experience level match score:
+   * - INTERN candidate + INTERN role: +25 points (highest priority boost)
+   * - INTERN candidate + JUNIOR / entry-level fallback: +5 points
    * - Exact match between candidate and job: +15 points
    * - Candidate specified no level or 'ANY': +10 points
    * - Mismatch: 0 points
@@ -110,12 +112,20 @@ export class DeterministicScoringCalculator {
       return 10;
     }
 
+    const normCandidate = candidateLevel.trim().toUpperCase();
+    const normJob = job.experienceLevel?.trim().toUpperCase() || '';
+    const normWorkType = job.workType?.trim().toUpperCase() || '';
+
+    if (normCandidate === 'INTERN') {
+      if (normJob === 'INTERN' || normWorkType === 'INTERNSHIP') {
+        return 25;
+      }
+      return 5;
+    }
+
     if (!job.experienceLevel) {
       return 10;
     }
-
-    const normCandidate = candidateLevel.trim().toUpperCase();
-    const normJob = job.experienceLevel.trim().toUpperCase();
 
     if (normCandidate === normJob) {
       return 15;
