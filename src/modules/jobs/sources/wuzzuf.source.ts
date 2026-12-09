@@ -5,7 +5,6 @@ import { ExperienceLevel } from '../../../shared/types/job.js';
 import logger from '../../../shared/utils/logger.js';
 import {
   DEFAULT_MAX_JOBS_PER_SOURCE,
-  DEFAULT_MAX_PAGES_PER_QUERY,
   collectPaginatedItems,
   fetchHtmlPage,
   logZeroYieldHtml,
@@ -29,21 +28,21 @@ export class WuzzufJobSource extends BaseJobSource {
       return this.collectSearchPages(query, true, 30, 2);
     }
 
-    const jobs = await this.collectSearchPages(
-      query,
-      false,
-      DEFAULT_MAX_JOBS_PER_SOURCE,
-      DEFAULT_MAX_PAGES_PER_QUERY,
-    );
-    if (query?.jobTitle?.trim()) return jobs;
-
-    const internJobs = await this.collectSearchPages(
+    if (query?.jobTitle?.trim()) {
+      return this.collectSearchPages(query, false, DEFAULT_MAX_JOBS_PER_SOURCE, 2);
+    }
+    const [mainResult, internResult] = await Promise.allSettled([
+      this.collectSearchPages(query, false, 40, 2),
+      this.collectSearchPages(
       { ...query, jobTitle: 'internship', experienceLevel: ExperienceLevel.INTERN },
       true,
-      25,
-      2,
-    );
-    return mergeUniqueJobsByUrl(jobs, internJobs);
+       20,
+       1,
+       ),
+      ]);
+     const jobs = mainResult.status === 'fulfilled' ? mainResult.value : [];
+     const internJobs = internResult.status === 'fulfilled' ? internResult.value : [];
+     return mergeUniqueJobsByUrl(jobs, internJobs);
   }
 
   private collectSearchPages(
