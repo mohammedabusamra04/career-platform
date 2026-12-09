@@ -25,6 +25,18 @@ export const BAYT_INTERNSHIP_FEED_URLS: readonly string[] = [
   'https://www.bayt.com/en/jobs/software-development-intern-jobs/',
 ];
 
+export const BAYT_TECH_CATEGORY_URLS: readonly string[] = [
+  'https://www.bayt.com/en/international/jobs/software-engineer-jobs/',
+'https://www.bayt.com/en/international/jobs/software-developer-remote-jobs/',
+'https://www.bayt.com/en/international/jobs/devops-jobs/',
+'https://www.bayt.com/en/international/jobs/ui-ux-jobs/',
+'https://www.bayt.com/en/international/jobs/qa-engineer-jobs/',
+'https://www.bayt.com/en/international/jobs/cyber-security-jobs/',
+'https://www.bayt.com/en/international/jobs/data-engineer-jobs/',
+'https://www.bayt.com/en/international/jobs/data-analyst-jobs/',
+'https://www.bayt.com/en/international/jobs/artificial-intelligence-data-science-jobs/',
+];
+
 /**
  * Scrapes Bayt.com job listings across paginated pages, all 10 specializations,
  * and dedicated free internship feeds (zero-paywall).
@@ -41,17 +53,28 @@ export class BaytJobSource extends BaseJobSource {
       return this.fetchInternshipFeeds(query);
     }
 
-    const primaryJobs = await collectPaginatedItems<Job>({
-      query,
-      maxJobs: DEFAULT_MAX_JOBS_PER_SOURCE,
-      maxPages: DEFAULT_MAX_PAGES_PER_QUERY,
-      fetchPage: (searchQuery, page) => {
-        const baseUrl = `https://www.bayt.com/en/jobs/?q=${encodeURIComponent(searchQuery.jobTitle.trim())}`;
-        const url = page > 1 ? `${baseUrl}&page=${page}` : baseUrl;
-        return fetchHtmlPage('BaytJobSource', url, this.defaultHeaders, this.defaultTimeoutMs);
-      },
-      parsePage: (html, searchQuery, context) => this.parsePage(html, searchQuery, context),
-    });
+   const primaryJobs: Job[] = [];
+const seenUrls = new Set<string>();
+
+for (const categoryUrl of BAYT_TECH_CATEGORY_URLS) {
+const categoryJobs = await collectPaginatedItems<Job>({
+query,
+maxJobs: DEFAULT_MAX_JOBS_PER_SOURCE,
+maxPages: DEFAULT_MAX_PAGES_PER_QUERY,
+fetchPage: (_searchQuery, page) => {
+const url = page > 1 ? `${categoryUrl}?page=${page}` : categoryUrl;
+return fetchHtmlPage('BaytJobSource', url, this.defaultHeaders, this.defaultTimeoutMs);
+},
+parsePage: (html, searchQuery, context) => this.parsePage(html, searchQuery, context),
+});
+
+for (const job of categoryJobs) {
+if (!seenUrls.has(job.url)) {
+seenUrls.add(job.url);
+primaryJobs.push(job);
+}
+}
+}
 
     if (!isBackgroundCycle) {
       return primaryJobs;
