@@ -40,6 +40,43 @@ export interface DatabaseHealthSnapshot {
   status: 'connected' | 'disconnected';
   pool: DatabasePoolMetrics;
 }
+export interface DbLatencyStats {
+totalQueries: number;
+slowQueriesOver100ms: number;
+avgMs: number;
+p95Ms: number;
+maxMs: number;
+}
+
+const MAX_QUERY_SAMPLES = 100;
+const recentQueryDurations: number[] = [];
+let totalQueries = 0;
+let slowQueriesOver100ms = 0;
+
+export function getDbLatencyStats(): DbLatencyStats {
+if (recentQueryDurations.length === 0) {
+return {
+totalQueries,
+slowQueriesOver100ms,
+avgMs: 0,
+p95Ms: 0,
+maxMs: 0,
+};
+}
+const sorted = [...recentQueryDurations].sort((a, b) => a - b);
+const sum = sorted.reduce((acc, d) => acc + d, 0);
+const avgMs = Math.round((sum / sorted.length) * 100) / 100;
+const p95Index = Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1);
+const p95Ms = Math.round((sorted[p95Index] ?? 0) * 100) / 100;
+const maxMs = Math.round((sorted[sorted.length - 1] ?? 0) * 100) / 100;
+return {
+totalQueries,
+slowQueriesOver100ms,
+avgMs,
+p95Ms,
+maxMs,
+};
+}
 
 export class PrismaService extends PrismaClient {
   private static instance: PrismaService | null = null;
@@ -62,8 +99,18 @@ export class PrismaService extends PrismaClient {
           url,
         },
       },
-      log: env.nodeEnv === 'development' ? ['warn', 'error'] : ['error'],
-    });
+    log: env.nodeEnv === 'development' ? [{ emit: 'event', level: 'query' }, 'warn', 'error'] : [{ emit: 'event', level: 'query' }, 'error'],  
+    };)
+this.$on('query' as never, (e: { duration: number }) => {
+totalQueries += 1;
+if (e.duration > 100) {
+slowQueriesOver100ms += 1;
+}
+recentQueryDurations.push(e.duration);
+if (recentQueryDurations.length > MAX_QUERY_SAMPLES) {
+recentQueryDurations.shift();
+}
+});
   }
 
   public static getInstance(): PrismaService {
