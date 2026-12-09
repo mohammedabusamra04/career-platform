@@ -179,9 +179,10 @@ export function formatRemoteScope(
   location?: string | null,
   lang: 'ar' | 'en' = 'ar',
 ): string {
-  const norm = scope ? scope.toUpperCase() : 'UNKNOWN';
+  let norm = scope ? scope.toUpperCase() : 'UNKNOWN';
   const displayLocation = location || country || '';
 
+    if (norm === 'UNKNOWN' && /\bremote\b/i.test(displayLocation)) { norm = 'WORLDWIDE'; }
   if (lang === 'en') {
     switch (norm) {
       case 'WORLDWIDE':
