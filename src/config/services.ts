@@ -251,6 +251,7 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
         pageNumber: page,
         pageSize,
         maxJobs: 15,
+        totalAvailableMatches: filtered.length,
       });
 
       await bot.api.sendMessage(String(user.telegramId), message, getTelegramDigestSendOptions());
