@@ -63,6 +63,12 @@ export class NegativeExclusionMatcher {
         /^(?!.*\b(?:it|tech|technical|software|data|network|security|cloud|devops|qa|system|systems|engineering|engineer|developer|database|infrastructure|cyber|ai|ml)\b).*\bsupervisor\b/i,
       label: 'non_technical_supervisor',
     },
+// 10. Non-technical trades, services, media, finance & traditional engineering
+{
+pattern:
+/\b(?:driver|waiter|waitress|crane operator|food production|real estate|safety and health|media buyer|soft services|structural design|banking\s*&\s*investment|electrical engineer|architect engineer|videographer|video editor)\b/i,
+label: 'non_technical_roles',
+},
   ];
 
   /**
