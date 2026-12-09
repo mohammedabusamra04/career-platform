@@ -45,6 +45,24 @@ export class NegativeExclusionMatcher {
         /\b(?:trainee\s+(?:data\s+analyst|software|developer|engineer|programmer|qa|web|it|analyst)|(?:data\s+analyst|software|developer|engineer|programmer|qa|web|it)\s+trainee|placement\s+programme|training\s+programme|job\s+guarantee\s+programme)\b/i,
       label: 'trainee_placement',
     },
+    // 7. Hospitality, Food Service & Trades
+    {
+      pattern:
+        /\b(?:restaurant manager|hospitality|chef|formwork|poultry)\b/i,
+      label: 'hospitality/trades',
+    },
+    // 8. Finance, Business Development & General Management
+    {
+      pattern:
+        /\b(?:financial planning|business development|assistant manager)\b/i,
+      label: 'finance/business',
+    },
+    // 9. Standalone or non-technical supervisor (excludes technical supervisors)
+    {
+      pattern:
+        /^(?!.*\b(?:it|tech|technical|software|data|network|security|cloud|devops|qa|system|systems|engineering|engineer|developer|database|infrastructure|cyber|ai|ml)\b).*\bsupervisor\b/i,
+      label: 'non_technical_supervisor',
+    },
   ];
 
   /**
