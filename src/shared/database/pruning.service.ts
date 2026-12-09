@@ -31,6 +31,25 @@ export interface PruningOptions {
   cache?: Cache | null;
   verifyAggregatorLinks?: boolean;
 }
+export interface PruningStats {
+lastRunAt: string | null;
+lastExpiredJobsDeleted: number;
+lastClosedJobsDeleted: number;
+lastTotalDeleted: number;
+totalExpiredDeletedSinceBoot: number;
+}
+
+const pruningStats: PruningStats = {
+  lastRunAt: null,
+  lastExpiredJobsDeleted: 0,
+  lastClosedJobsDeleted: 0,
+  lastTotalDeleted: 0,
+  totalExpiredDeletedSinceBoot: 0,
+};
+
+export function getLastPruningStats(): PruningStats {
+  return { ...pruningStats };
+}
 
 export interface PruningResult {
   sentJobsDeleted: number;
@@ -420,7 +439,7 @@ export class PruningService {
       `Pruning completed in ${durationMs}ms: ${sentJobsDeleted} sent jobs deleted, ${closedJobsDeleted} closed jobs deleted, ${expiredJobsDeleted} expired jobs deleted, ${deliverySlotsDeleted} delivery slots deleted, ${staleJobsExpired} stale jobs marked EXPIRED, ${unseenJobsExpired} unseen jobs marked EXPIRED, ${deadLinksExpired} dead links marked EXPIRED, ${closedNonTechCount} non-tech closed, ${correctedSourceCount} sources corrected (Total deleted: ${totalDeleted}).`,
     );
 
-    return {
+    const summary: PruningResult = {
       sentJobsDeleted,
       closedJobsDeleted,
       expiredJobsDeleted,
@@ -433,6 +452,14 @@ export class PruningService {
       totalDeleted,
       durationMs,
     };
+
+    pruningStats.lastRunAt = new Date().toISOString();
+    pruningStats.lastExpiredJobsDeleted = expiredJobsDeleted;
+    pruningStats.lastClosedJobsDeleted = closedJobsDeleted;
+    pruningStats.lastTotalDeleted = totalDeleted;
+    pruningStats.totalExpiredDeletedSinceBoot += expiredJobsDeleted;
+
+    return summary;
   }
 }
 
