@@ -8,9 +8,10 @@ import {
   fetchHtmlPage,
 } from './paginatedSourceCollector.js';
 import { parseRegionalHtmlPage } from './regionalJobParser.js';
+import { isInternshipQuery, mergeUniqueJobsByUrl } from './regionalJobSupport.js';
 
 /**
- * Scrapes For9a.com free job listings across MENA (excluding deferred internship listings).
+ * Scrapes For9a.com free job and remote internship listings across MENA.
  */
 export class For9aJobSource extends BaseJobSource {
   public readonly type = JobSourceType.FOR9A;
@@ -18,13 +19,41 @@ export class For9aJobSource extends BaseJobSource {
   private readonly baseUrl = 'https://www.for9a.com';
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
+    const wantsInternships = isInternshipQuery(query);
+    const isBackgroundCycle = !query?.jobTitle?.trim();
+
+    if (wantsInternships) {
+      return this.fetchSection('/opportunities/internships?remote=1', query);
+    }
+
+    const jobs = await this.fetchSection('/opportunities/jobs', query);
+    if (!isBackgroundCycle) {
+      return jobs;
+    }
+
+    const internships = await this.fetchSection(
+      '/opportunities/internships?remote=1',
+      query,
+      25,
+      2,
+    );
+    return mergeUniqueJobsByUrl(jobs, internships);
+  }
+
+  private fetchSection(
+    sectionPath: string,
+    query?: JobSearchQuery,
+    maxJobs: number = DEFAULT_MAX_JOBS_PER_SOURCE,
+    maxPages: number = DEFAULT_MAX_PAGES_PER_QUERY,
+  ): Promise<Job[]> {
+    const separator = sectionPath.includes('?') ? '&' : '?';
     return collectPaginatedItems<Job>({
       query,
-      maxJobs: DEFAULT_MAX_JOBS_PER_SOURCE,
-      maxPages: DEFAULT_MAX_PAGES_PER_QUERY,
+      maxJobs,
+      maxPages,
       fetchPage: (searchQuery, page) => {
         const keyword = encodeURIComponent(searchQuery.jobTitle.trim());
-        const basePath = `${this.baseUrl}/opportunities/jobs?keyword=${keyword}`;
+        const basePath = `${this.baseUrl}${sectionPath}${separator}keyword=${keyword}`;
         const url = page > 1 ? `${basePath}&page=${page}` : basePath;
         return fetchHtmlPage('For9aJobSource', url, this.defaultHeaders, this.defaultTimeoutMs);
       },

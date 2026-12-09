@@ -14,16 +14,34 @@ import {
   type PageParseResult,
 } from './paginatedSourceCollector.js';
 
+import {
+  isInternshipQuery,
+  isPaywalledOrMiddlemanUrl,
+  mergeUniqueJobsByUrl,
+} from './regionalJobSupport.js';
+
+export const BAYT_INTERNSHIP_FEED_URLS: readonly string[] = [
+  'https://www.bayt.com/en/jobs/remote-internship-jobs/',
+  'https://www.bayt.com/en/jobs/software-development-intern-jobs/',
+];
+
 /**
- * Scrapes Bayt.com job listings across paginated pages and all 10 specializations.
- * Selectors adapted from Daily_Jobs_Bot tools/baytJobs.js.
+ * Scrapes Bayt.com job listings across paginated pages, all 10 specializations,
+ * and dedicated free internship feeds (zero-paywall).
  */
 export class BaytJobSource extends BaseJobSource {
   public readonly type = JobSourceType.BAYT;
   public readonly displayName = { ar: 'بيت.كوم (Bayt)', en: 'Bayt' };
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
-    return collectPaginatedItems<Job>({
+    const wantsInternships = isInternshipQuery(query);
+    const isBackgroundCycle = !query?.jobTitle?.trim();
+
+    if (wantsInternships) {
+      return this.fetchInternshipFeeds(query);
+    }
+
+    const primaryJobs = await collectPaginatedItems<Job>({
       query,
       maxJobs: DEFAULT_MAX_JOBS_PER_SOURCE,
       maxPages: DEFAULT_MAX_PAGES_PER_QUERY,
@@ -34,6 +52,46 @@ export class BaytJobSource extends BaseJobSource {
       },
       parsePage: (html, searchQuery, context) => this.parsePage(html, searchQuery, context),
     });
+
+    if (!isBackgroundCycle) {
+      return primaryJobs;
+    }
+
+    const internJobs = await this.fetchInternshipFeeds(query);
+    return mergeUniqueJobsByUrl(primaryJobs, internJobs);
+  }
+
+  private async fetchInternshipFeeds(query?: JobSearchQuery): Promise<Job[]> {
+    const collected: Job[] = [];
+    const seenUrls = new Set<string>();
+    const baseQuery: JobSearchQuery = {
+      jobTitle: query?.jobTitle?.trim() || 'internship',
+      workType: query?.workType,
+      experienceLevel: query?.experienceLevel,
+      location: query?.location,
+      skills: query?.skills,
+    };
+
+    for (const feedUrl of BAYT_INTERNSHIP_FEED_URLS) {
+      const feedJobs = await collectPaginatedItems<Job>({
+        query: baseQuery,
+        maxJobs: 25,
+        maxPages: 2,
+        fetchPage: (_sq, page) => {
+          const url = page > 1 ? `${feedUrl}?page=${page}` : feedUrl;
+          return fetchHtmlPage('BaytJobSource', url, this.defaultHeaders, this.defaultTimeoutMs);
+        },
+        parsePage: (html, sq, context) => this.parsePage(html, sq, context),
+      });
+      for (const job of feedJobs) {
+        if (!seenUrls.has(job.url)) {
+          seenUrls.add(job.url);
+          collected.push(job);
+        }
+      }
+    }
+
+    return collected;
   }
 
   private parsePage(
@@ -68,7 +126,7 @@ export class BaytJobSource extends BaseJobSource {
         query.location ||
         'Middle East';
 
-      if (!title || !link) {
+      if (!title || !link || isPaywalledOrMiddlemanUrl(link)) {
         continue;
       }
 

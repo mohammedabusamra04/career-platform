@@ -28,6 +28,8 @@ export class JobSourceRegistry {
     ],
     ['greenhouse', { ar: 'جرين هاوس (Greenhouse)', en: 'Greenhouse' }],
     ['lever', { ar: 'ليفر (Lever)', en: 'Lever' }],
+    ['ashby', { ar: 'أشبي (Ashby)', en: 'Ashby' }],
+    ['google_alerts', { ar: 'تنبيهات جوجل (Google Alerts)', en: 'Google Alerts' }],
   ]);
 
   /**

@@ -57,6 +57,7 @@ export const envSchema = z.object({
   FIRECRAWL_API_KEY: z.string().optional().default(''),
   GREENHOUSE_BOARDS: z.string().optional().default(''),
   LEVER_BOARDS: z.string().optional().default(''),
+  ASHBY_BOARDS: z.string().optional().default(''),
 });
 
 export type RawEnv = z.infer<typeof envSchema>;
@@ -109,6 +110,7 @@ const env = {
   firecrawlApiKey: rawValidated.FIRECRAWL_API_KEY,
   greenhouseBoards: parseCommaList(rawValidated.GREENHOUSE_BOARDS),
   leverBoards: parseCommaList(rawValidated.LEVER_BOARDS),
+  ashbyBoards: parseCommaList(rawValidated.ASHBY_BOARDS),
 };
 
 export default env;

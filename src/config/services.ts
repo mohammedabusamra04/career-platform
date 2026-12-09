@@ -28,6 +28,7 @@ import {
   JobMatchPalestineJobSource,
   GreenhouseJobSource,
   LeverJobSource,
+  AshbyJobSource,
 } from '../modules/jobs/sources/index.js';
 import type { JobSource } from '../modules/jobs/sources/jobSource.interface.js';
 
@@ -101,6 +102,7 @@ export const activeJobSources: JobSource[] = [
   new JobMatchPalestineJobSource(),
   new GreenhouseJobSource(env.greenhouseBoards.length > 0 ? env.greenhouseBoards : undefined),
   new LeverJobSource(env.leverBoards.length > 0 ? env.leverBoards : undefined),
+  new AshbyJobSource(env.ashbyBoards.length > 0 ? env.ashbyBoards : undefined),
   ...(env.adzunaAppId && env.adzunaAppKey
     ? [new AdzunaJobSource(env.adzunaAppId, env.adzunaAppKey)]
     : []),

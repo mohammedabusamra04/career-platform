@@ -1,0 +1,139 @@
+import type { Job, JobSearchQuery } from '../job.types.js';
+import { JobSourceType } from '../job.types.js';
+import { BaseJobSource } from './base.source.js';
+import { WorkType } from '../../../shared/types/job.js';
+import { tryParsePublicationDate } from '../sanitization/dateNormalizer.js';
+import { DEFAULT_MAX_JOBS_PER_SOURCE } from './paginatedSourceCollector.js';
+import {
+  REMOTE_HINT_RE,
+  buildNormalizedScrapedJob,
+  formatSlugDisplayName,
+  isPaywalledOrMiddlemanUrl,
+  matchesSearchQuery,
+} from './regionalJobSupport.js';
+
+export const DEFAULT_ASHBY_BOARDS: readonly string[] = [
+  'linear',
+  'vercel',
+  'supabase',
+  'posthog',
+  'resend',
+];
+
+interface AshbyJobItem {
+  id?: string;
+  title?: string;
+  department?: string;
+  team?: string;
+  employmentType?: string;
+  location?: string;
+  isRemote?: boolean;
+  workplaceType?: string;
+  jobUrl?: string;
+  applyUrl?: string;
+  publishedAt?: string;
+  descriptionPlain?: string;
+  descriptionHtml?: string;
+}
+
+interface AshbyBoardResponse {
+  jobs?: AshbyJobItem[];
+}
+
+function mapAshbyWorkType(workplaceType?: string, isRemote?: boolean): WorkType {
+  const normalized = (workplaceType || '').trim().toLowerCase();
+  if (normalized === 'remote' || isRemote) return WorkType.REMOTE;
+  if (normalized === 'hybrid') return WorkType.HYBRID;
+  return WorkType.ON_SITE;
+}
+
+/**
+ * Collects direct ATS postings (including internships) via Ashby's free public Job Board API.
+ */
+export class AshbyJobSource extends BaseJobSource {
+  public readonly type = JobSourceType.ASHBY;
+  public readonly displayName = { ar: 'أشبي (Ashby ATS)', en: 'Ashby' };
+  private readonly boardSlugs: readonly string[];
+  private readonly maxJobs: number;
+
+  constructor(
+    boardSlugs: readonly string[] = DEFAULT_ASHBY_BOARDS,
+    options?: { maxJobs?: number },
+  ) {
+    super();
+    this.boardSlugs = boardSlugs.filter((slug) => slug.trim().length > 0);
+    this.maxJobs = options?.maxJobs ?? DEFAULT_MAX_JOBS_PER_SOURCE;
+  }
+
+  async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
+    const collected: Job[] = [];
+    const seenUrls = new Set<string>();
+    const now = new Date();
+
+    for (const slug of this.boardSlugs) {
+      if (collected.length >= this.maxJobs) break;
+
+      const url = `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}`;
+      const response = await this.fetchWithTimeout(url, {
+        headers: { Accept: 'application/json' },
+      });
+
+      if (!response || !response.ok) {
+        continue;
+      }
+
+      const payload = (await response.json()) as AshbyBoardResponse | null;
+      if (!payload || !Array.isArray(payload.jobs)) {
+        continue;
+      }
+
+      const companyName = formatSlugDisplayName(slug);
+
+      for (const item of payload.jobs) {
+        if (collected.length >= this.maxJobs) break;
+
+        const title = (item.title || '').trim();
+        const jobUrl = (item.jobUrl || '').trim();
+        const applyUrl = (item.applyUrl || jobUrl).trim();
+        if (!title || !jobUrl || seenUrls.has(jobUrl) || isPaywalledOrMiddlemanUrl(applyUrl)) {
+          continue;
+        }
+
+        const location = (item.location || '').trim();
+        const meta = [item.department, item.team, item.employmentType].filter(Boolean).join(' ');
+        const rawDescription = item.descriptionPlain || item.descriptionHtml || '';
+        const searchable = `${title} ${companyName} ${location} ${meta} ${rawDescription}`;
+
+        if (!matchesSearchQuery(searchable, query)) {
+          continue;
+        }
+
+        seenUrls.add(jobUrl);
+        const isRemote = Boolean(item.isRemote) || REMOTE_HINT_RE.test(`${title} ${location}`);
+        const publishedAt = tryParsePublicationDate(item.publishedAt, now) ?? now;
+        const enrichedDesc = item.employmentType
+          ? `${item.employmentType}: ${rawDescription}`.trim()
+          : rawDescription;
+
+        collected.push(
+          buildNormalizedScrapedJob({
+            title,
+            company: companyName,
+            source: JobSourceType.ASHBY,
+            url: jobUrl,
+            applicationUrl: applyUrl,
+            location: location || (isRemote ? 'Remote' : ''),
+            remote: isRemote,
+            workType: mapAshbyWorkType(item.workplaceType, isRemote),
+            description: enrichedDesc,
+            skills: query?.skills || [],
+            publishedAt,
+            now,
+          }),
+        );
+      }
+    }
+
+    return collected;
+  }
+}
