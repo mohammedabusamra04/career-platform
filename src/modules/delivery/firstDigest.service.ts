@@ -2,7 +2,11 @@ import { InlineKeyboard } from 'grammy';
 import ms from 'ms';
 import { transparentExplanationBuilder } from '../matching/scoreReason.builder.js';
 import type { ScorableJob, ScoringResult } from '../matching/scoring.calculator.js';
-import type { Specialization, RegionPreference } from '../preferences/preference.taxonomy.js';
+import type {
+  MarketScope,
+  RegionPreference,
+  Specialization,
+} from '../preferences/preference.taxonomy.js';
 import {
   type DigestCardJob,
   escapeTelegramMarkdown,
@@ -101,6 +105,8 @@ export class FirstDigestService {
     preferences: {
       specializations: Specialization[];
       regionPreference: RegionPreference;
+      targetMarkets?: MarketScope[];
+      targetCountry?: string | null;
       experienceLevel?: string | null;
       workType?: string | null;
       preferenceHash?: string;

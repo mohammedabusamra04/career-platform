@@ -53,7 +53,7 @@ export const envSchema = z.object({
   JOOBLE_API_KEY: z.string().optional().default(''),
   RAPIDAPI_KEY: z.string().optional().default(''),
   MIN_MATCH_SCORE: z.coerce.number().default(40),
-  MIN_DIGEST_SCORE_THRESHOLD: z.coerce.number().default(55),
+  MIN_DIGEST_SCORE_THRESHOLD: z.coerce.number().default(65),
   FIRECRAWL_API_KEY: z.string().optional().default(''),
   GREENHOUSE_BOARDS: z.string().optional().default(''),
   LEVER_BOARDS: z.string().optional().default(''),

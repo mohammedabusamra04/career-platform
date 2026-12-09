@@ -320,7 +320,32 @@ export class PrismaJobRepository implements IJobRepository {
       },
     ];
 
-    if (query.regionPreference === 'ARAB') {
+    if (query.targetMarkets && query.targetMarkets.length > 0) {
+      const marketClauses: Prisma.JobWhereInput[] = [];
+      if (query.targetMarkets.includes('GLOBAL_REMOTE')) {
+        marketClauses.push(
+          { remoteScope: 'WORLDWIDE' },
+          { remoteScope: 'REGION' },
+          { remoteScope: 'UNKNOWN' },
+        );
+      }
+      if (query.targetMarkets.includes('ARAB_REMOTE')) {
+        marketClauses.push(
+          { country: { in: Array.from(ARAB_COUNTRY_CODES) } },
+          { source: { in: Array.from(ARAB_SOURCES) } },
+        );
+      }
+      if (query.targetMarkets.includes('LOCAL')) {
+        if (query.targetCountry) {
+          marketClauses.push({ country: query.targetCountry.toUpperCase() });
+        } else {
+          marketClauses.push({ remoteScope: 'COUNTRY' });
+        }
+      }
+      if (marketClauses.length > 0) {
+        whereConditions.push({ OR: marketClauses });
+      }
+    } else if (query.regionPreference === 'ARAB') {
       whereConditions.push({
         OR: [
           { remoteScope: 'WORLDWIDE' },

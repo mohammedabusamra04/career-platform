@@ -7,7 +7,11 @@ import redisClient from '../../config/redis.js';
 import type { ISentJobRepository } from '../notifications/repositories/sentJob.repository.interface.js';
 import { PrismaSentJobRepository } from '../notifications/repositories/prismaSentJob.repository.js';
 import { computePreferenceHash } from '../preferences/preference.hasher.js';
-import type { RegionPreference, Specialization } from '../preferences/preference.taxonomy.js';
+import type {
+  MarketScope,
+  RegionPreference,
+  Specialization,
+} from '../preferences/preference.taxonomy.js';
 import {
   CachedUserPreferenceRepository,
   cachedUserPreferenceRepository,
@@ -125,11 +129,15 @@ export class JobExplorerService implements IJobExplorerService {
 
     const specs = userPref.specializations as Specialization[];
     const regionPref = userPref.regionPreference as RegionPreference;
+    const targetMarkets = userPref.targetMarkets as MarketScope[] | undefined;
+    const targetCountry = userPref.targetCountry ?? null;
     const preferenceHash =
       userPref.preferenceHash ||
       computePreferenceHash({
         specializations: specs,
         regionPreference: regionPref,
+        ...(targetMarkets && targetMarkets.length > 0 ? { targetMarkets } : {}),
+        ...(targetCountry ? { targetCountry } : {}),
         experienceLevel: userPref.experienceLevel ?? null,
         workType: userPref.workType ?? null,
       });
@@ -150,6 +158,8 @@ export class JobExplorerService implements IJobExplorerService {
       const rawJobs = await this.jobRepo.findExplorerCandidates({
         specializations: specs,
         regionPreference: regionPref,
+        ...(targetMarkets && targetMarkets.length > 0 ? { targetMarkets } : {}),
+        ...(targetCountry ? { targetCountry } : {}),
         publishedSince: cutoffDate,
         limit: 250,
       });
@@ -157,6 +167,8 @@ export class JobExplorerService implements IJobExplorerService {
       sharedMatches = filterAndScoreExplorerCandidates(rawJobs, {
         specializations: specs,
         regionPreference: regionPref,
+        targetMarkets,
+        targetCountry,
         preferenceHash,
         experienceLevel: userPref.experienceLevel,
         workType: userPref.workType,

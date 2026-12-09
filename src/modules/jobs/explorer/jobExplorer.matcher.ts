@@ -5,9 +5,14 @@ import {
   ARAB_SOURCES,
   hardFilterEngine,
 } from '../../matching/hardFilter.engine.js';
-import type { RegionPreference, Specialization } from '../../preferences/preference.taxonomy.js';
+import type {
+  MarketScope,
+  RegionPreference,
+  Specialization,
+} from '../../preferences/preference.taxonomy.js';
 import { RegionPreference as RegionPrefEnum } from '../../preferences/preference.taxonomy.js';
 import { negativeExclusionMatcher } from '../classifier/negativeExclusion.matcher.js';
+import { isPaywalledOrMiddlemanUrl } from '../sanitization/urlSanitizer.js';
 import type { JobEntity } from '../repositories/job.repository.interface.js';
 import type { ExplorerJobItem, RegionQueryFilter } from './jobExplorer.types.js';
 
@@ -89,6 +94,8 @@ export function filterAndScoreExplorerCandidates(
   params: {
     specializations: Specialization[];
     regionPreference: RegionPreference;
+    targetMarkets?: MarketScope[];
+    targetCountry?: string | null;
     preferenceHash: string;
     experienceLevel?: string | null;
     workType?: string | null;
@@ -98,6 +105,8 @@ export function filterAndScoreExplorerCandidates(
   const {
     specializations,
     regionPreference,
+    targetMarkets,
+    targetCountry,
     preferenceHash,
     experienceLevel,
     workType,
@@ -112,11 +121,14 @@ export function filterAndScoreExplorerCandidates(
     if (jobDate && jobDate.getTime() < cutoffDate.getTime()) {
       return false;
     }
+    if (isPaywalledOrMiddlemanUrl(job.applicationUrl || job.url)) {
+      return false;
+    }
 
     return (
       !/job_list|with-salaries|search\?|create_job|create_widget/i.test(job.url) &&
       !negativeExclusionMatcher.evaluate(job.title).isExcluded &&
-      hardFilterEngine.isRegionCompatible(
+      hardFilterEngine.isMarketCompatible(
         {
           id: job.id,
           title: job.title,
@@ -126,9 +138,16 @@ export function filterAndScoreExplorerCandidates(
           country: job.country,
           location: job.location,
           workType: job.workType,
+          source: job.source,
           experienceLevel: job.experienceLevel,
         },
-        regionPreference,
+        {
+          specializations,
+          regionPreference,
+          targetMarkets,
+          targetCountry,
+          experienceLevel,
+        },
       ) &&
       hardFilterEngine.isExperienceCompatible(
         {
@@ -152,6 +171,8 @@ export function filterAndScoreExplorerCandidates(
       preferenceHash,
       specializations,
       regionPreference,
+      targetMarkets,
+      targetCountry,
       experienceLevel: experienceLevel ?? null,
       workType: workType ?? null,
       userIds: [],

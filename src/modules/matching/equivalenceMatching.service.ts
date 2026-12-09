@@ -53,6 +53,8 @@ export class EquivalenceMatchingService {
     const candidatePreferences: ScoringCandidatePreferences = {
       specializations: group.specializations,
       regionPreference: group.regionPreference,
+      targetMarkets: group.targetMarkets,
+      targetCountry: group.targetCountry,
       experienceLevel: group.experienceLevel,
       workType: group.workType,
     };
@@ -61,6 +63,8 @@ export class EquivalenceMatchingService {
     const filteredJobs = hardFilterEngine.filter(activeJobs, {
       specializations: group.specializations,
       regionPreference: group.regionPreference,
+      targetMarkets: group.targetMarkets,
+      targetCountry: group.targetCountry,
       experienceLevel: group.experienceLevel,
     });
 
@@ -78,8 +82,13 @@ export class EquivalenceMatchingService {
       }
     }
 
-    // 3. Sort candidates descending by score (highest match first)
-    scoredCandidates.sort((a, b) => b.scoring.score - a.scoring.score);
+    // 3. Sort candidates descending by score, breaking ties by primary specialization match
+    scoredCandidates.sort((a, b) => {
+      if (b.scoring.score !== a.scoring.score) {
+        return b.scoring.score - a.scoring.score;
+      }
+      return b.scoring.breakdown.specializationScore - a.scoring.breakdown.specializationScore;
+    });
 
     // Cache rankings for this group hash
     this.runCache.set(group.preferenceHash, scoredCandidates);
