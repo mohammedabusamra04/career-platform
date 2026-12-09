@@ -1,4 +1,5 @@
 import { WorkType, ExperienceLevel } from '../../shared/types/job.js';
+import type { RemoteScope } from '../../shared/types/domain.types.js';
 
 export enum JobSourceType {
   ARBEITNOW = 'arbeitnow',
@@ -36,6 +37,7 @@ export interface Job {
   location?: string;
   country?: string;
   remote?: boolean;
+  remoteScope?: RemoteScope;
 
   workType?: WorkType;
   experienceLevel?: ExperienceLevel;
