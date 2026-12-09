@@ -195,7 +195,7 @@ export async function runWebhookLoadTest(
           },
         ],
       },
-      (err, result) => {
+      (err: unknown, result: autocannon.Result) => {
         if (err) reject(err);
         else resolve(result);
       },
