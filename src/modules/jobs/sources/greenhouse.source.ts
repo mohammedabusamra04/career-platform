@@ -63,26 +63,27 @@ export class GreenhouseJobSource extends BaseJobSource {
     const seenUrls = new Set<string>();
     const now = new Date();
 
-    for (const boardToken of this.boardTokens) {
+
+    const boardPayloads = await Promise.allSettled(
+      this.boardTokens.map(async (boardToken) => {
+        const url = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(boardToken)}/jobs?content=true`;
+        const response = await this.fetchWithTimeout(url, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!response || !response.ok) return null;
+        const payload = (await response.json()) as GreenhouseBoardResponse | null;
+        return payload && Array.isArray(payload.jobs) ? { boardToken, jobs: payload.jobs } : null;
+      }),
+    );
+
+    for (const result of boardPayloads) {
       if (collected.length >= this.maxJobs) break;
+      if (result.status !== 'fulfilled' || !result.value) continue;
 
-      const url = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(boardToken)}/jobs?content=true`;
-      const response = await this.fetchWithTimeout(url, {
-        headers: { Accept: 'application/json' },
-      });
-
-      if (!response || !response.ok) {
-        continue;
-      }
-
-      const payload = (await response.json()) as GreenhouseBoardResponse | null;
-      if (!payload || !Array.isArray(payload.jobs)) {
-        continue;
-      }
-
+      const { boardToken, jobs } = result.value;
       const companyName = formatSlugDisplayName(boardToken);
 
-      for (const item of payload.jobs) {
+      for (const item of jobs) {
         if (collected.length >= this.maxJobs) break;
 
         const title = (item.title || '').trim();
