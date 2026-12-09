@@ -11,6 +11,7 @@ import logger from './shared/utils/logger.js';
 import * as services from './config/services.js';
 import { getLastPruningStats } from './shared/database/pruning.service.js';
 
+import { getDbLatencyStats } from './shared/database/prisma.service.js';
 const app = express();
 
 app.use(express.json());
@@ -273,7 +274,7 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
     },
     lastDigestSlot,
     subscribers: subscribersSummary,
-  }), pruning: getLastPruningStats() };
+  }), pruning: getLastPruningStats(), dbLatency: getDbLatencyStats() };
 }
 
 app.get('/health', async (_req, res, next) => {
