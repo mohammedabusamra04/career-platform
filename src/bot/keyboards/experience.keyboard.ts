@@ -8,6 +8,7 @@ export interface ExperienceOption {
 }
 
 export const EXPERIENCE_OPTIONS: ExperienceOption[] = [
+  { id: 'INTERN', labelAr: '🎓 متدرب / تدريب (Intern / Student)', labelEn: '🎓 Intern / Student' },
   { id: 'JUNIOR', labelAr: 'Junior (مبتدئ)', labelEn: 'Junior / Entry-Level' },
   { id: 'MID', labelAr: 'Mid-Level (متوسط)', labelEn: 'Mid-Level' },
   { id: 'SENIOR', labelAr: 'Senior (متقدم / خبير)', labelEn: 'Senior / Lead' },

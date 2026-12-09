@@ -17,6 +17,7 @@ import {
 } from '../keyboards/specialization.keyboard.js';
 import { buildDigestPaginationKeyboard } from '../keyboards/digestPagination.keyboard.js';
 import { escapeTelegramMarkdown } from '../../modules/notifications/telegram/digestCard.formatter.js';
+import { formatExperienceDisplay } from './settingsDashboard.formatter.js';
 import { getWelcomeMessage } from './start.handler.js';
 import type { SupportedLanguage } from '../session.js';
 import {
@@ -56,21 +57,6 @@ export function formatSpecializationDisplay(spec: Specialization | string): stri
     return escapeTelegramMarkdown(option.label);
   }
   return escapeTelegramMarkdown(String(spec));
-}
-
-function formatExperienceDisplay(level?: string | null, lang: SupportedLanguage = 'ar'): string {
-  const norm = level ? level.toUpperCase() : 'ALL';
-  const isAr = lang === 'ar';
-  switch (norm) {
-    case 'JUNIOR':
-      return isAr ? 'مستوى مبتدئ (Junior)' : 'Junior / Entry-Level';
-    case 'MID':
-      return isAr ? 'مستوى متوسط (Mid-Level)' : 'Mid-Level';
-    case 'SENIOR':
-      return isAr ? 'مستوى متقدم / خبير (Senior)' : 'Senior / Lead';
-    default:
-      return isAr ? 'الكل (مفتوح للجميع)' : 'Open to All Levels';
-  }
 }
 
 export function formatSummaryCard(

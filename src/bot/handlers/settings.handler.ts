@@ -260,7 +260,7 @@ export function registerSettingsHandler(
   });
 
   // 5. Save Experience Level callback
-  bot.callbackQuery(/^settings_exp:(JUNIOR|MID|SENIOR|ALL)$/, async (ctx) => {
+  bot.callbackQuery(/^settings_exp:(INTERN|JUNIOR|MID|SENIOR|ALL)$/, async (ctx) => {
     const rawLevel = ctx.match?.[1];
     const newLevel = rawLevel === 'ALL' ? null : rawLevel;
     const lang: SupportedLanguage = ctx.session?.language || 'ar';
