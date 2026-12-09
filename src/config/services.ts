@@ -29,6 +29,7 @@ import {
   GreenhouseJobSource,
   LeverJobSource,
   AshbyJobSource,
+  GoogleBooleanJobSource,
 } from '../modules/jobs/sources/index.js';
 import type { JobSource } from '../modules/jobs/sources/jobSource.interface.js';
 
@@ -107,6 +108,7 @@ export const activeJobSources: JobSource[] = [
     ? [new AdzunaJobSource(env.adzunaAppId, env.adzunaAppKey)]
     : []),
   ...(env.joobleApiKey ? [new JoobleJobSource(env.joobleApiKey, { maxAgeDays: 3 })] : []),
+  ...(env.googleCseApiKey && env.googleCseCx ? [new GoogleBooleanJobSource()] : []),
 ];
 
 import { PrismaJobRepository } from '../modules/jobs/repositories/prismaJob.repository.js';
