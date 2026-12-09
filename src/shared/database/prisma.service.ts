@@ -99,18 +99,21 @@ export class PrismaService extends PrismaClient {
           url,
         },
       },
-    log: env.nodeEnv === 'development' ? [{ emit: 'event', level: 'query' }, 'warn', 'error'] : [{ emit: 'event', level: 'query' }, 'error'],  
-    };)
-this.$on('query' as never, (e: { duration: number }) => {
-totalQueries += 1;
-if (e.duration > 100) {
-slowQueriesOver100ms += 1;
-}
-recentQueryDurations.push(e.duration);
-if (recentQueryDurations.length > MAX_QUERY_SAMPLES) {
-recentQueryDurations.shift();
-}
-});
+      log:
+        env.nodeEnv === 'development'
+          ? [{ emit: 'event', level: 'query' }, 'warn', 'error']
+          : [{ emit: 'event', level: 'query' }, 'error'],
+    });
+    this.$on('query' as never, (e: { duration: number }) => {
+      totalQueries += 1;
+      if (e.duration > 100) {
+        slowQueriesOver100ms += 1;
+      }
+      recentQueryDurations.push(e.duration);
+      if (recentQueryDurations.length > MAX_QUERY_SAMPLES) {
+        recentQueryDurations.shift();
+      }
+    });
   }
 
   public static getInstance(): PrismaService {
