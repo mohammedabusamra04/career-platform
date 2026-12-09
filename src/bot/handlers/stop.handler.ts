@@ -3,7 +3,7 @@ import type { BotContext } from '../context.js';
 import type { IUserRepository } from '../../modules/users/repositories/user.repository.interface.js';
 import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
-import { PrismaUserPreferenceRepository } from '../../modules/preferences/repositories/prismaUserPreference.repository.js';
+import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
 import { UserStatus } from '../../modules/users/user.types.js';
 import { buildStopKeyboard } from '../keyboards/stop.keyboard.js';
 import type { SupportedLanguage } from '../session.js';
@@ -15,7 +15,7 @@ export interface StopHandlerDependencies {
 }
 
 const defaultUserRepository = new PrismaUserRepository();
-const defaultPreferenceRepository = new PrismaUserPreferenceRepository();
+const defaultPreferenceRepository: IUserPreferenceRepository = cachedUserPreferenceRepository;
 
 export const STOP_MESSAGES = {
   warning: {
@@ -24,7 +24,7 @@ export const STOP_MESSAGES = {
   },
   deleted: {
     ar: 'تم إلغاء اشتراكك وحذف بياناتك بنجاح ✅\n\nتم مسح إعدادات الـ Stack وتجريد حسابك من أي بيانات شخصية.\nلو حبيت ترجع بأي وقت مستقبلاً، ابعت /start لنبدأ من جديد.',
-    en: "Your account has been deleted successfully ✅\n\nYour stack config has been erased and personal identifiers removed.\nIf you ever want to jump back in, send /start anytime.",
+    en: 'Your account has been deleted successfully ✅\n\nYour stack config has been erased and personal identifiers removed.\nIf you ever want to jump back in, send /start anytime.',
   },
   cancelled: {
     ar: 'تم التراجع — حسابك والـ Pipeline تبعك لسا شغالين ومحميين 🛡️',
@@ -99,10 +99,14 @@ export function registerStopHandler(
         ctx.session.preferences = {};
       }
 
-      logger.info(`[StopHandler] User ${telegramId} (${user.id}) soft-deleted and preferences pruned.`);
+      logger.info(
+        `[StopHandler] User ${telegramId} (${user.id}) soft-deleted and preferences pruned.`,
+      );
       await ctx.editMessageText(STOP_MESSAGES.deleted[lang]);
     } catch (error) {
-      logger.error(`[StopHandler] Failed to delete user ${telegramId}: ${error instanceof Error ? error.message : String(error)}`);
+      logger.error(
+        `[StopHandler] Failed to delete user ${telegramId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
       await ctx.reply(STOP_MESSAGES.errorDelete[lang]);
     }
 

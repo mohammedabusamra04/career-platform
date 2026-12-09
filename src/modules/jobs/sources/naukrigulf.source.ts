@@ -2,12 +2,41 @@ import * as cheerio from 'cheerio';
 import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
-import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
+import { WorkType } from '../../../shared/types/job.js';
+import { tryParsePublicationDate } from '../sanitization/dateNormalizer.js';
 import logger from '../../../shared/utils/logger.js';
+import {
+  DEFAULT_MAX_JOBS_PER_SOURCE,
+  DEFAULT_MAX_PAGES_PER_QUERY,
+  buildPaginatedJob,
+  collectPaginatedItems,
+  extractHtmlListingDate,
+  fetchHtmlPage,
+  isListingOlderThan,
+  logZeroYieldHtml,
+  type PageParseResult,
+} from './paginatedSourceCollector.js';
+
+interface NaukrigulfApiJob {
+  Designation?: string;
+  Location?: string;
+  jobInfo?: string;
+  JdURL?: string;
+  LatestPostedDate?: string | number;
+  keywords?: string;
+  Whitelistedkeywords?: string;
+  Company?: { Name?: string };
+}
+
+interface NaukrigulfApiPayload {
+  Jobs?: Array<{ Job?: NaukrigulfApiJob } & NaukrigulfApiJob>;
+}
+
+const NAUKRIGULF_PAGE_SIZE = 20;
 
 /**
- * Scrapes Naukrigulf.com (primary job search portal in the GCC / Gulf region).
- * Covers Saudi Arabia, UAE, Qatar, Kuwait, Bahrain, and Oman.
+ * Fetches Naukrigulf.com (GCC / Gulf region) listings via its `spapi/jobapi/search` JSON API
+ * with HTML fallback and explicit HTTP/length diagnostics.
  */
 export class NaukrigulfJobSource extends BaseJobSource {
   public readonly type = JobSourceType.NARIGULF;
@@ -15,41 +44,120 @@ export class NaukrigulfJobSource extends BaseJobSource {
   private readonly baseUrl = 'https://www.naukrigulf.com';
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
-    const keyword = query?.jobTitle?.trim() || '';
-    const url = keyword
-      ? `${this.baseUrl}/${encodeURIComponent(keyword)}-jobs`
-      : `${this.baseUrl}/jobs-in-gulf`;
+    return collectPaginatedItems<Job>({
+      query,
+      maxJobs: DEFAULT_MAX_JOBS_PER_SOURCE,
+      maxPages: DEFAULT_MAX_PAGES_PER_QUERY,
+      fetchPage: (searchQuery, page) => {
+        const keyword = searchQuery.jobTitle.trim();
+        const offset = (page - 1) * NAUKRIGULF_PAGE_SIZE;
+        const url = `${this.baseUrl}/spapi/jobapi/search?Experience=&Keywords=${encodeURIComponent(keyword)}&KeywordsAr=&Limit=${NAUKRIGULF_PAGE_SIZE}&Offset=${offset}&PageNo=${page}&SortPreference=date&breadcrumb=1`;
+        const headers = {
+          ...this.defaultHeaders,
+          appid: '205',
+          systemid: '2323',
+          Accept: 'application/json, text/html, */*;q=0.8',
+        };
 
+        return fetchHtmlPage('NaukrigulfJobSource', url, headers, this.defaultTimeoutMs);
+      },
+      parsePage: (payload, searchQuery, context) => this.parsePage(payload, searchQuery, context),
+    });
+  }
+
+  private parsePage(
+    payload: string,
+    query: JobSearchQuery,
+    context: { maxAgeMs: number; now: Date },
+  ): PageParseResult<Job> {
+    if (payload.trimStart().startsWith('{')) {
+      return this.parseJsonApiPage(payload, query, context);
+    }
+    return this.parseHtmlPage(payload, query, context);
+  }
+
+  private parseJsonApiPage(
+    payload: string,
+    query: JobSearchQuery,
+    context: { maxAgeMs: number; now: Date },
+  ): PageParseResult<Job> {
     try {
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-          Accept: 'text/html,application/xhtml+xml,application/xml',
-          'Accept-Language': 'en-US,en;q=0.9,ar;q=0.8',
-        },
-        signal: AbortSignal.timeout(8000),
-      });
+      const parsed = JSON.parse(payload) as NaukrigulfApiPayload;
+      const items: Job[] = [];
+      let reachedStaleCutoff = false;
 
-      if (!response.ok) {
-        return [];
+      for (const entry of parsed.Jobs ?? []) {
+        const job = entry.Job ?? entry;
+        const explicitDate = tryParsePublicationDate(job.LatestPostedDate, context.now);
+        if (isListingOlderThan(explicitDate, context.maxAgeMs, context.now)) {
+          reachedStaleCutoff = true;
+          break;
+        }
+
+        const title = job.Designation?.trim() ?? '';
+        let link = job.JdURL?.trim() ?? '';
+        if (!title || !link) continue;
+
+        if (!link.startsWith('http')) {
+          link = `${this.baseUrl}${link.startsWith('/') ? '' : '/'}${link}`;
+        }
+
+        const company = job.Company?.Name?.trim() || 'Gulf Employer';
+        const location = job.Location?.trim() || query.location || 'Gulf Region / Middle East';
+        const description = job.jobInfo?.trim() || `${title} at ${company} in ${location}`;
+        const rawSkills = job.Whitelistedkeywords || job.keywords || '';
+        const parsedSkills = rawSkills
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const skills = parsedSkills.length > 0 ? parsedSkills : query.skills || [];
+        const isRemote =
+          query.workType === WorkType.REMOTE ||
+          /remote|عن بعد/i.test(`${title} ${location} ${description}`);
+
+        items.push(
+          buildPaginatedJob({
+            title,
+            company,
+            source: JobSourceType.NARIGULF,
+            link,
+            location,
+            description,
+            isRemote,
+            publishedAt: explicitDate ?? context.now,
+            scrapedAt: context.now,
+            query,
+            skills,
+          }),
+        );
       }
 
-      const html = await response.text();
-      return this.parseJobs(html, query);
+      if (items.length === 0 && !reachedStaleCutoff) {
+        logZeroYieldHtml('NaukrigulfJobSource', payload.length);
+      }
+      return { items, reachedStaleCutoff };
     } catch (err: unknown) {
-      logger.warn(`[NaukrigulfJobSource] Fetch error: ${(err as Error).message}`);
-      return [];
+      logger.warn(
+        `[NaukrigulfJobSource] JSON parse error (htmlLength=${payload.length}): ${(err as Error).message}`,
+      );
+      return { items: [], reachedStaleCutoff: false };
     }
   }
 
-  private parseJobs(html: string, query?: JobSearchQuery): Job[] {
+  private parseHtmlPage(
+    html: string,
+    query: JobSearchQuery,
+    context: { maxAgeMs: number; now: Date },
+  ): PageParseResult<Job> {
     const $ = cheerio.load(html);
-    const jobs: Job[] = [];
+    const items: Job[] = [];
+    let reachedStaleCutoff = false;
 
-    $('article.ng-job-tuple, .job-tuple').each((_, el) => {
-      if (jobs.length >= 15) {
-        return;
+    for (const el of $('article.ng-job-tuple, .job-tuple').toArray()) {
+      const explicitDate = extractHtmlListingDate($, el, context.now);
+      if (isListingOlderThan(explicitDate, context.maxAgeMs, context.now)) {
+        reachedStaleCutoff = true;
+        break;
       }
 
       const titleEl = $(el)
@@ -57,10 +165,7 @@ export class NaukrigulfJobSource extends BaseJobSource {
         .first();
       const title = titleEl.text().trim();
       let link = titleEl.attr('href');
-
-      if (!title || !link) {
-        return;
-      }
+      if (!title || !link) continue;
 
       if (!link.startsWith('http')) {
         link = `${this.baseUrl}${link.startsWith('/') ? '' : '/'}${link}`;
@@ -72,46 +177,37 @@ export class NaukrigulfJobSource extends BaseJobSource {
           .first()
           .text()
           .trim() || 'Gulf Employer';
-
       const location =
-        $(el)
-          .find('.location, .loc, span[class*="loc"], .exp-loc')
-          .first()
-          .text()
-          .trim() ||
-        query?.location ||
+        $(el).find('.location, .loc, span[class*="loc"], .exp-loc').first().text().trim() ||
+        query.location ||
         'Gulf Region / Middle East';
-
       const description =
-        $(el)
-          .find('.job-desc, .desc, p, .snippet')
-          .first()
-          .text()
-          .trim() || `${title} at ${company} in ${location}`;
-
+        $(el).find('.job-desc, .desc, p, .snippet').first().text().trim() ||
+        `${title} at ${company} in ${location}`;
       const isRemote =
-        query?.workType === WorkType.REMOTE ||
+        query.workType === WorkType.REMOTE ||
         /remote|عن بعد/i.test(`${title} ${location} ${description}`);
 
-      jobs.push({
-        title,
-        company,
-        source: JobSourceType.NARIGULF,
-        applicationUrl: link,
-        url: link,
-        location,
-        country: undefined,
-        remote: isRemote,
-        workType: isRemote ? WorkType.REMOTE : query?.workType || WorkType.ON_SITE,
-        experienceLevel: ExperienceLevel.UNKNOWN,
-        description,
-        skills: query?.skills || [],
-        publicationDate: new Date(),
-        publishedAt: new Date(),
-        scrapedAt: new Date(),
-      });
-    });
+      items.push(
+        buildPaginatedJob({
+          title,
+          company,
+          source: JobSourceType.NARIGULF,
+          link,
+          location,
+          description,
+          isRemote,
+          publishedAt: explicitDate ?? context.now,
+          scrapedAt: context.now,
+          query,
+        }),
+      );
+    }
 
-    return jobs;
+    if (items.length === 0 && !reachedStaleCutoff && html.trim().length > 0) {
+      logZeroYieldHtml('NaukrigulfJobSource', html.length);
+    }
+
+    return { items, reachedStaleCutoff };
   }
 }

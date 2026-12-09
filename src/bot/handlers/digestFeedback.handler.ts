@@ -54,7 +54,9 @@ export function registerDigestFeedbackHandler(
         text: toastMessage,
       });
     } catch (err: unknown) {
-      logger.warn(`[DigestFeedbackHandler] Failed answering rate callback: ${(err as Error).message}`);
+      logger.warn(
+        `[DigestFeedbackHandler] Failed answering rate callback: ${(err as Error).message}`,
+      );
     }
 
     const telegramId = ctx.from?.id;
@@ -68,7 +70,9 @@ export function registerDigestFeedbackHandler(
         logger.info(`[DigestFeedbackHandler] User ${user.id} submitted a ${stars}-star rating.`);
       }
     } catch (err: unknown) {
-      logger.error(`[DigestFeedbackHandler] Error processing star rating: ${(err as Error).message}`);
+      logger.error(
+        `[DigestFeedbackHandler] Error processing star rating: ${(err as Error).message}`,
+      );
     }
   });
 
@@ -91,7 +95,9 @@ export function registerDigestFeedbackHandler(
         text: toastMessage,
       });
     } catch (err: unknown) {
-      logger.warn(`[DigestFeedbackHandler] Failed answering callback query: ${(err as Error).message}`);
+      logger.warn(
+        `[DigestFeedbackHandler] Failed answering callback query: ${(err as Error).message}`,
+      );
     }
 
     // 2. Identify user from Telegram ID

@@ -229,10 +229,7 @@ describe('PrismaJobRepository - Job Storage & Active Lifecycle (TASK-22)', () =>
       expect(mockPrisma.job.findMany).toHaveBeenCalledWith({
         where: {
           status: 'ACTIVE',
-          OR: [
-            { primarySpecialization: 'DEVOPS' },
-            { secondarySpecialization: 'DEVOPS' },
-          ],
+          OR: [{ primarySpecialization: 'DEVOPS' }, { secondarySpecialization: 'DEVOPS' }],
         },
         orderBy: { publishedAt: 'desc' },
         take: undefined,
@@ -260,7 +257,9 @@ describe('PrismaJobRepository - Job Storage & Active Lifecycle (TASK-22)', () =>
   describe('expireStaleJobs (TASK-22.2)', () => {
     it('marks active jobs older than retention window as EXPIRED', async () => {
       const fixedNow = new Date('2026-10-26T12:00:00Z');
-      const expectedCutoff = new Date(fixedNow.getTime() - DEFAULT_JOB_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+      const expectedCutoff = new Date(
+        fixedNow.getTime() - DEFAULT_JOB_RETENTION_DAYS * 24 * 60 * 60 * 1000,
+      );
 
       mockPrisma.job.updateMany.mockResolvedValue({ count: 7 });
 
@@ -316,10 +315,7 @@ describe('PrismaJobRepository - Job Storage & Active Lifecycle (TASK-22)', () =>
 
       expect(mockPrisma.job.findFirst).toHaveBeenCalledWith({
         where: {
-          OR: [
-            { id: 'job-uuid-1' },
-            { deduplicationKey: 'job-uuid-1' },
-          ],
+          OR: [{ id: 'job-uuid-1' }, { deduplicationKey: 'job-uuid-1' }],
         },
       });
       expect(mockPrisma.job.update).toHaveBeenCalledWith({
@@ -363,6 +359,41 @@ describe('PrismaJobRepository - Job Storage & Active Lifecycle (TASK-22)', () =>
         where: { status: 'ACTIVE' },
       });
       expect(count).toBe(15);
+    });
+  });
+
+  describe('Targeted select projections for explorer/digest queries (TASK-52)', () => {
+    it('uses targeted select projection without description in findActiveJobsForSpecializations', async () => {
+      mockPrisma.job.findMany.mockResolvedValue([sampleDbRecord]);
+
+      const results = await repository.findActiveJobsForSpecializations(['BACKEND'], 250);
+
+      expect(results).toHaveLength(1);
+      const callArg = mockPrisma.job.findMany.mock.calls[0][0];
+      expect(callArg.take).toBe(250);
+      expect(callArg.select).toBeDefined();
+      expect(callArg.select.id).toBe(true);
+      expect(callArg.select.title).toBe(true);
+      expect(callArg.select.primarySpecialization).toBe(true);
+      expect(callArg.select.publishedAt).toBe(true);
+      expect(callArg.select.description).toBeUndefined();
+      expect(callArg.select.skills).toBeUndefined();
+    });
+
+    it('uses targeted select projection without description in findExplorerCandidates', async () => {
+      mockPrisma.job.findMany.mockResolvedValue([sampleDbRecord]);
+
+      const results = await repository.findExplorerCandidates({
+        specializations: ['BACKEND'],
+        limit: 250,
+      });
+
+      expect(results).toHaveLength(1);
+      const callArg = mockPrisma.job.findMany.mock.calls[0][0];
+      expect(callArg.take).toBe(250);
+      expect(callArg.select).toBeDefined();
+      expect(callArg.select.description).toBeUndefined();
+      expect(callArg.select.skills).toBeUndefined();
     });
   });
 });

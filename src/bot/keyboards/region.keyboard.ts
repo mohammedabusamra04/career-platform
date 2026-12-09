@@ -1,60 +1,65 @@
 import { InlineKeyboard } from 'grammy';
-import { RegionPreference } from '../../modules/preferences/preference.taxonomy.js';
+import {
+  MarketScope,
+  RegionPreference,
+  deriveMarketsFromRegionPreference,
+} from '../../modules/preferences/preference.taxonomy.js';
 import type { SupportedLanguage } from '../session.js';
 
-export interface RegionOption {
-  key: RegionPreference;
+export interface MarketOption {
+  key: MarketScope;
   icon: string;
   labelAr: string;
   labelEn: string;
 }
 
-export const REGION_OPTIONS: RegionOption[] = [
+export const MARKET_OPTIONS: MarketOption[] = [
   {
-    key: RegionPreference.BOTH,
-    icon: '🌍',
-    labelAr: 'السوق العربي + الدولي معاً (الأفضل)',
-    labelEn: 'Arab + Global Markets (Recommended)',
-  },
-  {
-    key: RegionPreference.ARAB,
+    key: MarketScope.ARAB_REMOTE,
     icon: '🏢',
-    labelAr: 'السوق العربي والشرق الأوسط فقط',
-    labelEn: 'Arab & MENA Market Only',
+    labelAr: 'عمل عن بُعد (السوق العربي)',
+    labelEn: 'Arab Remote',
   },
   {
-    key: RegionPreference.INTERNATIONAL,
+    key: MarketScope.GLOBAL_REMOTE,
     icon: '🌐',
-    labelAr: 'السوق الدولي وفرص الـ Remote فقط',
-    labelEn: 'International & Global Remote Only',
+    labelAr: 'عمل عن بُعد (دولي / عالمي)',
+    labelEn: 'Global Remote (Worldwide / EMEA)',
+  },
+  {
+    key: MarketScope.LOCAL,
+    icon: '📍',
+    labelAr: 'محلي / داخل بلدي (حضوري / هجين)',
+    labelEn: 'Local / Inside My Country (On-site / Hybrid)',
   },
 ];
 
 /**
- * Builds the inline keyboard for selecting the target job market / region preference.
- * Replaces the default option icon with a checkmark (✅) when selected for a clean UI.
- * Includes "Back / السابق" and "Next / التالي" navigation controls.
+ * Builds the multi-select inline keyboard for selecting target work markets.
+ * Supports toggling Arab Remote, Global Remote, and Local / Inside My Country,
+ * plus Confirm and Back navigation.
  */
 export function buildRegionKeyboard(
-  selectedRegion: RegionPreference = RegionPreference.BOTH,
+  selected: MarketScope[] | RegionPreference = [MarketScope.ARAB_REMOTE, MarketScope.GLOBAL_REMOTE],
   lang: SupportedLanguage = 'ar',
 ): InlineKeyboard {
   const keyboard = new InlineKeyboard();
+  const activeMarkets = Array.isArray(selected)
+    ? selected
+    : deriveMarketsFromRegionPreference(selected);
+  const selectedSet = new Set<MarketScope>(activeMarkets);
 
-  for (const option of REGION_OPTIONS) {
-    const isSelected = selectedRegion === option.key;
+  for (const option of MARKET_OPTIONS) {
+    const isSelected = selectedSet.has(option.key);
     const baseLabel = lang === 'ar' ? option.labelAr : option.labelEn;
     const prefix = isSelected ? '✅' : option.icon;
-    const label = `${prefix} ${baseLabel}`;
-
-    keyboard.text(label, `region_select:${option.key}`).row();
+    keyboard.text(`${prefix} ${baseLabel}`, `market_toggle:${option.key}`).row();
   }
 
-  // Navigation row: Back and Next
   const backLabel = lang === 'ar' ? 'السابق ↩️' : 'Back ↩️';
-  const nextLabel = lang === 'ar' ? 'التالي ⬅️' : 'Next ➡️';
+  const confirmLabel = lang === 'ar' ? 'تأكيد النطاق ✅' : 'Confirm ✅';
 
-  keyboard.text(backLabel, 'region_back').text(nextLabel, 'region_submit');
+  keyboard.text(backLabel, 'region_back').text(confirmLabel, 'region_submit');
 
   return keyboard;
 }

@@ -81,15 +81,25 @@ describe('TASK-35.2: Interactive Summary Review & Transactional Preference Save 
 
   describe('formatSummaryCard', () => {
     it('formats summary card in Arabic with delivery note without fixed hour constraint', () => {
-      const card = formatSummaryCard([Specialization.BACKEND, Specialization.DEVOPS], RegionPreference.BOTH, 'ar');
+      const card = formatSummaryCard(
+        [Specialization.BACKEND, Specialization.DEVOPS],
+        RegionPreference.BOTH,
+        'ar',
+      );
       expect(card).toContain('ملخص إعدادات الـ Pipeline تبعك');
       expect(card).toContain('Backend, DevOps');
       expect(card).toContain('السوق العربي والدولي معاً');
-      expect(card).toContain('رح توصلك تجميعة يومية بأفضل الفرص التقنية المطابقة لمجالك كل مساء ⚡');
+      expect(card).toContain(
+        'رح توصلك تجميعة يومية بأفضل الفرص التقنية المطابقة لمجالك كل مساء ⚡',
+      );
     });
 
     it('formats summary card in English', () => {
-      const card = formatSummaryCard([Specialization.AI_ENGINEER], RegionPreference.INTERNATIONAL, 'en');
+      const card = formatSummaryCard(
+        [Specialization.AI_ENGINEER],
+        RegionPreference.INTERNATIONAL,
+        'en',
+      );
       expect(card).toContain('Review Your DeployMe Pipeline Config');
       expect(card).toContain('AI / ML');
       expect(card).toContain('International & Global Remote Only');
@@ -97,7 +107,11 @@ describe('TASK-35.2: Interactive Summary Review & Transactional Preference Save 
     });
 
     it('formats AI_ENGINEER and compound specializations safely without unescaped underscores that break Telegram Markdown', () => {
-      const card = formatSummaryCard([Specialization.SECURITY, Specialization.AI_ENGINEER], RegionPreference.BOTH, 'ar');
+      const card = formatSummaryCard(
+        [Specialization.SECURITY, Specialization.AI_ENGINEER],
+        RegionPreference.BOTH,
+        'ar',
+      );
       expect(card).not.toMatch(/(?<!\\)AI_ENGINEER/);
       expect(card).toMatch(/AI \/ ML|AI\\_ENGINEER/);
     });
@@ -321,8 +335,10 @@ describe('TASK-35.2: Interactive Summary Review & Transactional Preference Save 
       const replyMarkup = editCall[3]?.reply_markup;
       if (replyMarkup?.inline_keyboard) {
         const flatButtons = replyMarkup.inline_keyboard.flat();
-        const paginationButtons = flatButtons.filter((b: any) =>
-          b.callback_data && (b.callback_data.startsWith('digest:page:') || b.callback_data === 'digest:noop')
+        const paginationButtons = flatButtons.filter(
+          (b: any) =>
+            b.callback_data &&
+            (b.callback_data.startsWith('digest:page:') || b.callback_data === 'digest:noop'),
         );
         expect(paginationButtons).toHaveLength(0);
       }
@@ -345,7 +361,9 @@ describe('TASK-35.2: Interactive Summary Review & Transactional Preference Save 
       });
 
       const mockDigestService = {
-        generateAndDeliverFirstDigest: vi.fn().mockRejectedValue(new Error('DB Connection Timeout')),
+        generateAndDeliverFirstDigest: vi
+          .fn()
+          .mockRejectedValue(new Error('DB Connection Timeout')),
         formatDigestMessage: vi.fn(),
         buildEmptyStateKeyboard: vi.fn(),
         recordDeliveredJobs: vi.fn(),

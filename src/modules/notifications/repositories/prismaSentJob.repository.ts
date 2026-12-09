@@ -1,8 +1,4 @@
-import type {
-  PrismaClient,
-  SentJob as PrismaSentJobRecord,
-  FeedbackType,
-} from '@prisma/client';
+import type { PrismaClient, SentJob as PrismaSentJobRecord, FeedbackType } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.service.js';
 import type {
   ISentJobRepository,
@@ -61,9 +57,17 @@ export class PrismaSentJobRepository implements ISentJobRepository {
     });
   }
 
-  public async getSentJobIdsForUser(userId: string): Promise<Set<string>> {
+  public async getSentJobIdsForUser(
+    userId: string,
+    options?: { sentBefore?: Date },
+  ): Promise<Set<string>> {
+    const where: { userId: string; sentAt?: { lt: Date } } = { userId };
+    if (options?.sentBefore) {
+      where.sentAt = { lt: options.sentBefore };
+    }
+
     const records = await this.db.sentJob.findMany({
-      where: { userId },
+      where,
       select: { jobId: true },
     });
 
@@ -110,6 +114,11 @@ export class PrismaSentJobRepository implements ISentJobRepository {
     return this.db.sentJob.count({
       where: userId ? { userId } : undefined,
     });
+  }
+
+  public async existsAny(): Promise<boolean> {
+    await this.db.sentJob.findFirst({ select: { id: true } });
+    return true;
   }
 
   public async deleteSentHistoryForUser(userId: string): Promise<void> {

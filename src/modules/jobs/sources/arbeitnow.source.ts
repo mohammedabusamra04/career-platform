@@ -2,6 +2,8 @@ import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
 import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
+import { extractDirectAtsUrl, isPaywalledOrMiddlemanUrl } from '../sanitization/urlSanitizer.js';
+import { normalizeLocation } from '../sanitization/locationNormalizer.js';
 import logger from '../../../shared/utils/logger.js';
 
 interface ArbeitnowJobItem {
@@ -64,19 +66,23 @@ export class ArbeitnowJobSource extends BaseJobSource {
         }
 
         const tagsText = Array.isArray(item.tags) ? item.tags.join(' ') : '';
-        const combined = `${item.title} ${item.company_name || ''} ${tagsText} ${item.location || ''}`.toLowerCase();
+        const combined =
+          `${item.title} ${item.company_name || ''} ${tagsText} ${item.location || ''}`.toLowerCase();
 
         return keywords.some((k) => combined.includes(k));
       });
 
-      return filtered.slice(0, 20).map((item) => this.mapToJob(item, effectiveQuery));
+      return filtered
+        .slice(0, 20)
+        .map((item) => this.mapToJob(item, effectiveQuery))
+        .filter((job): job is Job => job !== null);
     } catch (err: unknown) {
       logger.warn(`[ArbeitnowJobSource] Fetch error: ${(err as Error).message}`);
       return [];
     }
   }
 
-  private mapToJob(item: ArbeitnowJobItem, query: JobSearchQuery): Job {
+  private mapToJob(item: ArbeitnowJobItem, query: JobSearchQuery): Job | null {
     const cleanDescription = (item.description || '')
       .replace(/<[^>]*>?/gm, ' ')
       .replace(/\s+/g, ' ')
@@ -92,16 +98,23 @@ export class ArbeitnowJobSource extends BaseJobSource {
     }
     const validPubDate = Number.isNaN(pubDate.getTime()) ? new Date() : pubDate;
     const isRemote = Boolean(item.remote);
-    const jobUrl = item.url || 'https://www.arbeitnow.com';
+    const listingUrl = item.url || 'https://www.arbeitnow.com';
+    const directAtsUrl = extractDirectAtsUrl(item.description || '');
+    const applicationUrl = directAtsUrl || listingUrl;
+    if (isPaywalledOrMiddlemanUrl(applicationUrl)) {
+      return null;
+    }
+
+    const loc = normalizeLocation(item.location, isRemote);
 
     return {
       title: item.title || query.jobTitle,
       company: item.company_name || 'Arbeitnow Employer',
       source: JobSourceType.ARBEITNOW,
-      applicationUrl: jobUrl,
-      url: jobUrl,
+      applicationUrl,
+      url: listingUrl,
       location: item.location || (isRemote ? 'Remote (Worldwide)' : 'Europe'),
-      country: undefined,
+      country: loc.country,
       remote: isRemote,
       workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.HYBRID,
       experienceLevel: ExperienceLevel.UNKNOWN,

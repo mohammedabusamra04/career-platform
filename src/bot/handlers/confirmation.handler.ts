@@ -4,10 +4,12 @@ import type { BotContext } from '../context.js';
 import type { IUserRepository } from '../../modules/users/repositories/user.repository.interface.js';
 import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
-import { PrismaUserPreferenceRepository } from '../../modules/preferences/repositories/prismaUserPreference.repository.js';
+import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
 import {
   RegionPreference,
   Specialization,
+  formatMarketScopeSummary,
+  type MarketScope,
 } from '../../modules/preferences/preference.taxonomy.js';
 import {
   buildSpecializationKeyboard,
@@ -15,6 +17,7 @@ import {
 } from '../keyboards/specialization.keyboard.js';
 import { buildDigestPaginationKeyboard } from '../keyboards/digestPagination.keyboard.js';
 import { escapeTelegramMarkdown } from '../../modules/notifications/telegram/digestCard.formatter.js';
+import { formatExperienceDisplay } from './settingsDashboard.formatter.js';
 import { getWelcomeMessage } from './start.handler.js';
 import type { SupportedLanguage } from '../session.js';
 import {
@@ -30,7 +33,7 @@ export interface ConfirmationHandlerDependencies {
 }
 
 const defaultUserRepository = new PrismaUserRepository();
-const defaultPreferenceRepository = new PrismaUserPreferenceRepository();
+const defaultPreferenceRepository: IUserPreferenceRepository = cachedUserPreferenceRepository;
 const defaultFirstDigestService = firstDigestService;
 
 const REGION_LABELS = {
@@ -56,36 +59,24 @@ export function formatSpecializationDisplay(spec: Specialization | string): stri
   return escapeTelegramMarkdown(String(spec));
 }
 
-function formatExperienceDisplay(level?: string | null, lang: SupportedLanguage = 'ar'): string {
-  const norm = level ? level.toUpperCase() : 'ALL';
-  const isAr = lang === 'ar';
-  switch (norm) {
-    case 'JUNIOR':
-      return isAr ? 'مستوى مبتدئ (Junior)' : 'Junior / Entry-Level';
-    case 'MID':
-      return isAr ? 'مستوى متوسط (Mid-Level)' : 'Mid-Level';
-    case 'SENIOR':
-      return isAr ? 'مستوى متقدم / خبير (Senior)' : 'Senior / Lead';
-    default:
-      return isAr ? 'الكل (مفتوح للجميع)' : 'Open to All Levels';
-  }
-}
-
 export function formatSummaryCard(
   specializations: Specialization[],
   region: RegionPreference,
   lang: SupportedLanguage = 'ar',
   experienceLevel?: string | null,
+  marketOptions?: { targetMarkets?: MarketScope[]; targetCountry?: string | null },
 ): string {
   const specsList =
     specializations.length > 0
       ? specializations.map(formatSpecializationDisplay).join(', ')
       : 'None';
-  const regionLabel = escapeTelegramMarkdown(
-    REGION_LABELS[region]
-      ? REGION_LABELS[region][lang]
-      : REGION_LABELS[RegionPreference.BOTH][lang],
-  );
+  const rawMarketText =
+    marketOptions?.targetMarkets && marketOptions.targetMarkets.length > 0
+      ? formatMarketScopeSummary(marketOptions.targetMarkets, marketOptions.targetCountry, lang)
+      : REGION_LABELS[region]
+        ? REGION_LABELS[region][lang]
+        : REGION_LABELS[RegionPreference.BOTH][lang];
+  const regionLabel = escapeTelegramMarkdown(rawMarketText);
   const expLabel = escapeTelegramMarkdown(formatExperienceDisplay(experienceLevel, lang));
 
   if (lang === 'en') {
@@ -143,10 +134,14 @@ export function registerConfirmationHandler(
           username: ctx.from?.username || null,
         });
       }
-      if (user.status && user.status !== UserStatus.ACTIVE && typeof userRepo.updateStatusById === 'function') {
+      if (
+        user.status &&
+        user.status !== UserStatus.ACTIVE &&
+        typeof userRepo.updateStatusById === 'function'
+      ) {
         await userRepo.updateStatusById(user.id, UserStatus.ACTIVE);
       }
-      
+
       // 2. Transactionally save preferences (preserving any configured experience level)
       const existingPrefs = await prefRepo.findByUserId(user.id);
       const rawExp =
@@ -156,9 +151,20 @@ export function registerConfirmationHandler(
         undefined;
       const experienceLevel = rawExp && rawExp !== 'ALL' ? rawExp : undefined;
 
+      const selectedMarkets = ctx.session?.selectedMarkets;
+      const selectedCountry = ctx.session?.selectedCountry;
+      const marketPayload =
+        selectedMarkets && selectedMarkets.length > 0
+          ? {
+              targetMarkets: selectedMarkets,
+              targetCountry: selectedCountry ?? null,
+            }
+          : {};
+
       await prefRepo.savePreferences(user.id, {
         specializations,
         regionPreference,
+        ...marketPayload,
         experienceLevel: experienceLevel as any,
       });
 
@@ -208,6 +214,7 @@ export function registerConfirmationHandler(
         const digest = await digestService.generateAndDeliverFirstDigest(user.id, {
           specializations,
           regionPreference,
+          ...marketPayload,
           experienceLevel,
         });
 
@@ -234,7 +241,9 @@ export function registerConfirmationHandler(
           }
         }
       } catch (digestErr: unknown) {
-        logger.error(`[ConfirmationHandler] First digest delivery error: ${(digestErr as Error).message}`);
+        logger.error(
+          `[ConfirmationHandler] First digest delivery error: ${(digestErr as Error).message}`,
+        );
 
         // Fallback: update placeholder so user is not stuck on "Searching..."
         if (searchingMsg && searchingMsg.message_id && ctx.chat) {
@@ -246,7 +255,9 @@ export function registerConfirmationHandler(
           try {
             await ctx.api.editMessageText(ctx.chat.id, searchingMsg.message_id, fallbackText);
           } catch (fallbackErr: unknown) {
-            logger.warn(`[ConfirmationHandler] Secondary fallback edit error: ${(fallbackErr as Error).message}`);
+            logger.warn(
+              `[ConfirmationHandler] Secondary fallback edit error: ${(fallbackErr as Error).message}`,
+            );
           }
         }
       }

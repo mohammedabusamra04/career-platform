@@ -10,6 +10,12 @@ import {
   BaytJobSource,
   WuzzufJobSource,
   ForasnaJobSource,
+  For9aJobSource,
+  AkhtabootJobSource,
+  GulfTalentJobSource,
+  JobMatchPalestineJobSource,
+  GreenhouseJobSource,
+  LeverJobSource,
   AdzunaJobSource,
   JoobleJobSource,
   LinkedinJobSource,
@@ -93,7 +99,9 @@ async function testSingleSource(config: SourceTestConfig): Promise<void> {
           }
         }
       } catch (diagErr) {
-        console.log(`   🔍 Raw Fetch Error: ${diagErr instanceof Error ? diagErr.message : String(diagErr)}`);
+        console.log(
+          `   🔍 Raw Fetch Error: ${diagErr instanceof Error ? diagErr.message : String(diagErr)}`,
+        );
       }
     }
   } catch (error) {
@@ -156,6 +164,42 @@ async function main(): Promise<void> {
     {
       name: 'Forasna (Regional Scraper)',
       source: new ForasnaJobSource(),
+      requiresKey: false,
+      keyConfigured: true,
+    },
+    {
+      name: 'For9a (Regional Scraper)',
+      source: new For9aJobSource(),
+      requiresKey: false,
+      keyConfigured: true,
+    },
+    {
+      name: 'Akhtaboot (Regional Scraper)',
+      source: new AkhtabootJobSource(),
+      requiresKey: false,
+      keyConfigured: true,
+    },
+    {
+      name: 'GulfTalent (Regional Scraper)',
+      source: new GulfTalentJobSource(),
+      requiresKey: false,
+      keyConfigured: true,
+    },
+    {
+      name: 'JobMatch Palestine (Regional Scraper/API)',
+      source: new JobMatchPalestineJobSource(),
+      requiresKey: false,
+      keyConfigured: true,
+    },
+    {
+      name: 'Greenhouse ATS (Public Boards API)',
+      source: new GreenhouseJobSource(),
+      requiresKey: false,
+      keyConfigured: true,
+    },
+    {
+      name: 'Lever ATS (Public Postings API)',
+      source: new LeverJobSource(),
       requiresKey: false,
       keyConfigured: true,
     },

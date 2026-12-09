@@ -90,13 +90,17 @@ export class TransparentExplanationBuilder {
     }
 
     // 2. Experience Level explanation
-    if (breakdown.levelScore === 15) {
+    if (breakdown.levelScore >= 15) {
       reasons.push(`💻 مستوى الخبرة مفصّل على بروفايلك`);
     } else if (breakdown.levelScore === 10) {
       const jobLevel = context?.job?.experienceLevel;
       if (jobLevel && jobLevel.toUpperCase() !== 'UNKNOWN') {
         reasons.push(`💻 مستوى الخبرة المطلوب: ${formatExperienceLevel(jobLevel, 'ar')}`);
-      } else if (!context?.preferences?.experienceLevel || context?.preferences?.experienceLevel === 'ANY' || context?.preferences?.experienceLevel === 'ALL') {
+      } else if (
+        !context?.preferences?.experienceLevel ||
+        context?.preferences?.experienceLevel === 'ANY' ||
+        context?.preferences?.experienceLevel === 'ALL'
+      ) {
         reasons.push(`💻 مفتوحة لكل مستويات الخبرة`);
       } else {
         reasons.push(`💻 مستوى الخبرة مرن وغير مقيد`);
@@ -120,7 +124,9 @@ export class TransparentExplanationBuilder {
       reasons.push(`⚡ فرصة جديدة — لسه نازلة اليوم`);
     } else if (breakdown.freshnessScore >= 7) {
       const days = 10 - breakdown.freshnessScore;
-      reasons.push(`⏱️ نازلة قريب (منذ ${days} ${days === 1 ? 'يوم' : days === 2 ? 'يومين' : 'أيام'})`);
+      reasons.push(
+        `⏱️ نازلة قريب (منذ ${days} ${days === 1 ? 'يوم' : days === 2 ? 'يومين' : 'أيام'})`,
+      );
     } else if (breakdown.freshnessScore > 0) {
       const days = 10 - breakdown.freshnessScore;
       reasons.push(`📅 نازلة من ${days} أيام`);
@@ -151,8 +157,7 @@ export class TransparentExplanationBuilder {
       const userSpecs = context?.preferences?.specializations || [];
       const jobPrimary = context?.job?.primarySpecialization || context?.job?.specialization;
       const matchedSpec =
-        userSpecs.find((s) => s.toUpperCase() === (jobPrimary || '').toUpperCase()) ||
-        userSpecs[0];
+        userSpecs.find((s) => s.toUpperCase() === (jobPrimary || '').toUpperCase()) || userSpecs[0];
       const specLabel = matchedSpec
         ? SPECIALIZATION_ENGLISH_NAMES[matchedSpec as Specialization] || matchedSpec
         : '';
@@ -166,7 +171,7 @@ export class TransparentExplanationBuilder {
     }
 
     // 2. Experience Level explanation
-    if (breakdown.levelScore === 15) {
+    if (breakdown.levelScore >= 15) {
       reasons.push(`💻 Seniority level matches your profile`);
     } else if (breakdown.levelScore === 10) {
       const jobLevel = context?.job?.experienceLevel;
@@ -220,10 +225,16 @@ export class TransparentExplanationBuilder {
 
     const badge =
       result.score >= 80
-        ? language === 'en' ? '🎯 High Stack Fit' : '🎯 تطابق قوي مع الـ Stack'
+        ? language === 'en'
+          ? '🎯 High Stack Fit'
+          : '🎯 تطابق قوي مع الـ Stack'
         : result.score >= 65
-          ? language === 'en' ? '⚡ Solid Match' : '⚡ تطابق جيد مع الـ Stack'
-          : language === 'en' ? '🌱 Partial Match' : '🌱 تطابق مبدئي مع الـ Stack';
+          ? language === 'en'
+            ? '⚡ Solid Match'
+            : '⚡ تطابق جيد مع الـ Stack'
+          : language === 'en'
+            ? '🌱 Partial Match'
+            : '🌱 تطابق مبدئي مع الـ Stack';
 
     const header = `*${badge}*`;
     if (reasons.length === 0) {
@@ -248,10 +259,16 @@ export class TransparentExplanationBuilder {
 
     const badge =
       result.score >= 80
-        ? language === 'en' ? 'High Fit' : 'تطابق قوي'
+        ? language === 'en'
+          ? 'High Fit'
+          : 'تطابق قوي'
         : result.score >= 65
-          ? language === 'en' ? 'Solid Match' : 'تطابق جيد'
-          : language === 'en' ? 'Partial Match' : 'تطابق مبدئي';
+          ? language === 'en'
+            ? 'Solid Match'
+            : 'تطابق جيد'
+          : language === 'en'
+            ? 'Partial Match'
+            : 'تطابق مبدئي';
 
     return `[${badge}] ${topReason}`;
   }

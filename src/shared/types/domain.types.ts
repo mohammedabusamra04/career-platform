@@ -35,6 +35,13 @@ export const RegionPreference = {
 } as const;
 export type RegionPreference = (typeof RegionPreference)[keyof typeof RegionPreference];
 
+export const MarketScope = {
+  ARAB_REMOTE: 'ARAB_REMOTE',
+  GLOBAL_REMOTE: 'GLOBAL_REMOTE',
+  LOCAL: 'LOCAL',
+} as const;
+export type MarketScope = (typeof MarketScope)[keyof typeof MarketScope];
+
 export const RemoteScope = {
   WORLDWIDE: 'WORLDWIDE',
   REGION: 'REGION',
@@ -67,6 +74,7 @@ export const FeedbackType = {
 export type FeedbackType = (typeof FeedbackType)[keyof typeof FeedbackType];
 
 export const ExperienceLevel = {
+  INTERN: 'INTERN',
   JUNIOR: 'JUNIOR',
   MID: 'MID',
   SENIOR: 'SENIOR',

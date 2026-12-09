@@ -20,6 +20,7 @@ export const EXACT_CALLBACK_WHITELIST = new Set([
   'preferences:update',
   'region_back',
   'region_submit',
+  'country_back',
   'exp_step_back',
   'exp_step_submit',
   'settings_edit_specs',
@@ -46,9 +47,12 @@ export const PARAMETERIZED_CALLBACK_PATTERNS = [
   /^work-type:([a-zA-Z0-9_-]+)$/,
   /^experience:([a-zA-Z0-9_-]+)$/,
   /^region_select:(ARAB|INTERNATIONAL|BOTH)$/,
-  /^exp_step_select:(JUNIOR|MID|SENIOR|ALL)$/,
+  /^market_toggle:(ARAB_REMOTE|GLOBAL_REMOTE|LOCAL)$/,
+  /^country_select:([A-Z]{2})$/,
+  /^country_page:([1-9][0-9]*)$/,
+  /^exp_step_select:(INTERN|JUNIOR|MID|SENIOR|ALL)$/,
   /^spec_toggle:([a-zA-Z0-9_-]+)$/,
-  /^settings_exp:(JUNIOR|MID|SENIOR|ALL)$/,
+  /^settings_exp:(INTERN|JUNIOR|MID|SENIOR|ALL)$/,
 ];
 
 /**
@@ -112,7 +116,9 @@ export async function callbackValidationMiddleware(
         text: toastMessage,
       });
     } catch (err: unknown) {
-      logger.warn(`[CallbackValidation] Failed answering invalid callback query: ${(err as Error).message}`);
+      logger.warn(
+        `[CallbackValidation] Failed answering invalid callback query: ${(err as Error).message}`,
+      );
     }
 
     // Halt processing: do not invoke next handler for invalid payloads
@@ -121,4 +127,3 @@ export async function callbackValidationMiddleware(
 
   return next();
 }
-

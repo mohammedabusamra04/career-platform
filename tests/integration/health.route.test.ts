@@ -1,18 +1,20 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { Request, Response } from 'express';
 import app, { getHealthTelemetry } from '../../src/app.js';
-import { prisma } from '../../src/shared/database/prisma.service.js';
 import {
   jobCollectionService,
   jobSourceManager,
   jobPipelineService,
   jobNotificationScheduler,
   scheduledDigestRunner,
+  databaseHealth,
+  deliverySlotRepository,
+  userRepository,
 } from '../../src/config/services.js';
 import redisClient from '../../src/config/redis.js';
 
-vi.mock('../../src/shared/database/prisma.service.js', () => ({
-  prisma: {
+vi.mock('../../src/config/services.js', () => ({
+  databaseHealth: {
     ping: vi.fn(),
     getPoolMetrics: vi.fn(),
     getHealthSnapshot: vi.fn().mockReturnValue({
@@ -25,13 +27,13 @@ vi.mock('../../src/shared/database/prisma.service.js', () => ({
       },
     }),
     setHealthSnapshot: vi.fn(),
-    deliverySlot: {
-      findFirst: vi.fn(),
-    },
   },
-}));
-
-vi.mock('../../src/config/services.js', () => ({
+  deliverySlotRepository: {
+    findLatestSlot: vi.fn(),
+  },
+  userRepository: {
+    getSubscribersHealthSummary: vi.fn().mockResolvedValue(null),
+  },
   jobCollectionService: {
     executeCollectionCycle: vi.fn(),
     getLastStats: vi.fn(),
@@ -87,8 +89,8 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
 
   it('returns complete JSON telemetry object with database connectivity, connection pool stats, and last digest slot (Acceptance Criteria & Test Spec)', async () => {
     // 1. Mock DB ping and live connection pool stats
-    vi.mocked(prisma.ping).mockResolvedValueOnce(true);
-    vi.mocked(prisma.getPoolMetrics).mockResolvedValueOnce({
+    vi.mocked(databaseHealth.ping).mockResolvedValueOnce(true);
+    vi.mocked(databaseHealth.getPoolMetrics).mockResolvedValueOnce({
       total: 8,
       active: 3,
       idle: 5,
@@ -109,17 +111,19 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
     };
     vi.mocked(jobCollectionService.getLastStats).mockReturnValue(mockCollectionStats);
 
-    // 3. Mock database last delivery slot
+    // 3. Mock database last delivery slot via repository
     const mockDeliverySlot = {
+      id: 'slot-1',
       slotKey: 'digest:2026-11-19:2100',
-      status: 'SENT',
+      scheduledTime: new Date('2026-11-19T19:00:00.000Z'),
+      status: 'SENT' as const,
       totalRecipients: 100,
       sentCount: 98,
       failedCount: 2,
       startedAt: new Date('2026-11-19T19:00:00.000Z'),
       completedAt: new Date('2026-11-19T19:00:05.000Z'),
     };
-    vi.mocked(prisma.deliverySlot.findFirst).mockResolvedValueOnce(mockDeliverySlot as any);
+    vi.mocked(deliverySlotRepository.findLatestSlot!).mockResolvedValueOnce(mockDeliverySlot);
 
     // Execute health check telemetry gatherer
     const telemetry = await getHealthTelemetry();
@@ -154,8 +158,8 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
   });
 
   it('marks status as UNHEALTHY when PostgreSQL database connection fails', async () => {
-    vi.mocked(prisma.ping).mockResolvedValueOnce(false);
-    vi.mocked(prisma.deliverySlot.findFirst).mockResolvedValueOnce(null);
+    vi.mocked(databaseHealth.ping).mockResolvedValueOnce(false);
+    vi.mocked(deliverySlotRepository.findLatestSlot!).mockResolvedValueOnce(null);
 
     const telemetry = await getHealthTelemetry();
 
@@ -166,14 +170,14 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
   });
 
   it('reports DEGRADED when database is connected but overall source health is DEGRADED (minority source failure)', async () => {
-    vi.mocked(prisma.ping).mockResolvedValueOnce(true);
-    vi.mocked(prisma.getPoolMetrics).mockResolvedValueOnce({
+    vi.mocked(databaseHealth.ping).mockResolvedValueOnce(true);
+    vi.mocked(databaseHealth.getPoolMetrics).mockResolvedValueOnce({
       total: 8,
       active: 2,
       idle: 6,
       maxPoolSize: 20,
     });
-    vi.mocked(prisma.deliverySlot.findFirst).mockResolvedValueOnce(null);
+    vi.mocked(deliverySlotRepository.findLatestSlot!).mockResolvedValueOnce(null);
     vi.mocked(jobSourceManager.getOverallHealth).mockReturnValueOnce('DEGRADED');
 
     const telemetry = await getHealthTelemetry();
@@ -185,14 +189,14 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
   });
 
   it('falls back gracefully to scheduled runner status when no slot is recorded in database', async () => {
-    vi.mocked(prisma.ping).mockResolvedValueOnce(true);
-    vi.mocked(prisma.getPoolMetrics).mockResolvedValueOnce({
+    vi.mocked(databaseHealth.ping).mockResolvedValueOnce(true);
+    vi.mocked(databaseHealth.getPoolMetrics).mockResolvedValueOnce({
       total: 1,
       active: 1,
       idle: 0,
       maxPoolSize: 20,
     });
-    vi.mocked(prisma.deliverySlot.findFirst).mockResolvedValueOnce(null);
+    vi.mocked(deliverySlotRepository.findLatestSlot!).mockResolvedValueOnce(null);
 
     const telemetry = await getHealthTelemetry();
 
@@ -204,8 +208,10 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
   });
 
   it('handles database exceptions safely without throwing or leaving empty catch', async () => {
-    vi.mocked(prisma.ping).mockRejectedValueOnce(new Error('PostgreSQL socket error'));
-    vi.mocked(prisma.deliverySlot.findFirst).mockRejectedValueOnce(new Error('Query timeout'));
+    vi.mocked(databaseHealth.ping).mockRejectedValueOnce(new Error('PostgreSQL socket error'));
+    vi.mocked(deliverySlotRepository.findLatestSlot!).mockRejectedValueOnce(
+      new Error('Query timeout'),
+    );
     vi.mocked(scheduledDigestRunner.getStatus).mockReturnValueOnce({
       isRunning: false,
       lastExecutedSlotKey: null,
@@ -225,14 +231,15 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
   });
 
   it('verifies GET /health endpoint handler returns HTTP 200 with formatted data response', async () => {
-    vi.mocked(prisma.ping).mockResolvedValueOnce(true);
-    vi.mocked(prisma.getPoolMetrics).mockResolvedValueOnce({
+    vi.mocked(databaseHealth.ping).mockResolvedValueOnce(true);
+    vi.mocked(databaseHealth.getPoolMetrics).mockResolvedValueOnce({
       total: 4,
       active: 1,
       idle: 3,
       maxPoolSize: 20,
     });
-    vi.mocked(prisma.deliverySlot.findFirst).mockResolvedValueOnce(null);
+    vi.mocked(deliverySlotRepository.findLatestSlot!).mockResolvedValueOnce(null);
+    vi.mocked(userRepository.getSubscribersHealthSummary!).mockResolvedValueOnce(null as any);
 
     const mockReq = {
       method: 'GET',
@@ -265,6 +272,10 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
               idle: 3,
             }),
           }),
+          memory: {
+            rssMb: expect.any(Number),
+            heapUsedMb: expect.any(Number),
+          },
         }),
       }),
     );

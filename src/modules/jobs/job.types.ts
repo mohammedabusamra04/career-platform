@@ -1,4 +1,5 @@
 import { WorkType, ExperienceLevel } from '../../shared/types/job.js';
+import type { RemoteScope } from '../../shared/types/domain.types.js';
 
 export enum JobSourceType {
   ARBEITNOW = 'arbeitnow',
@@ -16,7 +17,15 @@ export enum JobSourceType {
   REMOTIVE = 'remotive',
   WUZZUF = 'wuzzuf',
   FORASNA = 'forasna',
+  FOR9A = 'for9a',
+  AKHTABOOT = 'akhtaboot',
+  GULF_TALENT = 'gulftalent',
+  JOBMATCH_PALESTINE = 'jobmatch_palestine',
+  GREENHOUSE = 'greenhouse',
+  LEVER = 'lever',
+  ASHBY = 'ashby',
   LINKEDIN = 'linkedin',
+  GOOGLE_ALERTS = 'google_alerts',
   OTHER = 'other',
 }
 
@@ -30,6 +39,7 @@ export interface Job {
   location?: string;
   country?: string;
   remote?: boolean;
+  remoteScope?: RemoteScope;
 
   workType?: WorkType;
   experienceLevel?: ExperienceLevel;

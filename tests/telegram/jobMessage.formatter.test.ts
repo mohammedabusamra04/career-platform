@@ -17,11 +17,14 @@ describe('formatJobMessage', () => {
   };
 
   it('should format message with title, company, location, source, and qualitative match tone in Arabic without numeric percentage', () => {
-    const formatted = formatJobMessage({
-      job: dummyJob,
-      score: 92,
-      reason: 'Great match',
-    }, 'ar');
+    const formatted = formatJobMessage(
+      {
+        job: dummyJob,
+        score: 92,
+        reason: 'Great match',
+      },
+      'ar',
+    );
 
     expect(formatted).toContain('💻 Senior Backend Engineer');
     expect(formatted).toContain('🏢 الشركة: Stripe');
@@ -32,11 +35,14 @@ describe('formatJobMessage', () => {
   });
 
   it('should format message with title, company, location, source, and qualitative match tone in English without numeric percentage', () => {
-    const formatted = formatJobMessage({
-      job: dummyJob,
-      score: 92,
-      reason: 'Great match',
-    }, 'en');
+    const formatted = formatJobMessage(
+      {
+        job: dummyJob,
+        score: 92,
+        reason: 'Great match',
+      },
+      'en',
+    );
 
     expect(formatted).toContain('💻 Senior Backend Engineer');
     expect(formatted).toContain('🏢 Company: Stripe');

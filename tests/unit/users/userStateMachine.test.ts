@@ -60,64 +60,43 @@ describe('User Lifecycle State Machine', () => {
 
     it('returns true for ACTIVE users', () => {
       expect(
-        isUserEligibleForDigest(
-          { status: UserStatus.ACTIVE, pausedUntil: null },
-          fixedNow,
-        ),
+        isUserEligibleForDigest({ status: UserStatus.ACTIVE, pausedUntil: null }, fixedNow),
       ).toBe(true);
     });
 
     it('returns false for BLOCKED users', () => {
       expect(
-        isUserEligibleForDigest(
-          { status: UserStatus.BLOCKED, pausedUntil: null },
-          fixedNow,
-        ),
+        isUserEligibleForDigest({ status: UserStatus.BLOCKED, pausedUntil: null }, fixedNow),
       ).toBe(false);
     });
 
     it('returns false for DELETED users', () => {
       expect(
-        isUserEligibleForDigest(
-          { status: UserStatus.DELETED, pausedUntil: null },
-          fixedNow,
-        ),
+        isUserEligibleForDigest({ status: UserStatus.DELETED, pausedUntil: null }, fixedNow),
       ).toBe(false);
     });
 
     it('returns false for PAUSED user when pausedUntil is null (indefinite pause)', () => {
       expect(
-        isUserEligibleForDigest(
-          { status: UserStatus.PAUSED, pausedUntil: null },
-          fixedNow,
-        ),
+        isUserEligibleForDigest({ status: UserStatus.PAUSED, pausedUntil: null }, fixedNow),
       ).toBe(false);
     });
 
     it('returns false for PAUSED user when pausedUntil is in the future', () => {
       const futureDate = new Date('2026-10-25T14:00:00Z');
       expect(
-        isUserEligibleForDigest(
-          { status: UserStatus.PAUSED, pausedUntil: futureDate },
-          fixedNow,
-        ),
+        isUserEligibleForDigest({ status: UserStatus.PAUSED, pausedUntil: futureDate }, fixedNow),
       ).toBe(false);
     });
 
     it('returns true for PAUSED user when pausedUntil has elapsed (in the past or now)', () => {
       const pastDate = new Date('2026-10-25T10:00:00Z');
       expect(
-        isUserEligibleForDigest(
-          { status: UserStatus.PAUSED, pausedUntil: pastDate },
-          fixedNow,
-        ),
+        isUserEligibleForDigest({ status: UserStatus.PAUSED, pausedUntil: pastDate }, fixedNow),
       ).toBe(true);
 
       expect(
-        isUserEligibleForDigest(
-          { status: UserStatus.PAUSED, pausedUntil: fixedNow },
-          fixedNow,
-        ),
+        isUserEligibleForDigest({ status: UserStatus.PAUSED, pausedUntil: fixedNow }, fixedNow),
       ).toBe(true);
     });
   });

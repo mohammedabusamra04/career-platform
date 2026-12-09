@@ -101,7 +101,8 @@ export class FirecrawlLinkedInSource extends BaseJobSource {
     const title = item.title?.trim() || query.jobTitle;
     const company = item.company?.trim() || 'LinkedIn Employer';
     const location = item.location?.trim() || query.location || 'Worldwide';
-    const link = item.url && item.url.startsWith('http') ? item.url : 'https://www.linkedin.com/jobs';
+    const link =
+      item.url && item.url.startsWith('http') ? item.url : 'https://www.linkedin.com/jobs';
 
     const isRemote =
       query.workType === WorkType.REMOTE || /remote|عن بعد/i.test(`${title} ${location}`);

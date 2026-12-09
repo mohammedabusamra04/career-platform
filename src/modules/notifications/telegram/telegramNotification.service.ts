@@ -24,7 +24,6 @@ interface PreparedDigestItem {
   url: string;
 }
 
-
 function formatSourceBadge(source?: string): string {
   switch (source) {
     case 'remotive':
@@ -104,8 +103,7 @@ export class TelegramNotificationService implements NotificationService {
       const safeTitle = escapeTelegramMarkdown(job.title || 'Untitled Role');
       const safeCompany = escapeTelegramMarkdown(job.company || 'Company');
       const rawUrl =
-        (job as { applicationUrl?: string | null; url?: string | null }).applicationUrl ||
-        job.url;
+        (job as { applicationUrl?: string | null; url?: string | null }).applicationUrl || job.url;
       const targetUrl = sanitizeApplicationUrl(rawUrl);
       const tone = escapeTelegramMarkdown(formatMatchTone(score, 'ar'));
 

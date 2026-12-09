@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  ChunkedCursorDispatcher,
-} from '../../src/modules/delivery/chunkedCursor.dispatcher.js';
+import { ChunkedCursorDispatcher } from '../../src/modules/delivery/chunkedCursor.dispatcher.js';
 import { ScheduledDigestRunner } from '../../src/modules/delivery/scheduledDigest.runner.js';
 import { TokenBucketRateLimiter } from '../../src/modules/delivery/tokenBucket.rateLimiter.js';
 import type {
@@ -120,7 +118,9 @@ describe('TASK-41.3: Idempotent State Machine & Crash Recovery (#119)', () => {
       // Simulates DB query: WHERE slotId = ... AND status IN ('PENDING', 'FAILED')
       mockSlotRepo.getPendingDeliveriesChunk.mockImplementation(
         async (_slotId: string, limit: number = 25, cursorId?: string) => {
-          const pending = allDeliveries.filter((d) => d.status === 'PENDING' || d.status === 'FAILED');
+          const pending = allDeliveries.filter(
+            (d) => d.status === 'PENDING' || d.status === 'FAILED',
+          );
           if (!cursorId) {
             return pending.slice(0, limit);
           }

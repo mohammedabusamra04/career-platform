@@ -1,5 +1,6 @@
 import ms from 'ms';
-import type { PrismaClient } from '@prisma/client';
+import type { IUserRepository } from '../users/repositories/user.repository.interface.js';
+import { PrismaUserRepository } from '../users/repositories/prismaUser.repository.js';
 import { Specialization } from '../preferences/preference.taxonomy.js';
 import type { MigrationSubscriberRecord } from './redisPreferenceExtractor.js';
 import logger from '../../shared/utils/logger.js';
@@ -85,22 +86,19 @@ export class MigrationReconciler {
    */
   public static async reconcile(
     redisRecords: MigrationSubscriberRecord[],
-    prisma: PrismaClient,
+    userRepository: IUserRepository = new PrismaUserRepository(),
   ): Promise<MigrationReconciliationReport> {
     const startTime = Date.now();
-    logger.info(`[MigrationReconciler] Starting reconciliation for ${redisRecords.length} subscribers...`);
+    logger.info(
+      `[MigrationReconciler] Starting reconciliation for ${redisRecords.length} subscribers...`,
+    );
 
     const telegramIds = redisRecords.map((r) => r.telegramId);
 
-    // 1. Fetch matching Postgres Users
-    const users = await prisma.user.findMany({
-      where: {
-        telegramId: { in: telegramIds },
-      },
-      include: {
-        preference: true,
-      },
-    });
+    // 1. Fetch matching Postgres Users via IUserRepository
+    const users = userRepository.findUsersWithPreferenceByTelegramIds
+      ? await userRepository.findUsersWithPreferenceByTelegramIds(telegramIds)
+      : [];
 
     const userMap = new Map<string, (typeof users)[0]>();
     for (const u of users) {
@@ -121,16 +119,16 @@ export class MigrationReconciler {
         continue;
       }
 
-      if (!actualUser.preference) {
+      if (actualUser.preferenceHash === null) {
         missingPreferences.push(strId);
         continue;
       }
 
-      if (actualUser.preference.preferenceHash !== expected.preferences.preferenceHash) {
+      if (actualUser.preferenceHash !== expected.preferences.preferenceHash) {
         hashMismatches.push({
           userId: strId,
           expectedHash: expected.preferences.preferenceHash,
-          actualHash: actualUser.preference.preferenceHash,
+          actualHash: actualUser.preferenceHash,
         });
         continue;
       }
@@ -150,7 +148,7 @@ export class MigrationReconciler {
       timestamp: new Date().toISOString(),
       redisSubscriberCount: redisRecords.length,
       postgresUserCount: users.length,
-      postgresPreferenceCount: users.filter((u) => u.preference !== null).length,
+      postgresPreferenceCount: users.filter((u) => u.preferenceHash !== null).length,
       matchingCount,
       missingUsers,
       missingPreferences,
@@ -198,7 +196,9 @@ ${distRows}
   /**
    * Formats a Pre- vs Post-Migration Reconciliation Report into clean Markdown.
    */
-  public static generateMarkdownReconciliationReport(report: MigrationReconciliationReport): string {
+  public static generateMarkdownReconciliationReport(
+    report: MigrationReconciliationReport,
+  ): string {
     return `# V1 to V2 Migration: Reconciliation Report
 
 - **Execution Timestamp:** \`${report.timestamp}\`
@@ -217,4 +217,3 @@ ${distRows}
 `;
   }
 }
-

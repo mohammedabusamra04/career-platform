@@ -48,7 +48,9 @@ describe('Preference Validation & Specialization Taxonomy (TASK-21.2)', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.issues[0].message).toContain('At least 1 specialization must be selected');
+        expect(result.error.issues[0].message).toContain(
+          'At least 1 specialization must be selected',
+        );
       }
 
       expect(() => validateUserPreferences(payload)).toThrow(PreferenceValidationError);
@@ -67,7 +69,9 @@ describe('Preference Validation & Specialization Taxonomy (TASK-21.2)', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.issues[0].message).toContain('At most 3 specializations can be selected');
+        expect(result.error.issues[0].message).toContain(
+          'At most 3 specializations can be selected',
+        );
       }
 
       expect(() => validateUserPreferences(payload)).toThrow(PreferenceValidationError);
@@ -92,11 +96,7 @@ describe('Preference Validation & Specialization Taxonomy (TASK-21.2)', () => {
 
     it('successfully validates 3 specializations', () => {
       const payload = {
-        specializations: [
-          Specialization.BACKEND,
-          Specialization.DATA,
-          Specialization.AI_ENGINEER,
-        ],
+        specializations: [Specialization.BACKEND, Specialization.DATA, Specialization.AI_ENGINEER],
       };
       const validated = validateUserPreferences(payload);
 
@@ -112,7 +112,9 @@ describe('Preference Validation & Specialization Taxonomy (TASK-21.2)', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.issues[0].message).toContain('Duplicate specializations are not allowed');
+        expect(result.error.issues[0].message).toContain(
+          'Duplicate specializations are not allowed',
+        );
       }
     });
 
@@ -134,10 +136,7 @@ describe('Preference Validation & Specialization Taxonomy (TASK-21.2)', () => {
       };
       const validated = validateUserPreferences(payload);
 
-      expect(validated.specializations).toEqual([
-        Specialization.BACKEND,
-        Specialization.FRONTEND,
-      ]);
+      expect(validated.specializations).toEqual([Specialization.BACKEND, Specialization.FRONTEND]);
     });
   });
 

@@ -1,10 +1,12 @@
-import type { PrismaClient } from '@prisma/client';
 import { InlineKeyboard } from 'grammy';
 import ms from 'ms';
-import { prisma } from '../../shared/database/prisma.service.js';
 import { transparentExplanationBuilder } from '../matching/scoreReason.builder.js';
 import type { ScorableJob, ScoringResult } from '../matching/scoring.calculator.js';
-import type { Specialization, RegionPreference } from '../preferences/preference.taxonomy.js';
+import type {
+  MarketScope,
+  RegionPreference,
+  Specialization,
+} from '../preferences/preference.taxonomy.js';
 import {
   type DigestCardJob,
   escapeTelegramMarkdown,
@@ -16,50 +18,25 @@ import {
   type IJobExplorerService,
   type ExplorerJobItem,
 } from '../jobs/jobExplorer.service.js';
+import { mapToScorableJob, type RawDatabaseJob } from '../jobs/explorer/jobExplorer.matcher.js';
+import type { ISentJobRepository } from '../notifications/repositories/sentJob.repository.interface.js';
+import { PrismaSentJobRepository } from '../notifications/repositories/prismaSentJob.repository.js';
 import { JobSourceRegistry } from '../jobs/sources/jobSource.registry.js';
 import logger from '../../shared/utils/logger.js';
 
 export const HISTORICAL_SENT_WINDOW = ms('4h');
 
-export interface RawDatabaseJob {
-  id: string;
-  title: string;
-  company?: string | null;
-  source?: string | null;
-  url?: string | null;
-  applicationUrl?: string | null;
-  location?: string | null;
-  country?: string | null;
-  remoteScope?: string | null;
-  primarySpecialization?: Specialization | string | null;
-  secondarySpecialization?: Specialization | string | null;
-  experienceLevel?: string | null;
-  workType?: string | null;
-  publishedAt?: Date | null;
-}
+export { mapToScorableJob, type RawDatabaseJob };
 
-/**
- * Explicitly maps database job records into strongly-typed ScorableJob models,
- * validating required fields and eliminating unsafe unchecked casts.
- */
-export function mapToScorableJob(job: RawDatabaseJob): ScorableJob {
-  return {
-    id: job.id,
-    title: job.title,
-    company: job.company ?? null,
-    primarySpecialization: (job.primarySpecialization as Specialization) ?? null,
-    secondarySpecialization: (job.secondarySpecialization as Specialization) ?? null,
-    remoteScope: job.remoteScope,
-    country: job.country,
-    location: job.location,
-    workType: job.workType,
-    source: job.source,
-    url: job.url,
-    applicationUrl: job.applicationUrl,
-    experienceLevel: job.experienceLevel,
-    publishedAt: job.publishedAt,
-    publicationDate: job.publishedAt,
-  };
+export type OnDemandJobCollector = (query: {
+  jobTitle: string;
+  experienceLevel?: string;
+}) => Promise<unknown>;
+
+let defaultOnDemandCollector: OnDemandJobCollector | null = null;
+
+export function registerDefaultOnDemandCollector(collector: OnDemandJobCollector): void {
+  defaultOnDemandCollector = collector;
 }
 
 export interface FirstDigestCandidate {
@@ -86,22 +63,31 @@ export interface FirstDigestResult {
   deliveredJobIds: string[];
 }
 
+export interface FirstDigestServiceDependencies {
+  sentJobRepository?: ISentJobRepository;
+  jobExplorer?: IJobExplorerService;
+  linkVerifier?: IJobLinkVerifier;
+  onDemandCollector?: OnDemandJobCollector;
+}
+
 export class FirstDigestService {
+  private readonly sentJobRepo: ISentJobRepository;
+  private readonly linkVerifier: IJobLinkVerifier;
+  private readonly onDemandCollector?: OnDemandJobCollector;
   private jobExplorer?: IJobExplorerService;
 
-  constructor(
-    private readonly db: PrismaClient = prisma,
-    private readonly linkVerifier: IJobLinkVerifier = jobLinkVerifier,
-    jobExplorer?: IJobExplorerService,
-  ) {
-    if (jobExplorer) {
-      this.jobExplorer = jobExplorer;
+  constructor(deps: FirstDigestServiceDependencies = {}) {
+    this.sentJobRepo = deps.sentJobRepository ?? new PrismaSentJobRepository();
+    this.linkVerifier = deps.linkVerifier ?? jobLinkVerifier;
+    this.onDemandCollector = deps.onDemandCollector;
+    if (deps.jobExplorer) {
+      this.jobExplorer = deps.jobExplorer;
     }
   }
 
   private getJobExplorer(): IJobExplorerService {
     if (!this.jobExplorer) {
-      this.jobExplorer = new JobExplorerService(this.db);
+      this.jobExplorer = new JobExplorerService();
     }
     return this.jobExplorer;
   }
@@ -119,6 +105,8 @@ export class FirstDigestService {
     preferences: {
       specializations: Specialization[];
       regionPreference: RegionPreference;
+      targetMarkets?: MarketScope[];
+      targetCountry?: string | null;
       experienceLevel?: string | null;
       workType?: string | null;
       preferenceHash?: string;
@@ -128,23 +116,28 @@ export class FirstDigestService {
     const startTime = Date.now();
 
     // 1. Fetch candidate jobs via JobExplorerService (single source of truth for querying & DB-level regional/cutoff filters)
+    // Pass excludeSentJobs: false so sent-job filtering happens once below without a duplicate DB round-trip.
     let explorerResult = await this.getJobExplorer().getJobsForUser(userId, {
       pageSize: 50,
       sort: 'BEST_MATCH',
+      excludeSentJobs: false,
       preferences,
     });
 
     // If shared pool currently has 0 active jobs for this stack (e.g. fresh environment or first subscriber),
     // trigger an on-demand collection from configured sources so user receives matches immediately!
-    if ((!explorerResult.jobs || explorerResult.jobs.length === 0) && process.env.NODE_ENV !== 'test') {
+    if (
+      (!explorerResult.jobs || explorerResult.jobs.length === 0) &&
+      process.env.NODE_ENV !== 'test'
+    ) {
       try {
-        const { jobCollectionService } = await import('../../config/services.js');
-        if (jobCollectionService) {
+        const collector = this.onDemandCollector ?? defaultOnDemandCollector;
+        if (collector) {
           logger.info(
             `[FirstDigestService] Database pool has 0 active jobs for [${preferences.specializations.join(', ')}]. Triggering immediate on-demand collection...`,
           );
-          await jobCollectionService.collectJobs({
-            jobTitle: preferences.specializations[0],
+          await collector({
+            jobTitle: preferences.specializations[0] || '',
             experienceLevel: (preferences.experienceLevel as any) || undefined,
           });
 
@@ -152,11 +145,15 @@ export class FirstDigestService {
           explorerResult = await this.getJobExplorer().getJobsForUser(userId, {
             pageSize: 50,
             sort: 'BEST_MATCH',
+            bypassCache: true,
+            excludeSentJobs: false,
             preferences,
           });
         }
       } catch (err: unknown) {
-        logger.warn(`[FirstDigestService] On-demand fallback collection failed: ${(err as Error).message}`);
+        logger.warn(
+          `[FirstDigestService] On-demand fallback collection failed: ${(err as Error).message}`,
+        );
       }
     }
 
@@ -172,12 +169,7 @@ export class FirstDigestService {
     }
 
     // 2. Fetch user's existing sent jobs (if any)
-    const existingSent =
-      (await this.db.sentJob?.findMany?.({
-        where: { userId },
-        select: { jobId: true },
-      })) || [];
-    const sentJobIds = new Set(existingSent.map((s) => s.jobId));
+    const sentJobIds = await this.sentJobRepo.getSentJobIdsForUser(userId);
     const freshJobs = explorerResult.jobs.filter((j) => !sentJobIds.has(j.id));
 
     if (freshJobs.length === 0) {
@@ -228,7 +220,8 @@ export class FirstDigestService {
     );
 
     const candidates: FirstDigestCandidate[] = validPageJobs.map((item) => {
-      const rawJob: ExplorerJobItem = 'id' in item && item.id ? (item as ExplorerJobItem) : (item as any).job;
+      const rawJob: ExplorerJobItem =
+        'id' in item && item.id ? (item as ExplorerJobItem) : (item as any).job;
       const explanationContext = {
         job: rawJob as ScorableJob,
         preferences: {
@@ -302,13 +295,12 @@ export class FirstDigestService {
   public async recordDeliveredJobs(userId: string, jobIds: string[]): Promise<void> {
     if (jobIds.length === 0) return;
 
-    await this.db.sentJob.createMany({
-      data: jobIds.map((jobId) => ({
+    await this.sentJobRepo.recordBatchSent(
+      jobIds.map((jobId) => ({
         userId,
         jobId,
       })),
-      skipDuplicates: true,
-    });
+    );
   }
 
   /**
@@ -319,6 +311,7 @@ export class FirstDigestService {
     const explorerResult = await this.getJobExplorer().getJobsForUser(userId, {
       pageSize: 20,
       sort: 'BEST_MATCH',
+      excludeSentJobs: false,
     });
 
     if (!explorerResult.jobs || explorerResult.jobs.length === 0) {
@@ -327,14 +320,9 @@ export class FirstDigestService {
 
     // Exclude jobs sent in previous cycles while retaining current session jobs
     const cutoffDate = new Date(Date.now() - HISTORICAL_SENT_WINDOW);
-    const historicalSent = await this.db.sentJob.findMany({
-      where: {
-        userId,
-        sentAt: { lt: cutoffDate },
-      },
-      select: { jobId: true },
+    const historicalSentIds = await this.sentJobRepo.getSentJobIdsForUser(userId, {
+      sentBefore: cutoffDate,
     });
-    const historicalSentIds = new Set(historicalSent.map((s) => s.jobId));
 
     const personalized = explorerResult.jobs
       .filter((j) => !historicalSentIds.has(j.id))

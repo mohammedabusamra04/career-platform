@@ -2,7 +2,9 @@ import type { RemoteScope, WorkType } from '../../shared/types/domain.types.js';
 import {
   Specialization,
   RegionPreference,
+  type MarketScope,
 } from '../preferences/preference.taxonomy.js';
+import { isMultiSelectMarketCompatible } from './marketFilter.evaluator.js';
 
 export const ARAB_COUNTRY_CODES = new Set<string>([
   'EG', // Egypt
@@ -41,6 +43,10 @@ export const ARAB_SOURCES = new Set<string>([
   'souq',
   'naukrigulf',
   'narigulf',
+  'for9a',
+  'akhtaboot',
+  'gulftalent',
+  'jobmatch_palestine',
 ]);
 
 const ARAB_REGION_REGEX =
@@ -58,6 +64,7 @@ export interface FilterableJob {
   country?: string | null;
   location?: string | null;
   workType?: WorkType | string | null;
+  remote?: boolean | null;
   source?: string | null;
   experienceLevel?: string | null;
 }
@@ -65,6 +72,8 @@ export interface FilterableJob {
 export interface CandidatePreferences {
   specializations: Specialization[];
   regionPreference: RegionPreference;
+  targetMarkets?: MarketScope[];
+  targetCountry?: string | null;
   experienceLevel?: string | null;
 }
 
@@ -126,18 +135,13 @@ export class HardFilterEngine {
     userSpecializations: Specialization[] | Set<Specialization>,
   ): boolean {
     const userSpecsSet =
-      userSpecializations instanceof Set
-        ? userSpecializations
-        : new Set(userSpecializations);
+      userSpecializations instanceof Set ? userSpecializations : new Set(userSpecializations);
 
     if (job.primarySpecialization && userSpecsSet.has(job.primarySpecialization)) {
       return true;
     }
 
-    if (
-      job.secondarySpecialization &&
-      userSpecsSet.has(job.secondarySpecialization)
-    ) {
+    if (job.secondarySpecialization && userSpecsSet.has(job.secondarySpecialization)) {
       return true;
     }
 
@@ -150,10 +154,7 @@ export class HardFilterEngine {
    * - ARAB: Excludes non-worldwide roles restricted to non-Arab countries.
    * - INTERNATIONAL: Excludes on-site local roles restricted to Arab countries.
    */
-  public isRegionCompatible(
-    job: FilterableJob,
-    preference: RegionPreference,
-  ): boolean {
+  public isRegionCompatible(job: FilterableJob, preference: RegionPreference): boolean {
     if (preference === RegionPreference.BOTH) {
       return true;
     }
@@ -185,16 +186,30 @@ export class HardFilterEngine {
   }
 
   /**
+   * Evaluates geographic market compatibility across multi-select MarketScopes
+   * (falling back to legacy RegionPreference when targetMarkets is unset).
+   */
+  public isMarketCompatible(job: FilterableJob, preferences: CandidatePreferences): boolean {
+    if (preferences.targetMarkets && preferences.targetMarkets.length > 0) {
+      return isMultiSelectMarketCompatible(
+        job,
+        preferences,
+        this.isArabMarketJob(job),
+        ARAB_COUNTRY_CODES,
+      );
+    }
+
+    return this.isRegionCompatible(job, preferences.regionPreference);
+  }
+
+  /**
    * Evaluates experience level compatibility:
    * - If candidate has no experience preference, or 'ALL' / 'ANY': allows all roles.
    * - If candidate is 'JUNIOR': strictly excludes 'SENIOR', 'LEAD', 'PRINCIPAL', 'STAFF', 'DIRECTOR', 'VP', etc.
    * - If candidate is 'SENIOR': strictly excludes 'JUNIOR', 'INTERN', 'ENTRY-LEVEL'.
    * - If candidate is 'MID': excludes pure intern / trainee roles.
    */
-  public isExperienceCompatible(
-    job: FilterableJob,
-    candidateLevel?: string | null,
-  ): boolean {
+  public isExperienceCompatible(job: FilterableJob, candidateLevel?: string | null): boolean {
     if (!candidateLevel) {
       return true;
     }
@@ -212,14 +227,50 @@ export class HardFilterEngine {
         jobTitle,
       );
 
-    const isJuniorTitle =
-      /\b(?:junior|jr\.?|entry[- ]level|associate|intern|internship|trainee|apprentice|fresh\s+grad)\b|(?:مبتدئ|جونيور|متدرب|حديث\s+التخرج|مساعد)/i.test(
+    const isMidTitle = /\b(?:mid[- ]level|intermediate|medior)\b|(?:متوسط\s+الخبرة)/i.test(
+      jobTitle,
+    );
+
+    const isInternTitle =
+      /\b(?:intern|internship|trainee|apprentice|co[- ]?op|summer\s+training)\b|(?:تدريب\s+صيفي|تدريب\s+ميداني|تدريب\s+تعاوني|تدريب\s+عملي|متدرب|تدريب)/i.test(
         jobTitle,
       );
 
+    const isJuniorTitle =
+      /\b(?:junior|jr\.?|entry[- ]level|associate|fresh\s+grad(?:uate)?)\b|(?:مبتدئ|جونيور|حديث\s+التخرج|مساعد)/i.test(
+        jobTitle,
+      );
+
+    if (normCandidate === 'INTERN') {
+      // Student / Intern candidates MUST NOT receive senior, mid-level, or leadership/manager roles;
+      // eligible JUNIOR / entry-level roles remain allowed for <5 smart fallback.
+      if (
+        jobLevel === 'SENIOR' ||
+        jobLevel === 'MID' ||
+        jobLevel === 'LEAD' ||
+        jobLevel === 'PRINCIPAL' ||
+        jobLevel === 'STAFF' ||
+        jobLevel === 'DIRECTOR' ||
+        jobLevel === 'VP' ||
+        isLeadershipOrSeniorTitle ||
+        isMidTitle
+      ) {
+        return false;
+      }
+      return true;
+    }
+
     if (normCandidate === 'JUNIOR') {
       // Junior candidates MUST NOT receive senior, mid-level, or leadership/manager roles
-      if (jobLevel === 'SENIOR' || jobLevel === 'MID' || isLeadershipOrSeniorTitle) {
+      if (
+        jobLevel === 'SENIOR' ||
+        jobLevel === 'MID' ||
+        jobLevel === 'LEAD' ||
+        jobLevel === 'PRINCIPAL' ||
+        jobLevel === 'STAFF' ||
+        isLeadershipOrSeniorTitle ||
+        isMidTitle
+      ) {
         return false;
       }
       return true;
@@ -230,15 +281,22 @@ export class HardFilterEngine {
       if (jobLevel === 'SENIOR' || isLeadershipOrSeniorTitle) {
         return false;
       }
-      if (jobLevel === 'JUNIOR' || isJuniorTitle) {
+      if (jobLevel === 'INTERN' || jobLevel === 'JUNIOR' || isInternTitle || isJuniorTitle) {
         return false;
       }
       return true;
     }
 
     if (normCandidate === 'SENIOR') {
-      // Senior candidates MUST NOT receive junior or mid roles
-      if (jobLevel === 'JUNIOR' || jobLevel === 'MID' || isJuniorTitle) {
+      // Senior candidates MUST NOT receive intern, junior, or mid roles
+      if (
+        jobLevel === 'INTERN' ||
+        jobLevel === 'JUNIOR' ||
+        jobLevel === 'MID' ||
+        isInternTitle ||
+        isJuniorTitle ||
+        isMidTitle
+      ) {
         return false;
       }
       return true;
@@ -285,11 +343,11 @@ export class HardFilterEngine {
       };
     }
 
-    if (!this.isRegionCompatible(job, preferences.regionPreference)) {
+    if (!this.isMarketCompatible(job, preferences)) {
       return {
         passed: false,
         exclusionReason: 'REGION_INCOMPATIBLE',
-        details: `Job with country "${job.country || 'N/A'}" and remoteScope "${job.remoteScope || 'N/A'}" does not match user region preference "${preferences.regionPreference}".`,
+        details: `Job with country "${job.country || 'N/A'}" and remoteScope "${job.remoteScope || 'N/A'}" does not match user market preference "${preferences.targetMarkets?.join(',') || preferences.regionPreference}".`,
       };
     }
 
@@ -321,7 +379,7 @@ export class HardFilterEngine {
 
       return (
         this.isSpecializationCompatible(job, userSpecsSet) &&
-        this.isRegionCompatible(job, preferences.regionPreference) &&
+        this.isMarketCompatible(job, preferences) &&
         this.isExperienceCompatible(job, preferences.experienceLevel)
       );
     });

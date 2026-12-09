@@ -73,11 +73,7 @@ describe('TASK-37.1: Specialization & Region Incompatibility Exclusion (#109)', 
       };
 
       const preferences: CandidatePreferences = {
-        specializations: [
-          Specialization.DEVOPS,
-          Specialization.MOBILE,
-          Specialization.SECURITY,
-        ],
+        specializations: [Specialization.DEVOPS, Specialization.MOBILE, Specialization.SECURITY],
         regionPreference: RegionPreference.BOTH,
       };
 
@@ -331,13 +327,34 @@ describe('TASK-37.1: Specialization & Region Incompatibility Exclusion (#109)', 
     it('filters candidates array in O(1) checks per item discarding mismatches', () => {
       const jobs: FilterableJob[] = [
         // 1. Matches BACKEND and ARAB (EG local) -> KEEP
-        { id: '1', primarySpecialization: Specialization.BACKEND, country: 'EG', remoteScope: 'COUNTRY' },
+        {
+          id: '1',
+          primarySpecialization: Specialization.BACKEND,
+          country: 'EG',
+          remoteScope: 'COUNTRY',
+        },
         // 2. Mismatch specialization (FRONTEND) -> DROP
-        { id: '2', primarySpecialization: Specialization.FRONTEND, country: 'EG', remoteScope: 'COUNTRY' },
+        {
+          id: '2',
+          primarySpecialization: Specialization.FRONTEND,
+          country: 'EG',
+          remoteScope: 'COUNTRY',
+        },
         // 3. Matches secondary BACKEND and ARAB (Worldwide) -> KEEP
-        { id: '3', primarySpecialization: Specialization.FULLSTACK, secondarySpecialization: Specialization.BACKEND, country: 'US', remoteScope: 'WORLDWIDE' },
+        {
+          id: '3',
+          primarySpecialization: Specialization.FULLSTACK,
+          secondarySpecialization: Specialization.BACKEND,
+          country: 'US',
+          remoteScope: 'WORLDWIDE',
+        },
         // 4. Matches BACKEND but region is US local (for ARAB preference) -> DROP
-        { id: '4', primarySpecialization: Specialization.BACKEND, country: 'US', remoteScope: 'COUNTRY' },
+        {
+          id: '4',
+          primarySpecialization: Specialization.BACKEND,
+          country: 'US',
+          remoteScope: 'COUNTRY',
+        },
         // 5. Matches BACKEND and Arab source -> KEEP
         { id: '5', primarySpecialization: Specialization.BACKEND, source: 'wuzzuf' },
       ];

@@ -9,7 +9,10 @@ import {
   Specialization,
   RegionPreference,
 } from '../../src/modules/preferences/preference.taxonomy.js';
-import type { ScoreBreakdown, ScoringResult } from '../../src/modules/matching/scoring.calculator.js';
+import type {
+  ScoreBreakdown,
+  ScoringResult,
+} from '../../src/modules/matching/scoring.calculator.js';
 
 describe('TransparentExplanationBuilder (TASK-38.2)', () => {
   const builder = new TransparentExplanationBuilder();

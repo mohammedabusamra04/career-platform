@@ -1,9 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { BotContext } from '../../src/bot/context.js';
-import {
-  registerStopHandler,
-  STOP_MESSAGES,
-} from '../../src/bot/handlers/stop.handler.js';
+import { registerStopHandler, STOP_MESSAGES } from '../../src/bot/handlers/stop.handler.js';
 import type { IUserRepository } from '../../src/modules/users/repositories/user.repository.interface.js';
 import type { IUserPreferenceRepository } from '../../src/modules/preferences/repositories/userPreference.repository.interface.js';
 import { UserStatus } from '../../src/modules/users/user.types.js';

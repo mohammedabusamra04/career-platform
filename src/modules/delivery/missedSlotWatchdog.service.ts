@@ -1,7 +1,5 @@
 import { DateTime } from 'luxon';
 import ms from 'ms';
-import type { PrismaClient } from '@prisma/client';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.service.js';
 import type {
   IDeliverySlotRepository,
   DeliverySlotEntity,
@@ -9,7 +7,7 @@ import type {
 import { PrismaDeliverySlotRepository } from '../notifications/repositories/prismaDeliverySlot.repository.js';
 import {
   type IAdvisoryLockService,
-  AdvisoryLockService,
+  advisoryLockService,
 } from '../../shared/database/advisoryLock.service.js';
 import {
   ScheduledDigestRunner,
@@ -23,7 +21,6 @@ export interface MissedSlotWatchdogDependencies {
   deliverySlotRepository?: IDeliverySlotRepository;
   scheduledRunner?: ScheduledDigestRunner;
   advisoryLockService?: IAdvisoryLockService;
-  db?: PrismaClient;
 }
 
 export interface MissedSlotWatchdogConfig {
@@ -77,14 +74,15 @@ export class MissedSlotWatchdogService {
   private timerId?: NodeJS.Timeout;
   private isRunning: boolean = false;
 
-  constructor(
-    deps?: MissedSlotWatchdogDependencies,
-    config?: MissedSlotWatchdogConfig,
-  ) {
-    const db = deps?.db ?? defaultPrisma;
-    this.deliverySlotRepo = deps?.deliverySlotRepository ?? new PrismaDeliverySlotRepository(db);
-    this.scheduledRunner = deps?.scheduledRunner ?? new ScheduledDigestRunner({ db });
-    this.advisoryLock = deps?.advisoryLockService ?? new AdvisoryLockService(db);
+  constructor(deps?: MissedSlotWatchdogDependencies, config?: MissedSlotWatchdogConfig) {
+    this.deliverySlotRepo = deps?.deliverySlotRepository ?? new PrismaDeliverySlotRepository();
+    this.scheduledRunner =
+      deps?.scheduledRunner ??
+      new ScheduledDigestRunner({
+        deliverySlotRepository: this.deliverySlotRepo,
+        advisoryLockService: deps?.advisoryLockService,
+      });
+    this.advisoryLock = deps?.advisoryLockService ?? advisoryLockService;
 
     this.timezone = this.validateTimezone(config?.timezone ?? env.timezone);
     this.dispatchTime = config?.dispatchTime ?? env.dailyDigestTime;
@@ -120,9 +118,7 @@ export class MissedSlotWatchdogService {
   /**
    * Executes a single inspection cycle for missed or delayed delivery slots.
    */
-  public async checkAndRecoverMissedSlots(
-    now: Date = new Date(),
-  ): Promise<WatchdogCheckResult> {
+  public async checkAndRecoverMissedSlots(now: Date = new Date()): Promise<WatchdogCheckResult> {
     const lockResult = await this.advisoryLock.withLock(this.lockId, async () => {
       const scheduledTime = this.getLatestScheduledSlotTime(now);
       const slotKey = this.scheduledRunner.generateSlotKey(scheduledTime);
@@ -131,7 +127,10 @@ export class MissedSlotWatchdogService {
       const slot = await this.deliverySlotRepo.findSlotByKey(slotKey);
 
       // Case 1: Slot was already completed successfully or expired
-      if (slot && (slot.completedAt !== null || slot.status === 'SENT' || slot.status === 'SKIPPED_EXPIRED')) {
+      if (
+        slot &&
+        (slot.completedAt !== null || slot.status === 'SENT' || slot.status === 'SKIPPED_EXPIRED')
+      ) {
         return {
           checked: true,
           action: 'ALREADY_COMPLETED' as const,
@@ -179,7 +178,10 @@ export class MissedSlotWatchdogService {
         `[MissedSlotWatchdog] Slot ${slotKey} is ${ms(elapsedMs)} late (>2h grace period). Marking as SKIPPED_EXPIRED.`,
       );
 
-      const expiredSlot = await this.deliverySlotRepo.markSlotSkippedExpired(slotKey, scheduledTime);
+      const expiredSlot = await this.deliverySlotRepo.markSlotSkippedExpired(
+        slotKey,
+        scheduledTime,
+      );
       return {
         checked: true,
         action: 'MARKED_SKIPPED_EXPIRED' as const,
@@ -249,7 +251,12 @@ export class MissedSlotWatchdogService {
     logger.info('[MissedSlotWatchdog] Stopped periodic watchdog');
   }
 
-  public getStatus(): { isRunning: boolean; timezone: string; checkIntervalMs: number; gracePeriodMs: number } {
+  public getStatus(): {
+    isRunning: boolean;
+    timezone: string;
+    checkIntervalMs: number;
+    gracePeriodMs: number;
+  } {
     return {
       isRunning: this.isRunning,
       timezone: this.timezone,
@@ -266,4 +273,3 @@ export class MissedSlotWatchdogService {
     return dt.isValid ? tz : 'Asia/Gaza';
   }
 }
-

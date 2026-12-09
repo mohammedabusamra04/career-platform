@@ -2,13 +2,18 @@ import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
 import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
+import { RemoteScope } from '../../../shared/types/domain.types.js';
+import { extractDirectAtsUrl, isPaywalledOrMiddlemanUrl } from '../sanitization/urlSanitizer.js';
+import { normalizeLocation } from '../sanitization/locationNormalizer.js';
 import logger from '../../../shared/utils/logger.js';
 
 export class WeWorkRemotelyJobSource extends BaseJobSource {
   public readonly type = JobSourceType.WE_WORK_REMOTELY;
-  public readonly displayName = { ar: 'وي وورك ريموتلي (We Work Remotely)', en: 'We Work Remotely' };
-  private readonly feedUrl =
-    'https://weworkremotely.com/categories/remote-programming-jobs.rss';
+  public readonly displayName = {
+    ar: 'وي وورك ريموتلي (We Work Remotely)',
+    en: 'We Work Remotely',
+  };
+  private readonly feedUrl = 'https://weworkremotely.com/categories/remote-programming-jobs.rss';
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
     try {
@@ -48,8 +53,16 @@ export class WeWorkRemotelyJobSource extends BaseJobSource {
       const link = this.extractTag(itemContent, 'link');
       const pubDateStr = this.extractTag(itemContent, 'pubDate');
       const rawDescription = this.extractTag(itemContent, 'description');
+      const regionTag = this.extractTag(itemContent, 'region');
+      const countryTag = this.extractTag(itemContent, 'country');
 
       if (!rawTitle || !link) {
+        continue;
+      }
+
+      const directAtsUrl = extractDirectAtsUrl(rawDescription);
+      const applicationUrl = directAtsUrl || link;
+      if (isPaywalledOrMiddlemanUrl(applicationUrl)) {
         continue;
       }
 
@@ -77,15 +90,22 @@ export class WeWorkRemotelyJobSource extends BaseJobSource {
 
       const pubDate = new Date(pubDateStr);
       const validPubDate = Number.isNaN(pubDate.getTime()) ? new Date() : pubDate;
+      const rawGeo = countryTag || regionTag;
+      const geoLoc = rawGeo ? normalizeLocation(rawGeo, true) : undefined;
+      const isWorldwide = Boolean(
+        regionTag && /\b(?:anywhere|worldwide|global)\b/i.test(regionTag),
+      );
 
       items.push({
         title,
         company,
         source: JobSourceType.WE_WORK_REMOTELY,
-        applicationUrl: link,
+        applicationUrl,
         url: link,
-        location: 'Remote',
+        location: rawGeo || 'Remote',
+        ...(geoLoc?.country ? { country: geoLoc.country } : {}),
         remote: true,
+        ...(isWorldwide ? { remoteScope: RemoteScope.WORLDWIDE } : {}),
         workType: WorkType.REMOTE,
         experienceLevel: ExperienceLevel.UNKNOWN,
         description: cleanDescription,
@@ -100,7 +120,10 @@ export class WeWorkRemotelyJobSource extends BaseJobSource {
   }
 
   private extractTag(content: string, tag: string): string {
-    const cdataRegex = new RegExp(`<${tag}>\\s*<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>\\s*<\\/${tag}>`, 'i');
+    const cdataRegex = new RegExp(
+      `<${tag}>\\s*<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>\\s*<\\/${tag}>`,
+      'i',
+    );
     const cdataMatch = cdataRegex.exec(content);
     if (cdataMatch) {
       return cdataMatch[1].trim();

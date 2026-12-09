@@ -5,14 +5,8 @@ import type {
   UserPreferenceEntity,
   UserPreferenceGroup,
 } from './userPreference.repository.interface.js';
-import {
-  Specialization,
-  RegionPreference,
-} from '../preference.taxonomy.js';
-import {
-  validateUserPreferences,
-  type UserPreferenceInput,
-} from '../preference.schema.js';
+import { Specialization, RegionPreference, type MarketScope } from '../preference.taxonomy.js';
+import { validateUserPreferences, type UserPreferenceInput } from '../preference.schema.js';
 import { computePreferenceHash } from '../preference.hasher.js';
 import { isUserEligibleForDigest } from '../../users/user.stateMachine.js';
 
@@ -26,11 +20,28 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
     const validated = validateUserPreferences(data);
     const preferenceHash = computePreferenceHash(validated);
 
+    const marketFields =
+      data.targetMarkets !== undefined || data.targetCountry !== undefined
+        ? {
+            ...(data.targetMarkets !== undefined
+              ? {
+                  targetMarkets: (validated.targetMarkets ??
+                    []) as PrismaUserPreferenceRecord['targetMarkets'],
+                }
+              : {}),
+            ...(data.targetCountry !== undefined
+              ? { targetCountry: validated.targetCountry ?? null }
+              : {}),
+          }
+        : {};
+
     const record = await this.db.userPreference.upsert({
       where: { userId },
       update: {
         specializations: validated.specializations as PrismaUserPreferenceRecord['specializations'],
-        regionPreference: validated.regionPreference as PrismaUserPreferenceRecord['regionPreference'],
+        regionPreference:
+          validated.regionPreference as PrismaUserPreferenceRecord['regionPreference'],
+        ...marketFields,
         experienceLevel: validated.experienceLevel ?? null,
         workType: validated.workType ?? null,
         preferenceHash,
@@ -38,7 +49,9 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
       create: {
         userId,
         specializations: validated.specializations as PrismaUserPreferenceRecord['specializations'],
-        regionPreference: validated.regionPreference as PrismaUserPreferenceRecord['regionPreference'],
+        regionPreference:
+          validated.regionPreference as PrismaUserPreferenceRecord['regionPreference'],
+        ...marketFields,
         experienceLevel: validated.experienceLevel ?? null,
         workType: validated.workType ?? null,
         preferenceHash,
@@ -103,6 +116,10 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
           preferenceHash: hash,
           specializations: record.specializations as Specialization[],
           regionPreference: record.regionPreference as RegionPreference,
+          ...(Array.isArray(record.targetMarkets) && record.targetMarkets.length > 0
+            ? { targetMarkets: record.targetMarkets as MarketScope[] }
+            : {}),
+          ...(record.targetCountry ? { targetCountry: record.targetCountry } : {}),
           experienceLevel: record.experienceLevel,
           workType: record.workType,
           userIds: [record.userId],
@@ -119,12 +136,25 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
     });
   }
 
+  public async count(): Promise<number> {
+    return this.db.userPreference.count();
+  }
+
+  public async existsAny(): Promise<boolean> {
+    await this.db.userPreference.findFirst({ select: { id: true } });
+    return true;
+  }
+
   private mapToEntity(row: PrismaUserPreferenceRecord): UserPreferenceEntity {
     return {
       id: row.id,
       userId: row.userId,
       specializations: row.specializations as Specialization[],
       regionPreference: row.regionPreference as RegionPreference,
+      ...(Array.isArray(row.targetMarkets) && row.targetMarkets.length > 0
+        ? { targetMarkets: row.targetMarkets as MarketScope[] }
+        : {}),
+      ...(row.targetCountry ? { targetCountry: row.targetCountry } : {}),
       experienceLevel: row.experienceLevel,
       workType: row.workType,
       preferenceHash: row.preferenceHash,

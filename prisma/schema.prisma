@@ -34,6 +34,12 @@ enum RegionPreference {
   BOTH
 }
 
+enum MarketScope {
+  ARAB_REMOTE
+  GLOBAL_REMOTE
+  LOCAL
+}
+
 enum RemoteScope {
   WORLDWIDE
   REGION
@@ -62,6 +68,7 @@ enum FeedbackType {
 }
 
 enum ExperienceLevel {
+  INTERN
   JUNIOR
   MID
   SENIOR
@@ -98,6 +105,8 @@ model UserPreference {
   user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   specializations  Specialization[]
   regionPreference RegionPreference  @default(BOTH)
+  targetMarkets    MarketScope[]     @default([])
+  targetCountry    String?
   experienceLevel  String?
   workType         String?
   preferenceHash   String
@@ -180,4 +189,5 @@ model DigestDelivery {
 
   @@unique([slotId, userId])
   @@index([slotId, status])
+  @@index([slotId, status, id])
 }

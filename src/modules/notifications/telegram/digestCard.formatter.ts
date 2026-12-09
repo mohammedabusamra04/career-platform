@@ -21,7 +21,7 @@ export interface DigestCardJob {
   location?: string | null;
   country?: string | null;
   remoteScope?: 'WORLDWIDE' | 'REGION' | 'COUNTRY' | 'UNKNOWN' | string | null;
-  experienceLevel?: 'JUNIOR' | 'MID' | 'SENIOR' | 'UNKNOWN' | string | null;
+  experienceLevel?: 'INTERN' | 'JUNIOR' | 'MID' | 'SENIOR' | 'UNKNOWN' | string | null;
   score?: number | null;
   primarySpecialization?: string | null;
   explanationAr?: string | null;
@@ -65,7 +65,7 @@ export function escapeTelegramMarkdown(text: string): string {
 export function cleanAndEscapeTitle(title?: string | null): string {
   if (!title) return 'Untitled Role';
   const cleaned = title
-    .replace(/\\([()\-+.!#=>|{}\[\]])/g, '$1')
+    .replace(/\\([()\-+.!#=>|{}[\]])/g, '$1')
     .replace(/\[/g, '(')
     .replace(/\]/g, ')')
     .replace(/\s+/g, ' ')
@@ -138,14 +138,13 @@ export function formatMatchTone(score: number = 70, lang: 'ar' | 'en' = 'ar'): s
 /**
  * Formats seniority experience level in clean, dev-friendly terms.
  */
-export function formatExperienceLevel(
-  level?: string | null,
-  lang: 'ar' | 'en' = 'ar',
-): string {
+export function formatExperienceLevel(level?: string | null, lang: 'ar' | 'en' = 'ar'): string {
   const norm = level ? level.toUpperCase() : 'UNKNOWN';
 
   if (lang === 'en') {
     switch (norm) {
+      case 'INTERN':
+        return '🎓 Intern / Student';
       case 'JUNIOR':
         return 'Junior / Entry-Level';
       case 'MID':
@@ -158,6 +157,8 @@ export function formatExperienceLevel(
   }
 
   switch (norm) {
+    case 'INTERN':
+      return '🎓 تدريب / متدرب (Intern)';
     case 'JUNIOR':
       return 'مستوى مبتدئ (Junior)';
     case 'MID':
@@ -186,13 +187,9 @@ export function formatRemoteScope(
       case 'WORLDWIDE':
         return '🌍 Remote (Worldwide)';
       case 'REGION':
-        return displayLocation
-          ? `🌐 Regional Remote (${displayLocation})`
-          : '🌐 Regional Remote';
+        return displayLocation ? `🌐 Regional Remote (${displayLocation})` : '🌐 Regional Remote';
       case 'COUNTRY':
-        return displayLocation
-          ? `📍 Remote (${displayLocation})`
-          : '📍 In-Country Remote';
+        return displayLocation ? `📍 Remote (${displayLocation})` : '📍 In-Country Remote';
       default:
         return displayLocation
           ? `🏢 On-site / Hybrid (${displayLocation})`
@@ -204,17 +201,11 @@ export function formatRemoteScope(
     case 'WORLDWIDE':
       return '🌍 عن بُعد (عالمي - Remote)';
     case 'REGION':
-      return displayLocation
-        ? `🌐 عن بُعد إقليمياً (${displayLocation})`
-        : '🌐 عن بُعد إقليمياً';
+      return displayLocation ? `🌐 عن بُعد إقليمياً (${displayLocation})` : '🌐 عن بُعد إقليمياً';
     case 'COUNTRY':
-      return displayLocation
-        ? `📍 عن بُعد محلياً (${displayLocation})`
-        : '📍 عن بُعد محلياً';
+      return displayLocation ? `📍 عن بُعد محلياً (${displayLocation})` : '📍 عن بُعد محلياً';
     default:
-      return displayLocation
-        ? `🏢 حضوري / هجين (${displayLocation})`
-        : '🏢 حضوري أو مرن';
+      return displayLocation ? `🏢 حضوري / هجين (${displayLocation})` : '🏢 حضوري أو مرن';
   }
 }
 
@@ -347,8 +338,8 @@ export function formatDigestPageMessage(
       : lang === 'en'
         ? `\n\n────────────────────\n⚡ Tap any role title to apply directly, or browse all roles via /jobs`
         : `\n\n────────────────────\n⚡ لتصفح كل الفرص المتاحة والفرز حسب الأنسب اضغط /jobs`;
-        return `${headerText}${cardsText}${footerText}`;
-  }
+  return `${headerText}${cardsText}${footerText}`;
+}
 /**
  * Standard Telegram send options for digests (disables link previews to keep chat clean).
  */

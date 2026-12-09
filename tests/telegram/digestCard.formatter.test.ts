@@ -19,17 +19,20 @@ describe('DigestCardFormatter (TASK-43.1)', () => {
   describe('cleanAndEscapeTitle', () => {
     it('should strip unnecessary escaping backslashes from hyphens, pluses, and parentheses', () => {
       expect(cleanAndEscapeTitle('Data Analyst\\-Part Time')).toBe('Data Analyst-Part Time');
-      expect(cleanAndEscapeTitle('REMOTE Data Analyst \\- POWER BI\\+MONGO\\+ DAX EXPERIENCE')).toBe(
-        'REMOTE Data Analyst - POWER BI+MONGO+ DAX EXPERIENCE',
+      expect(
+        cleanAndEscapeTitle('REMOTE Data Analyst \\- POWER BI\\+MONGO\\+ DAX EXPERIENCE'),
+      ).toBe('REMOTE Data Analyst - POWER BI+MONGO+ DAX EXPERIENCE');
+      expect(cleanAndEscapeTitle('Data Engineer \\(Remote, US\\)')).toBe(
+        'Data Engineer (Remote, US)',
       );
-      expect(cleanAndEscapeTitle('Data Engineer \\(Remote, US\\)')).toBe('Data Engineer (Remote, US)');
     });
 
     it('should escape Telegram Markdown entities (*, _, [, ], `) without escaping normal punctuation', () => {
       expect(cleanAndEscapeTitle('Backend Developer (Node_js / Go)')).toBe(
         'Backend Developer (Node\\_js / Go)',
       );
-      expect(cleanAndEscapeTitle('Senior Engineer [Remote]')).toBe('Senior Engineer (Remote)');    });
+      expect(cleanAndEscapeTitle('Senior Engineer [Remote]')).toBe('Senior Engineer (Remote)');
+    });
 
     it('should return default title if null or empty', () => {
       expect(cleanAndEscapeTitle('')).toBe('Untitled Role');
@@ -55,9 +58,7 @@ describe('DigestCardFormatter (TASK-43.1)', () => {
       expect(sanitizeApplicationUrl('https://careers.google.com/jobs/123')).toBe(
         'https://careers.google.com/jobs/123',
       );
-      expect(sanitizeApplicationUrl('http://jobs.example.com')).toBe(
-        'https://jobs.example.com',
-      );
+      expect(sanitizeApplicationUrl('http://jobs.example.com')).toBe('https://jobs.example.com');
       expect(sanitizeApplicationUrl('jobs.example.com/apply')).toBe(
         'https://jobs.example.com/apply',
       );
@@ -138,7 +139,9 @@ describe('DigestCardFormatter (TASK-43.1)', () => {
       expect(formatRemoteScope('WORLDWIDE', null, null, 'en')).toContain('Remote (Worldwide)');
       expect(formatRemoteScope('REGION', null, 'EMEA', 'en')).toContain('Regional Remote (EMEA)');
       expect(formatRemoteScope('COUNTRY', 'UAE', null, 'en')).toContain('Remote (UAE)');
-      expect(formatRemoteScope('UNKNOWN', 'Saudi Arabia', null, 'en')).toContain('On-site / Hybrid (Saudi Arabia)');
+      expect(formatRemoteScope('UNKNOWN', 'Saudi Arabia', null, 'en')).toContain(
+        'On-site / Hybrid (Saudi Arabia)',
+      );
     });
   });
 
@@ -293,4 +296,3 @@ describe('DigestCardFormatter (TASK-43.1)', () => {
     });
   });
 });
-

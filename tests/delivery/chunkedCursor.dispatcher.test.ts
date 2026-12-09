@@ -132,10 +132,42 @@ describe('TASK-41.2: Chunked Cursor Dispatcher (Batches of 25 with 25 msgs/sec p
 
   it('correctly tracks failed and blocked users without crashing the batch run', async () => {
     const chunk: DigestDeliveryEntity[] = [
-      { id: 'del-1', slotId: 'slot-1', userId: 'user-success', status: 'PENDING', lastError: null, deliveredAt: null, attempts: 0 },
-      { id: 'del-2', slotId: 'slot-1', userId: 'user-blocked', status: 'PENDING', lastError: null, deliveredAt: null, attempts: 0 },
-      { id: 'del-3', slotId: 'slot-1', userId: 'user-error', status: 'PENDING', lastError: null, deliveredAt: null, attempts: 0 },
-      { id: 'del-4', slotId: 'slot-1', userId: 'user-throw', status: 'PENDING', lastError: null, deliveredAt: null, attempts: 0 },
+      {
+        id: 'del-1',
+        slotId: 'slot-1',
+        userId: 'user-success',
+        status: 'PENDING',
+        lastError: null,
+        deliveredAt: null,
+        attempts: 0,
+      },
+      {
+        id: 'del-2',
+        slotId: 'slot-1',
+        userId: 'user-blocked',
+        status: 'PENDING',
+        lastError: null,
+        deliveredAt: null,
+        attempts: 0,
+      },
+      {
+        id: 'del-3',
+        slotId: 'slot-1',
+        userId: 'user-error',
+        status: 'PENDING',
+        lastError: null,
+        deliveredAt: null,
+        attempts: 0,
+      },
+      {
+        id: 'del-4',
+        slotId: 'slot-1',
+        userId: 'user-throw',
+        status: 'PENDING',
+        lastError: null,
+        deliveredAt: null,
+        attempts: 0,
+      },
     ];
 
     mockSlotRepo.getPendingDeliveriesChunk
@@ -145,8 +177,14 @@ describe('TASK-41.2: Chunked Cursor Dispatcher (Batches of 25 with 25 msgs/sec p
 
     const mockSender: DigestSendHandler = vi.fn((userId: string) => {
       if (userId === 'user-success') return Promise.resolve({ success: true });
-      if (userId === 'user-blocked') return Promise.resolve({ success: false, isBlocked: true, error: 'Forbidden: bot was blocked by the user' });
-      if (userId === 'user-error') return Promise.resolve({ success: false, error: 'Network timeout' });
+      if (userId === 'user-blocked')
+        return Promise.resolve({
+          success: false,
+          isBlocked: true,
+          error: 'Forbidden: bot was blocked by the user',
+        });
+      if (userId === 'user-error')
+        return Promise.resolve({ success: false, error: 'Network timeout' });
       throw new Error('Unexpected send crash');
     });
 

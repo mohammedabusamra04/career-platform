@@ -1,25 +1,29 @@
-import { Bot, InlineKeyboard } from 'grammy';
+import { Bot } from 'grammy';
 import type { BotContext } from '../context.js';
 import type { IUserRepository } from '../../modules/users/repositories/user.repository.interface.js';
 import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
-import { PrismaUserPreferenceRepository } from '../../modules/preferences/repositories/prismaUserPreference.repository.js';
+import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
 import {
   RegionPreference,
   Specialization,
+  deriveMarketsFromRegionPreference,
 } from '../../modules/preferences/preference.taxonomy.js';
 import type { ExperienceLevel } from '../../shared/types/job.js';
 import { buildSettingsKeyboard } from '../keyboards/settings.keyboard.js';
-import {
-  buildSpecializationKeyboard,
-  SPECIALIZATION_OPTIONS,
-} from '../keyboards/specialization.keyboard.js';
-import { escapeTelegramMarkdown } from '../../modules/notifications/telegram/digestCard.formatter.js';
+import { buildSpecializationKeyboard } from '../keyboards/specialization.keyboard.js';
 import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
 import { getRegionPromptMessage } from './region.handler.js';
 import { getWelcomeMessage } from './start.handler.js';
+import {
+  formatExperienceDisplay,
+  buildExperienceSettingsKeyboard,
+  formatSettingsDashboard,
+} from './settingsDashboard.formatter.js';
 import type { SupportedLanguage } from '../session.js';
 import logger from '../../shared/utils/logger.js';
+
+export { formatExperienceDisplay, buildExperienceSettingsKeyboard, formatSettingsDashboard };
 
 export interface SettingsHandlerDependencies {
   userRepository?: IUserRepository;
@@ -27,131 +31,7 @@ export interface SettingsHandlerDependencies {
 }
 
 const defaultUserRepository = new PrismaUserRepository();
-const defaultPreferenceRepository = new PrismaUserPreferenceRepository();
-
-const REGION_LABELS = {
-  [RegionPreference.BOTH]: {
-    ar: '🌍 السوق العربي والدولي معاً',
-    en: '🌍 Arab & International Markets',
-  },
-  [RegionPreference.ARAB]: {
-    ar: '🏢 السوق العربي وفرص الشرق الأوسط',
-    en: '🏢 Arab & Middle East Market Only',
-  },
-  [RegionPreference.INTERNATIONAL]: {
-    ar: '🌐 السوق الدولي وفرص الـ Remote عالمياً',
-    en: '🌐 International & Global Remote Only',
-  },
-};
-
-export function formatExperienceDisplay(
-  level?: string | null,
-  lang: SupportedLanguage = 'ar',
-): string {
-  const norm = level?.toUpperCase() || 'ALL';
-  if (lang === 'en') {
-    switch (norm) {
-      case 'JUNIOR':
-        return 'Junior / Entry-Level';
-      case 'MID':
-        return 'Mid-Level';
-      case 'SENIOR':
-        return 'Senior / Lead';
-      default:
-        return 'Open to All Levels';
-    }
-  }
-  switch (norm) {
-    case 'JUNIOR':
-      return 'مستوى مبتدئ (Junior)';
-    case 'MID':
-      return 'مستوى متوسط (Mid-Level)';
-    case 'SENIOR':
-      return 'مستوى متقدم (Senior)';
-    default:
-      return 'مفتوح لكل المستويات';
-  }
-}
-
-export function buildExperienceSettingsKeyboard(
-  currentLevel?: string | null,
-  lang: SupportedLanguage = 'ar',
-): InlineKeyboard {
-  const keyboard = new InlineKeyboard();
-  const isAr = lang === 'ar';
-  const norm = currentLevel?.toUpperCase() || 'ALL';
-
-  const options = [
-    { id: 'JUNIOR', labelAr: 'Junior (مبتدئ)', labelEn: 'Junior / Entry-Level' },
-    { id: 'MID', labelAr: 'Mid-Level (متوسط)', labelEn: 'Mid-Level' },
-    { id: 'SENIOR', labelAr: 'Senior (متقدم / خبير)', labelEn: 'Senior / Lead' },
-    { id: 'ALL', labelAr: 'الكل (مفتوح للجميع)', labelEn: 'Open to All Levels' },
-  ];
-
-  for (const opt of options) {
-    const isSelected = norm === opt.id;
-    const text = `${isSelected ? '✅ ' : ''}${isAr ? opt.labelAr : opt.labelEn}`;
-    keyboard.text(text, `settings_exp:${opt.id}`).row();
-  }
-
-  const backLabel = isAr ? '⬅️ رجوع للإعدادات' : '⬅️ Back to Settings';
-  keyboard.text(backLabel, 'settings_back');
-
-  return keyboard;
-}
-
-export function formatSettingsDashboard(
-  specializations: Specialization[],
-  region: RegionPreference,
-  status: string,
-  lang: SupportedLanguage = 'ar',
-  experienceLevel?: string | null,
-): string {
-  const specsList =
-    specializations.length > 0
-      ? specializations
-          .map((s) => {
-            const opt = SPECIALIZATION_OPTIONS.find((o) => o.key === s);
-            return opt ? escapeTelegramMarkdown(opt.label) : escapeTelegramMarkdown(String(s));
-          })
-          .join(', ')
-      : 'None';
-  const regionLabel = escapeTelegramMarkdown(
-    REGION_LABELS[region]
-      ? REGION_LABELS[region][lang]
-      : REGION_LABELS[RegionPreference.BOTH][lang],
-  );
-  const expLabel = escapeTelegramMarkdown(formatExperienceDisplay(experienceLevel, lang));
-
-  const statusLabel =
-    status === 'PAUSED'
-      ? lang === 'en'
-        ? '⏸️ Paused'
-        : '⏸️ متوقف مؤقتاً'
-      : lang === 'en'
-        ? '✅ Live'
-        : '✅ شغال (Live)';
-
-  if (lang === 'en') {
-    return (
-      `⚙️ *DeployMe Pipeline Settings*\n\n` +
-      `📡 *Pipeline Status:* ${statusLabel}\n` +
-      `🎯 *Active Stack:*\n• ${specsList}\n\n` +
-      `📊 *Experience Level:*\n• ${expLabel}\n\n` +
-      `📍 *Market Scope:*\n• ${regionLabel}\n\n` +
-      `💡 Pick what you'd like to update below:`
-    );
-  }
-
-  return (
-    `⚙️ *إعدادات الـ Pipeline في DeployMe*\n\n` +
-    `📡 *حالة الرادار:* ${statusLabel}\n` +
-    `🎯 *الـ Stack المفعّل:*\n• ${specsList}\n\n` +
-    `📊 *مستوى الخبرة:*\n• ${expLabel}\n\n` +
-    `📍 *نطاق السوق:*\n• ${regionLabel}\n\n` +
-    `💡 اختار شو حابب تعدّل من الأزرار تحت:`
-  );
-}
+const defaultPreferenceRepository: IUserPreferenceRepository = cachedUserPreferenceRepository;
 
 export function registerSettingsHandler(
   bot: Bot<BotContext>,
@@ -173,7 +53,7 @@ export function registerSettingsHandler(
       if (!user) {
         const notFoundMsg =
           lang === 'en'
-            ? "⚠️ Stack config not found. Send /start to set up your DeployMe pipeline."
+            ? '⚠️ Stack config not found. Send /start to set up your DeployMe pipeline.'
             : '⚠️ لسا ما عملت إعداد لحسابك على DeployMe! ابعت /start عشان تضبط الـ Stack تبعك.';
         await ctx.reply(notFoundMsg);
         return;
@@ -181,7 +61,13 @@ export function registerSettingsHandler(
 
       const prefs = await prefRepo.findByUserId(user.id);
       const specs = prefs?.specializations || ctx.session?.selectedSpecializations || [];
-      const region = prefs?.regionPreference || ctx.session?.selectedRegion || RegionPreference.BOTH;
+      const region =
+        prefs?.regionPreference || ctx.session?.selectedRegion || RegionPreference.BOTH;
+      const targetMarkets =
+        prefs?.targetMarkets && prefs.targetMarkets.length > 0
+          ? prefs.targetMarkets
+          : ctx.session?.selectedMarkets;
+      const targetCountry = prefs?.targetCountry ?? ctx.session?.selectedCountry ?? null;
       const expLevel = prefs?.experienceLevel || null;
 
       // Update session state
@@ -191,14 +77,21 @@ export function registerSettingsHandler(
           language: lang,
           selectedSpecializations: specs,
           selectedRegion: region,
+          selectedMarkets: targetMarkets,
+          selectedCountry: targetCountry,
           preferences: {},
         };
       } else {
         ctx.session.selectedSpecializations = specs;
         ctx.session.selectedRegion = region;
+        if (targetMarkets) ctx.session.selectedMarkets = targetMarkets;
+        if (targetCountry !== undefined) ctx.session.selectedCountry = targetCountry;
       }
 
-      const message = formatSettingsDashboard(specs, region, user.status, lang, expLevel);
+      const message = formatSettingsDashboard(specs, region, user.status, lang, expLevel, {
+        targetMarkets,
+        targetCountry,
+      });
       const keyboard = buildSettingsKeyboard(lang);
 
       await ctx.reply(message, {
@@ -257,13 +150,19 @@ export function registerSettingsHandler(
     }
 
     ctx.session.step = 'region';
+    ctx.session.regionEditContext = 'settings';
     const lang = ctx.session.language || 'ar';
     const selectedRegion = ctx.session.selectedRegion || RegionPreference.BOTH;
+    const selectedMarkets =
+      ctx.session.selectedMarkets && ctx.session.selectedMarkets.length > 0
+        ? ctx.session.selectedMarkets
+        : deriveMarketsFromRegionPreference(selectedRegion);
+    ctx.session.selectedMarkets = selectedMarkets;
 
     await ctx.answerCallbackQuery();
 
     const regionPrompt = getRegionPromptMessage(lang);
-    const keyboard = buildRegionKeyboard(selectedRegion, lang);
+    const keyboard = buildRegionKeyboard(selectedMarkets, lang);
 
     try {
       await ctx.editMessageText(regionPrompt, {
@@ -361,7 +260,7 @@ export function registerSettingsHandler(
   });
 
   // 5. Save Experience Level callback
-  bot.callbackQuery(/^settings_exp:(JUNIOR|MID|SENIOR|ALL)$/, async (ctx) => {
+  bot.callbackQuery(/^settings_exp:(INTERN|JUNIOR|MID|SENIOR|ALL)$/, async (ctx) => {
     const rawLevel = ctx.match?.[1];
     const newLevel = rawLevel === 'ALL' ? null : rawLevel;
     const lang: SupportedLanguage = ctx.session?.language || 'ar';
@@ -379,6 +278,10 @@ export function registerSettingsHandler(
           await prefRepo.savePreferences(userRecord.id, {
             specializations: prefs?.specializations || [Specialization.BACKEND],
             regionPreference: prefs?.regionPreference || RegionPreference.BOTH,
+            ...(prefs?.targetMarkets && prefs.targetMarkets.length > 0
+              ? { targetMarkets: prefs.targetMarkets }
+              : {}),
+            ...(prefs?.targetCountry !== undefined ? { targetCountry: prefs.targetCountry } : {}),
             experienceLevel: newLevel as never,
             workType: prefs?.workType as never,
           });

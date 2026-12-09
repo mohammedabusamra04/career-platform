@@ -1,16 +1,19 @@
 import { z } from 'zod';
-import { Specialization } from '../../../shared/types/domain.types.js';
+import { RemoteScope, Specialization } from '../../../shared/types/domain.types.js';
 import { GeminiProvider } from '../../matching/ai/gemini.provider.js';
+import { normalizeTargetCountry } from '../../preferences/marketScope.taxonomy.js';
 import logger from '../../../shared/utils/logger.js';
 import type {
   AmbiguityResolver,
   AmbiguityResolutionInput,
   AmbiguityResolutionOutput,
-} from './job.classifier.js';
+  RemoteScopeResolutionInput,
+  RemoteScopeResolutionOutput,
+} from './classificationTypes.js';
 
 /**
  * Zod Schema for Structured AI Ambiguity Resolution (TASK-31.2 / Issue #95).
- * Enforces strict typing against Prisma Specialization enum with bounded confidence and reasoning.
+ * Enforces strict typing against domain Specialization enum with bounded confidence and reasoning.
  */
 export const AIAmbiguityResolutionSchema = z.object({
   specialization: z.nativeEnum(Specialization),
@@ -18,7 +21,15 @@ export const AIAmbiguityResolutionSchema = z.object({
   reasoning: z.string().max(200),
 });
 
+export const AIRemoteScopeResolutionSchema = z.object({
+  remoteScope: z.nativeEnum(RemoteScope),
+  country: z.string().max(64).nullable().optional(),
+  confidence: z.number().min(0).max(1),
+  reasoning: z.string().max(200),
+});
+
 export type AIAmbiguityResolution = z.infer<typeof AIAmbiguityResolutionSchema>;
+export type AIRemoteScopeResolution = z.infer<typeof AIRemoteScopeResolutionSchema>;
 
 /** Minimal interface for text generation capability in AI providers. */
 export interface TextGenerator {
@@ -80,10 +91,7 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
 
     try {
       const provider = this.getProvider();
-      const rawText = await this.executeWithTimeout(
-        provider.generateText(prompt),
-        this.timeoutMs,
-      );
+      const rawText = await this.executeWithTimeout(provider.generateText(prompt), this.timeoutMs);
 
       if (!rawText || !rawText.trim()) {
         logger.warn(`[GeminiAmbiguityResolver] Empty response received for title: "${cleanTitle}"`);
@@ -105,6 +113,67 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
         reasoning: err instanceof Error ? err.message : 'AI outage',
       };
     }
+  }
+
+  /**
+   * Resolves ambiguous/UNKNOWN remoteScope and optional ISO-2 country constraint once at collection time.
+   */
+  public async resolveRemoteScope(
+    input: RemoteScopeResolutionInput,
+  ): Promise<RemoteScopeResolutionOutput> {
+    const cleanTitle = (input.title || '').trim();
+    const cleanLocation = (input.location || '').trim();
+    const cleanDesc = (input.description || '').trim().slice(0, 600);
+    const prompt = this.buildRemoteScopePrompt(cleanTitle, cleanLocation, cleanDesc);
+
+    try {
+      const provider = this.getProvider();
+      const rawText = await this.executeWithTimeout(provider.generateText(prompt), this.timeoutMs);
+      if (!rawText || !rawText.trim()) {
+        return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
+      }
+
+      const parsed = JSON.parse(this.extractJson(rawText));
+      const result = AIRemoteScopeResolutionSchema.safeParse(parsed);
+      if (!result.success) {
+        logger.warn(
+          `[GeminiAmbiguityResolver] RemoteScope Zod validation failed for "${cleanTitle}": ${result.error.message}`,
+        );
+        return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
+      }
+
+      const normCountry = result.data.country
+        ? (normalizeTargetCountry(result.data.country) ?? null)
+        : null;
+      return {
+        remoteScope: result.data.remoteScope,
+        country: normCountry,
+        confidence: result.data.confidence,
+        reasoning: result.data.reasoning,
+      };
+    } catch (err) {
+      logger.warn(
+        `[GeminiAmbiguityResolver] RemoteScope resolution error for "${cleanTitle}": ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
+    }
+  }
+
+  private buildRemoteScopePrompt(title: string, location: string, description: string): string {
+    return `SYSTEM: You classify remote work geographic eligibility into WORLDWIDE, REGION, COUNTRY, or UNKNOWN.
+
+Job Title: ${title}
+Location: ${location || 'Unspecified'}
+Description:
+${description || 'No description provided.'}
+
+Respond strictly with valid JSON:
+{
+  "remoteScope": "WORLDWIDE" | "REGION" | "COUNTRY" | "UNKNOWN",
+  "country": "<2-letter ISO code if COUNTRY, otherwise null>",
+  "confidence": <number between 0.0 and 1.0>,
+  "reasoning": "<short explanation, max 200 chars>"
+}`;
   }
 
   /**

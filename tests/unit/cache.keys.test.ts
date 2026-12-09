@@ -21,4 +21,12 @@ describe('cacheKeys', () => {
   it('should generate the correct userSentJob key', () => {
     expect(cacheKeys.userSentJob(12345, 'fp_xyz')).toBe('user:12345:sent:fp_xyz');
   });
+
+  it('should generate the correct explorerSharedJobs key', () => {
+    expect(cacheKeys.explorerSharedJobs('hash123')).toBe('explorer:jobs:hash123');
+  });
+
+  it('should generate the correct userPreference key', () => {
+    expect(cacheKeys.userPreference('user-1')).toBe('user:preference:user-1');
+  });
 });

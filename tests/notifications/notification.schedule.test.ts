@@ -44,6 +44,8 @@ describe('NotificationScheduleService.getLatestDueSlot', () => {
   });
 
   it('returns null when no valid time is configured', () => {
-    expect(service.getLatestDueSlot('Asia/Gaza', ['bad', ''], at('2026-01-15T05:00:00Z'))).toBeNull();
+    expect(
+      service.getLatestDueSlot('Asia/Gaza', ['bad', ''], at('2026-01-15T05:00:00Z')),
+    ).toBeNull();
   });
 });

@@ -3,7 +3,12 @@ import { ProductionCutoverChecker } from '../../../src/modules/production/cutove
 import env from '../../../src/config/env.js';
 
 describe('TASK-49.1: ProductionCutoverChecker Unit Tests (#136)', () => {
-  let mockPrisma: any;
+  let mockDbHealth: any;
+  let mockUserRepo: any;
+  let mockUserPrefRepo: any;
+  let mockJobRepo: any;
+  let mockSentJobRepo: any;
+  let mockDeliverySlotRepo: any;
   let mockRedis: any;
   let checker: ProductionCutoverChecker;
 
@@ -14,38 +19,44 @@ describe('TASK-49.1: ProductionCutoverChecker Unit Tests (#136)', () => {
       (env as any).telegramBotToken = 'mock_telegram_bot_token_for_ci_test';
     }
     if (!env.databaseUrl) {
-      (env as any).databaseUrl = 'postgresql://postgres:postgres@localhost:5432/career_platform?schema=public';
+      (env as any).databaseUrl =
+        'postgresql://postgres:postgres@localhost:5432/career_platform?schema=public';
     }
     if (!env.redisUrl) {
       (env as any).redisUrl = 'redis://localhost:6379';
     }
 
-    mockPrisma = {
+    mockDbHealth = {
       connect: vi.fn().mockResolvedValue(undefined),
       disconnect: vi.fn().mockResolvedValue(undefined),
-      user: {
-        count: vi.fn().mockResolvedValue(9),
-        findFirst: vi.fn().mockResolvedValue({ id: 'u_1' }),
-      },
-      userPreference: {
-        count: vi.fn().mockResolvedValue(9),
-        findFirst: vi.fn().mockResolvedValue({ id: 'pref_1' }),
-      },
-      job: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'job_1' }),
-      },
-      sentJob: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'sent_1' }),
-      },
-      deliverySlot: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'slot_1' }),
-      },
       getPoolMetrics: vi.fn().mockResolvedValue({
         total: 5,
         active: 2,
         idle: 3,
         maxPoolSize: 20,
       }),
+    };
+
+    mockUserRepo = {
+      count: vi.fn().mockResolvedValue(9),
+      existsAny: vi.fn().mockResolvedValue(true),
+    };
+
+    mockUserPrefRepo = {
+      count: vi.fn().mockResolvedValue(9),
+      existsAny: vi.fn().mockResolvedValue(true),
+    };
+
+    mockJobRepo = {
+      existsAny: vi.fn().mockResolvedValue(true),
+    };
+
+    mockSentJobRepo = {
+      existsAny: vi.fn().mockResolvedValue(true),
+    };
+
+    mockDeliverySlotRepo = {
+      existsAny: vi.fn().mockResolvedValue(true),
     };
 
     mockRedis = {
@@ -55,7 +66,15 @@ describe('TASK-49.1: ProductionCutoverChecker Unit Tests (#136)', () => {
       quit: vi.fn().mockResolvedValue(undefined),
     };
 
-    checker = new ProductionCutoverChecker(mockPrisma as any, mockRedis as any);
+    checker = new ProductionCutoverChecker({
+      databaseHealth: mockDbHealth,
+      userRepository: mockUserRepo,
+      userPreferenceRepository: mockUserPrefRepo,
+      jobRepository: mockJobRepo,
+      sentJobRepository: mockSentJobRepo,
+      deliverySlotRepository: mockDeliverySlotRepo,
+      redis: mockRedis,
+    });
   });
 
   describe('checkEnvironment', () => {
@@ -74,9 +93,9 @@ describe('TASK-49.1: ProductionCutoverChecker Unit Tests (#136)', () => {
 
       expect(check.passed).toBe(true);
       expect(check.durationFormatted).toBeDefined();
-      expect(mockPrisma.connect).toHaveBeenCalled();
-      expect(mockPrisma.user.count).toHaveBeenCalled();
-      expect(mockPrisma.userPreference.count).toHaveBeenCalled();
+      expect(mockDbHealth.connect).toHaveBeenCalled();
+      expect(mockUserRepo.count).toHaveBeenCalled();
+      expect(mockUserPrefRepo.count).toHaveBeenCalled();
       expect(stats).toEqual({
         userCount: 9,
         preferenceCount: 9,
@@ -87,7 +106,7 @@ describe('TASK-49.1: ProductionCutoverChecker Unit Tests (#136)', () => {
     });
 
     it('handles database connection failure gracefully without throwing', async () => {
-      mockPrisma.connect.mockRejectedValueOnce(new Error('Connection timed out'));
+      mockDbHealth.connect.mockRejectedValueOnce(new Error('Connection timed out'));
 
       const { check, stats } = await checker.checkDatabase();
 
@@ -102,16 +121,16 @@ describe('TASK-49.1: ProductionCutoverChecker Unit Tests (#136)', () => {
       const result = await checker.checkTablesIntegrity();
 
       expect(result.passed).toBe(true);
-      expect(mockPrisma.user.findFirst).toHaveBeenCalled();
-      expect(mockPrisma.userPreference.findFirst).toHaveBeenCalled();
-      expect(mockPrisma.job.findFirst).toHaveBeenCalled();
-      expect(mockPrisma.sentJob.findFirst).toHaveBeenCalled();
-      expect(mockPrisma.deliverySlot.findFirst).toHaveBeenCalled();
+      expect(mockUserRepo.existsAny).toHaveBeenCalled();
+      expect(mockUserPrefRepo.existsAny).toHaveBeenCalled();
+      expect(mockJobRepo.existsAny).toHaveBeenCalled();
+      expect(mockSentJobRepo.existsAny).toHaveBeenCalled();
+      expect(mockDeliverySlotRepo.existsAny).toHaveBeenCalled();
       expect(result.details).toContain('All 5 core relational tables');
     });
 
     it('reports failure if any table probe query throws', async () => {
-      mockPrisma.job.findFirst.mockRejectedValueOnce(new Error('relation "Job" does not exist'));
+      mockJobRepo.existsAny.mockRejectedValueOnce(new Error('relation "Job" does not exist'));
 
       const result = await checker.checkTablesIntegrity();
 

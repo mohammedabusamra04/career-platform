@@ -7,6 +7,7 @@ This runbook documents step-by-step procedures for safely rolling back SmartJobs
 ## 1. Rollback Decision Criteria
 
 Initiate a rollback under the following conditions:
+
 - **Catastrophic Database Corruption:** Relational table structures or user preferences become inconsistent and cannot be reconciled.
 - **Unrecoverable Dispatch Loop Crash:** Persistent application fatal exceptions preventing the Express server and Telegram bot from booting.
 - **Critical Security Breach or Key Compromise:** Immediate rollback to isolated maintenance state while credentials are rotated.
@@ -16,29 +17,35 @@ Initiate a rollback under the following conditions:
 ## 2. Emergency Pause Mode
 
 If immediate traffic suspension is required to stop errant notifications:
+
 ```bash
 npm run ops:emergency-pause
 ```
-*Sets `global_delivery_pause` in Redis and temporarily flags active subscribers, preventing dispatch loops from initiating until lifted.*
+
+_Sets `global_delivery_pause` in Redis and temporarily flags active subscribers, preventing dispatch loops from initiating until lifted._
 
 ---
 
 ## 3. Disaster Recovery & Snapshot Restoration
 
 ### 3.1 Redis Snapshot Verification & Restoration
+
 All migration executions generate timestamped JSON snapshot backups in `backup/redis-migration-snapshot-<timestamp>.json`.
 
 To inspect and verify an existing snapshot:
+
 ```bash
 npm run ops:rollback:check
 ```
 
 To restore user preferences from a verified snapshot:
+
 ```bash
 npx tsx src/scripts/rollbackV2.ts --restore-snapshot backup/redis-migration-snapshot-<timestamp>.json
 ```
 
 ### 3.2 Neon Point-in-Time Branch Recovery
+
 Because PostgreSQL is hosted on Neon (Lakebase Postgres), database state can be instantly rolled back using Neon's copy-on-write branching without downtime:
 
 1. **Identify Stable History Point:**
@@ -63,6 +70,6 @@ Because PostgreSQL is hosted on Neon (Lakebase Postgres), database state can be 
 ## 4. Zero Data Loss Guarantee
 
 When performing a rollback:
+
 - **User Preference Hashes:** Checked and recomputed deterministically using `PreferenceHasher.hash()`.
 - **Sent Jobs History:** The `SentJob` historical table remains intact across code rollbacks, preventing repeat recommendations or duplicate deliveries to users within the deduplication window (`HISTORICAL_SENT_WINDOW = ms('4h')`).
-

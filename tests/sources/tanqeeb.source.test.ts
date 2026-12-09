@@ -59,4 +59,50 @@ describe('TanqeebJobSource (TASK-25.2: Fixture Testing)', () => {
     const jobs = await source.fetchJobs({ jobTitle: 'developer' });
     expect(jobs).toEqual([]);
   });
+
+  it('paginates 4 pages (96 jobs), stops on 48h cutoff, and splits across 10 specializations', async () => {
+    const makeCards = (prefix: string, count: number, dateText = '1 day ago'): string =>
+      Array.from(
+        { length: count },
+        (_, i) => `
+        <div class="card-list-item">
+          <h2><a href="/en/jobs/${prefix}-${i}">${prefix} Job ${i}</a></h2>
+          <span class="card-company">Gulf Tech</span>
+          <span class="card-location">Dubai</span>
+          <span class="date">${dateText}</span>
+        </div>`,
+      ).join('');
+
+    global.fetch = vi.fn().mockImplementation(async (url: string) => {
+      const match = /[?&]page=(\d+)/.exec(url);
+      const page = match ? Number(match[1]) : 1;
+      return { ok: true, text: async () => (page <= 4 ? makeCards(`p${page}`, 24) : '') };
+    });
+    const jobs = await source.fetchJobs({ jobTitle: 'DevOps' });
+    expect(jobs).toHaveLength(96);
+
+    const earlyStopFetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('page=2')) {
+        return { ok: true, text: async () => makeCards('old', 2, '5 days ago') };
+      }
+      return { ok: true, text: async () => makeCards('fresh', 7, '1 day ago') };
+    });
+    global.fetch = earlyStopFetch;
+    const freshJobs = await source.fetchJobs({ jobTitle: 'DevOps' });
+    expect(freshJobs).toHaveLength(7);
+    expect(earlyStopFetch.mock.calls.some(([u]) => String(u).includes('page=3'))).toBe(false);
+
+    const seenQueries = new Set<string>();
+    global.fetch = vi.fn().mockImplementation(async (url: string) => {
+      const parsed = new URL(String(url));
+      const q = parsed.searchParams.get('keywords') || '';
+      const page = Number(parsed.searchParams.get('page') || '1');
+      seenQueries.add(q);
+      if (page > 1) return { ok: true, text: async () => '' };
+      return { ok: true, text: async () => makeCards(q, 8) };
+    });
+    const splitJobs = await source.fetchJobs();
+    expect(seenQueries.size).toBe(10);
+    expect(splitJobs).toHaveLength(80);
+  });
 });

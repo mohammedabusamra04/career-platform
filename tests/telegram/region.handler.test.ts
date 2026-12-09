@@ -63,33 +63,36 @@ describe('TASK-35.1: Region Preference Selection (Arab, International, Both) (#1
       [RegionPreference.ARAB, 'region_select:ARAB'],
       [RegionPreference.INTERNATIONAL, 'region_select:INTERNATIONAL'],
       [RegionPreference.BOTH, 'region_select:BOTH'],
-    ])('selects %s region and updates reply markup with checkmark', async (expectedRegion, callbackData) => {
-      const route = getHandlerFor(callbackData);
-      expect(route).not.toBeNull();
+    ])(
+      'selects %s region and updates reply markup with checkmark',
+      async (expectedRegion, callbackData) => {
+        const route = getHandlerFor(callbackData);
+        expect(route).not.toBeNull();
 
-      const mockCtx = {
-        match: route!.match,
-        session: {
-          step: 'region',
-          language: 'ar',
-          selectedSpecializations: [Specialization.BACKEND],
-          selectedRegion: RegionPreference.BOTH,
-          preferences: {},
-        },
-        answerCallbackQuery: vi.fn().mockResolvedValue(undefined),
-        editMessageReplyMarkup: vi.fn().mockResolvedValue(undefined),
-      } as unknown as BotContext;
+        const mockCtx = {
+          match: route!.match,
+          session: {
+            step: 'region',
+            language: 'ar',
+            selectedSpecializations: [Specialization.BACKEND],
+            selectedRegion: RegionPreference.BOTH,
+            preferences: {},
+          },
+          answerCallbackQuery: vi.fn().mockResolvedValue(undefined),
+          editMessageReplyMarkup: vi.fn().mockResolvedValue(undefined),
+        } as unknown as BotContext;
 
-      await route!.handler(mockCtx);
+        await route!.handler(mockCtx);
 
-      expect(mockCtx.session.selectedRegion).toBe(expectedRegion);
-      expect(mockCtx.answerCallbackQuery).toHaveBeenCalled();
-      expect(mockCtx.editMessageReplyMarkup).toHaveBeenCalledWith(
-        expect.objectContaining({
-          reply_markup: expect.anything(),
-        }),
-      );
-    });
+        expect(mockCtx.session.selectedRegion).toBe(expectedRegion);
+        expect(mockCtx.answerCallbackQuery).toHaveBeenCalled();
+        expect(mockCtx.editMessageReplyMarkup).toHaveBeenCalledWith(
+          expect.objectContaining({
+            reply_markup: expect.anything(),
+          }),
+        );
+      },
+    );
   });
 
   describe('Navigation: Back to Specializations (region_back)', () => {
@@ -183,4 +186,3 @@ describe('TASK-35.1: Region Preference Selection (Arab, International, Both) (#1
     });
   });
 });
-

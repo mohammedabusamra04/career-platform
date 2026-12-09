@@ -1,10 +1,7 @@
 import type { MatchedJob } from '../../matching/matching.service.js';
 import { formatMatchTone } from './digestCard.formatter.js';
 
-export function formatJobMessage(
-  matchedJob: MatchedJob,
-  lang: 'ar' | 'en' = 'ar',
-): string {
+export function formatJobMessage(matchedJob: MatchedJob, lang: 'ar' | 'en' = 'ar'): string {
   const { job, score } = matchedJob;
 
   const targetUrl =

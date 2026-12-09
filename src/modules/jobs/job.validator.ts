@@ -1,5 +1,6 @@
 import ms from 'ms';
 import type { Job } from './job.types.js';
+import { isPaywalledOrMiddlemanUrl } from './sanitization/urlSanitizer.js';
 import logger from '../../shared/utils/logger.js';
 
 export const MAX_JOB_AGE_DAYS = 21;
@@ -25,6 +26,8 @@ export function validateJob(job: Job, now?: unknown): boolean {
     typeof job.company === 'string' &&
     job.company.trim().length > 0 &&
     isValidUrl(url) &&
+    !isPaywalledOrMiddlemanUrl(url) &&
+    !isPaywalledOrMiddlemanUrl(job.url) &&
     typeof job.source === 'string' &&
     job.source.trim().length > 0 &&
     hasValidPublicationDate &&

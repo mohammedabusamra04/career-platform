@@ -161,9 +161,7 @@ describe('TASK-36.1: /settings Interactive Preference Editor (#105)', () => {
 
       await settingsCommandHandler!(mockCtx);
 
-      expect(mockCtx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Send /start'),
-      );
+      expect(mockCtx.reply).toHaveBeenCalledWith(expect.stringContaining('Send /start'));
     });
   });
 

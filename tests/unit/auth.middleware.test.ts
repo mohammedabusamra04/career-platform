@@ -1,6 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { Request, Response, NextFunction } from 'express';
-import { requirePipelineAuth, secureCompareTokens } from '../../src/shared/middleware/auth.middleware.js';
+import {
+  requirePipelineAuth,
+  secureCompareTokens,
+} from '../../src/shared/middleware/auth.middleware.js';
 import env from '../../src/config/env.js';
 import { AppError } from '../../src/shared/errors/AppError.js';
 import logger from '../../src/shared/utils/logger.js';
@@ -41,7 +44,9 @@ describe('TASK-45.2: Secure Pipeline Endpoint Authentication (#129)', () => {
       // Pass null/undefined as invalid inputs to force exception
       const result = secureCompareTokens(null as unknown as string, 'expected');
       expect(result).toBe(false);
-      expect(loggerSpy).toHaveBeenCalledWith(expect.stringContaining('[PipelineAuth] Error performing constant-time token comparison'));
+      expect(loggerSpy).toHaveBeenCalledWith(
+        expect.stringContaining('[PipelineAuth] Error performing constant-time token comparison'),
+      );
     });
   });
 

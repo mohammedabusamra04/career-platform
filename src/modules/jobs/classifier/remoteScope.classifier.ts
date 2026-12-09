@@ -96,6 +96,35 @@ export class RemoteScopeClassifier {
     الأردن: 'JO',
     الاردن: 'JO',
 
+    // Palestine
+    palestine: 'PS',
+    ps: 'PS',
+    فلسطين: 'PS',
+
+    // Bahrain, Oman, Lebanon, Morocco, Tunisia, Algeria, Iraq
+    bahrain: 'BH',
+    bh: 'BH',
+    البحرين: 'BH',
+    oman: 'OM',
+    om: 'OM',
+    عمان: 'OM',
+    عُمان: 'OM',
+    lebanon: 'LB',
+    lb: 'LB',
+    لبنان: 'LB',
+    morocco: 'MA',
+    ma: 'MA',
+    المغرب: 'MA',
+    tunisia: 'TN',
+    tn: 'TN',
+    تونس: 'TN',
+    algeria: 'DZ',
+    dz: 'DZ',
+    الجزائر: 'DZ',
+    iraq: 'IQ',
+    iq: 'IQ',
+    العراق: 'IQ',
+
     // France
     france: 'FR',
     fr: 'FR',
@@ -188,8 +217,9 @@ export class RemoteScopeClassifier {
 
     // Detect if title/location/metadata claims broad remote or worldwide
     const titleHasRemote = /\b(?:remote|عن\s+بعد)\b/i.test(title);
-    const locationIsRemote =
-      /^\s*(?:remote|عن\s*بعد|telecommute|work\s+from\s+home)\s*$/i.test(location);
+    const locationIsRemote = /^\s*(?:remote|عن\s*بعد|telecommute|work\s+from\s+home)\s*$/i.test(
+      location,
+    );
     const hasBroadWorldwideEvidence =
       RemoteScopeClassifier.WORLDWIDE_REGEX.test(fullText) ||
       /\b(?:anywhere|everywhere)\b/i.test(location) ||
@@ -224,6 +254,17 @@ export class RemoteScopeClassifier {
         confidence,
         evidence: `Country restriction detected from ${countryResult.source}: ${countryResult.code}${contradictionNote}`,
         hasContradiction: isContradiction,
+      };
+    }
+
+    // 1b. Honor explicit structured remoteScope from JSON-LD / API metadata when no country restriction exists
+    if (job.remoteScope && job.remoteScope !== RemoteScope.UNKNOWN) {
+      return {
+        scope: job.remoteScope,
+        country: structuredCountry ? this.normalizeCountryCode(structuredCountry) : null,
+        confidence: 0.95,
+        evidence: `Structured remoteScope signal: ${job.remoteScope}`,
+        hasContradiction: false,
       };
     }
 

@@ -1,6 +1,8 @@
 import type {
   JobStatus,
   RemoteScope,
+  RegionPreference,
+  MarketScope,
   Specialization,
   ExperienceLevel,
   WorkType,
@@ -73,6 +75,16 @@ export interface JobFilter {
   offset?: number;
 }
 
+export interface ExplorerJobQuery {
+  specializations: Specialization[];
+  regionPreference?: RegionPreference;
+  targetMarkets?: MarketScope[];
+  targetCountry?: string | null;
+  publishedSince?: Date;
+  excludedTitles?: string[];
+  limit?: number;
+}
+
 export interface UpsertResult {
   job: JobEntity;
   isNew: boolean;
@@ -86,6 +98,12 @@ export interface IJobRepository {
   findBySemanticKey(semanticKey: string): Promise<JobEntity | null>;
   count(status?: JobStatus): Promise<number>;
   findActiveJobs(filter?: JobFilter): Promise<JobEntity[]>;
+  findExplorerCandidates(query: ExplorerJobQuery): Promise<JobEntity[]>;
+  findActiveJobsForSpecializations?(
+    specializations: Specialization[],
+    limit?: number,
+  ): Promise<JobEntity[]>;
+  existsAny?(): Promise<boolean>;
   expireStaleJobs(retentionDays?: number, now?: Date): Promise<number>;
   markJobAsClosed(idOrDeduplicationKey: string): Promise<JobEntity>;
   updateStatus(id: string, status: JobStatus): Promise<JobEntity>;

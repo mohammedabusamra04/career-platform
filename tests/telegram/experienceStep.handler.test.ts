@@ -6,7 +6,10 @@ import {
   getExperienceStepPromptMessage,
 } from '../../src/bot/handlers/experienceStep.handler.js';
 import { buildExperienceKeyboard } from '../../src/bot/keyboards/experience.keyboard.js';
-import { RegionPreference, Specialization } from '../../src/modules/preferences/preference.taxonomy.js';
+import {
+  RegionPreference,
+  Specialization,
+} from '../../src/modules/preferences/preference.taxonomy.js';
 
 describe('ExperienceStepHandler (Step 3: Experience Level)', () => {
   type CallbackHandler = (ctx: BotContext) => Promise<void>;
@@ -153,4 +156,3 @@ describe('ExperienceStepHandler (Step 3: Experience Level)', () => {
     });
   });
 });
-

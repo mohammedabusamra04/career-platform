@@ -263,9 +263,9 @@ export class JobDetailEnricher {
     return job;
   }
 
-  public async enrichJobs<T extends Partial<Job> & { url?: string; applicationUrl?: string | null }>(
-    jobs: T[],
-  ): Promise<T[]> {
+  public async enrichJobs<
+    T extends Partial<Job> & { url?: string; applicationUrl?: string | null },
+  >(jobs: T[]): Promise<T[]> {
     if (!Array.isArray(jobs) || jobs.length === 0) {
       return [];
     }

@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { PrismaClient } from '@prisma/client';
-import { FirstDigestService } from '../../src/modules/delivery/firstDigest.service.js';
+import {
+  FirstDigestService,
+  type FirstDigestResult,
+} from '../../src/modules/delivery/firstDigest.service.js';
+import { JobExplorerService } from '../../src/modules/jobs/jobExplorer.service.js';
+import type { IJobRepository } from '../../src/modules/jobs/repositories/job.repository.interface.js';
+import type { IUserPreferenceRepository } from '../../src/modules/preferences/repositories/userPreference.repository.interface.js';
+import type { ISentJobRepository } from '../../src/modules/notifications/repositories/sentJob.repository.interface.js';
 import { equivalenceMatchingService } from '../../src/modules/matching/equivalenceMatching.service.js';
 import {
   Specialization,
@@ -8,7 +14,16 @@ import {
 } from '../../src/modules/preferences/preference.taxonomy.js';
 
 describe('FirstDigestService (TASK-40.1)', () => {
-  let mockPrisma: unknown;
+  let mockJobRepo: {
+    findExplorerCandidates: ReturnType<typeof vi.fn>;
+  };
+  let mockPrefRepo: {
+    findByUserId: ReturnType<typeof vi.fn>;
+  };
+  let mockSentJobRepo: {
+    getSentJobIdsForUser: ReturnType<typeof vi.fn>;
+    recordBatchSent: ReturnType<typeof vi.fn>;
+  };
   let mockLinkVerifier: {
     verifyJobLinkLiveness: ReturnType<typeof vi.fn>;
     filterLiveJobs: ReturnType<typeof vi.fn>;
@@ -24,23 +39,27 @@ describe('FirstDigestService (TASK-40.1)', () => {
       filterLiveJobs: vi.fn().mockImplementation((jobs) => Promise.resolve(jobs)),
     };
 
-    mockPrisma = {
-      job: {
-        findMany: vi.fn(),
-      },
-      sentJob: {
-        findMany: vi.fn(),
-        createMany: vi.fn(),
-      },
-      userPreference: {
-        findUnique: vi.fn(),
-      },
+    mockSentJobRepo = {
+      getSentJobIdsForUser: vi.fn().mockResolvedValue(new Set()),
+      recordBatchSent: vi.fn().mockResolvedValue(undefined),
     };
 
-    service = new FirstDigestService(
-      mockPrisma as PrismaClient,
-      mockLinkVerifier as unknown as any,
-    );
+    mockJobRepo = {
+      findExplorerCandidates: vi.fn().mockResolvedValue([]),
+    };
+
+    mockPrefRepo = {
+      findByUserId: vi.fn().mockResolvedValue(null),
+    };
+
+    service = new FirstDigestService({
+      sentJobRepository: mockSentJobRepo as unknown as ISentJobRepository,
+      jobExplorer: new JobExplorerService({
+        jobRepository: mockJobRepo as unknown as IJobRepository,
+        preferenceRepository: mockPrefRepo as unknown as IUserPreferenceRepository,
+      }),
+      linkVerifier: mockLinkVerifier as unknown as any,
+    });
   });
 
   const mockBaseDate = new Date();
@@ -94,8 +113,8 @@ describe('FirstDigestService (TASK-40.1)', () => {
   ];
 
   it('queries active jobs, matches top jobs, and returns candidates for delivery', async () => {
-    mockPrisma.job.findMany.mockResolvedValueOnce(mockActiveJobs);
-    mockPrisma.sentJob.findMany.mockResolvedValueOnce([]); // No prior sent jobs
+    mockJobRepo.findExplorerCandidates.mockResolvedValueOnce(mockActiveJobs);
+    mockSentJobRepo.getSentJobIdsForUser.mockResolvedValueOnce(new Set()); // No prior sent jobs
 
     const preferences = {
       specializations: [Specialization.BACKEND],
@@ -110,19 +129,16 @@ describe('FirstDigestService (TASK-40.1)', () => {
 
     // Verify recordDeliveredJobs can be called post-dispatch
     await service.recordDeliveredJobs('user-uuid-1', result.deliveredJobIds);
-    expect(mockPrisma.sentJob.createMany).toHaveBeenCalledWith({
-      data: [
-        { userId: 'user-uuid-1', jobId: 'job-1' },
-        { userId: 'user-uuid-1', jobId: 'job-2' },
-      ],
-      skipDuplicates: true,
-    });
+    expect(mockSentJobRepo.recordBatchSent).toHaveBeenCalledWith([
+      { userId: 'user-uuid-1', jobId: 'job-1' },
+      { userId: 'user-uuid-1', jobId: 'job-2' },
+    ]);
   });
 
   it('subtracts already sent jobs from the immediate first digest', async () => {
-    mockPrisma.job.findMany.mockResolvedValueOnce(mockActiveJobs);
+    mockJobRepo.findExplorerCandidates.mockResolvedValueOnce(mockActiveJobs);
     // User already received job-1 in a previous interaction
-    mockPrisma.sentJob.findMany.mockResolvedValueOnce([{ jobId: 'job-1' }]);
+    mockSentJobRepo.getSentJobIdsForUser.mockResolvedValueOnce(new Set(['job-1']));
 
     const preferences = {
       specializations: [Specialization.BACKEND],
@@ -152,7 +168,8 @@ describe('FirstDigestService (TASK-40.1)', () => {
           remoteScope: 'WORLDWIDE',
           score: 95,
           explanationAr: '🎯 **نسبة التوافق: 95% (95/100)**\n• 🎯 تطابق تام مع تخصصك الأساسي (+50)',
-          explanationEn: '🎯 **Match Score: 95% (95/100)**\n• 🎯 Exact match with your primary specialization (+50)',
+          explanationEn:
+            '🎯 **Match Score: 95% (95/100)**\n• 🎯 Exact match with your primary specialization (+50)',
         },
       ],
       deliveredJobIds: ['job-1'],
@@ -211,7 +228,9 @@ describe('FirstDigestService (TASK-40.1)', () => {
     expect(formattedAr).not.toContain('🏢 *الشركة:*');
 
     // Title 2: should not have backslashes on parens
-    expect(formattedAr).toContain('[Data Engineer (Remote, US)](https://www.linkedin.com/jobs/view/4489568760)');
+    expect(formattedAr).toContain(
+      '[Data Engineer (Remote, US)](https://www.linkedin.com/jobs/view/4489568760)',
+    );
     // Job 2: should show Platform as LinkedIn
     expect(formattedAr).toContain('🌐 المنصة: لينكدإن (LinkedIn)');
     expect(formattedAr).not.toContain('LinkedIn Employer');
@@ -231,9 +250,8 @@ describe('FirstDigestService (TASK-40.1)', () => {
   });
 
   it('completes delivery execution in <1.5 seconds (Acceptance Criteria)', async () => {
-    mockPrisma.job.findMany.mockResolvedValueOnce(mockActiveJobs);
-    mockPrisma.sentJob.findMany.mockResolvedValueOnce([]);
-    mockPrisma.sentJob.createMany.mockResolvedValueOnce({ count: 2 });
+    mockJobRepo.findExplorerCandidates.mockResolvedValueOnce(mockActiveJobs);
+    mockSentJobRepo.getSentJobIdsForUser.mockResolvedValueOnce(new Set());
 
     const startTime = Date.now();
     await service.generateAndDeliverFirstDigest('user-uuid-1', {
@@ -247,7 +265,7 @@ describe('FirstDigestService (TASK-40.1)', () => {
 
   describe('Zero-Match Empty State Guidance (TASK-40.2)', () => {
     it('returns clean empty state when no active jobs match user criteria', async () => {
-      mockPrisma.job.findMany.mockResolvedValueOnce([]); // No active jobs
+      mockJobRepo.findExplorerCandidates.mockResolvedValueOnce([]); // No active jobs
 
       const result = await service.generateAndDeliverFirstDigest('user-uuid-1', {
         specializations: [Specialization.SECURITY],
@@ -257,7 +275,7 @@ describe('FirstDigestService (TASK-40.1)', () => {
       expect(result.hasMatches).toBe(false);
       expect(result.jobs).toEqual([]);
       expect(result.deliveredJobIds).toEqual([]);
-      expect(mockPrisma.sentJob.createMany).not.toHaveBeenCalled();
+      expect(mockSentJobRepo.recordBatchSent).not.toHaveBeenCalled();
     });
 
     it('formats polite bilingual empty state guidance without star emojis and includes settings advice', () => {
@@ -309,7 +327,7 @@ describe('FirstDigestService (TASK-40.1)', () => {
   describe('getPersonalizedDigestJobs', () => {
     it('applies region, experience, work-type, and sent-job filtering correctly', async () => {
       // User preferences: Backend, Arab region only, Senior level
-      (mockPrisma as { userPreference: { findUnique: ReturnType<typeof vi.fn> } }).userPreference.findUnique.mockResolvedValueOnce({
+      mockPrefRepo.findByUserId.mockResolvedValueOnce({
         userId: 'user-uuid-1',
         specializations: [Specialization.BACKEND],
         regionPreference: RegionPreference.ARAB,
@@ -353,9 +371,9 @@ describe('FirstDigestService (TASK-40.1)', () => {
         },
       ];
 
-      (mockPrisma as { job: { findMany: ReturnType<typeof vi.fn> } }).job.findMany.mockResolvedValueOnce(jobs);
+      mockJobRepo.findExplorerCandidates.mockResolvedValueOnce(jobs);
       // No historical sent jobs
-      (mockPrisma as { sentJob: { findMany: ReturnType<typeof vi.fn> } }).sentJob.findMany.mockResolvedValueOnce([]);
+      mockSentJobRepo.getSentJobIdsForUser.mockResolvedValueOnce(new Set());
 
       const personalized = await service.getPersonalizedDigestJobs('user-uuid-1');
 
@@ -364,7 +382,7 @@ describe('FirstDigestService (TASK-40.1)', () => {
     });
 
     it('evaluates enough active jobs after preference matching to provide the requested maximum', async () => {
-      (mockPrisma as { userPreference: { findUnique: ReturnType<typeof vi.fn> } }).userPreference.findUnique.mockResolvedValueOnce({
+      mockPrefRepo.findByUserId.mockResolvedValueOnce({
         userId: 'user-uuid-2',
         specializations: [Specialization.BACKEND],
         regionPreference: RegionPreference.BOTH,
@@ -389,16 +407,16 @@ describe('FirstDigestService (TASK-40.1)', () => {
         publishedAt: new Date(),
       }));
 
-      (mockPrisma as { job: { findMany: ReturnType<typeof vi.fn> } }).job.findMany.mockResolvedValueOnce(generatedJobs);
-      (mockPrisma as { sentJob: { findMany: ReturnType<typeof vi.fn> } }).sentJob.findMany.mockResolvedValueOnce([]);
+      mockJobRepo.findExplorerCandidates.mockResolvedValueOnce(generatedJobs);
+      mockSentJobRepo.getSentJobIdsForUser.mockResolvedValueOnce(new Set());
 
       const result = await service.getPersonalizedDigestJobs('user-uuid-2');
 
       // Caps at exactly 20 jobs for 4 pages of 5 jobs each
       expect(result).toHaveLength(20);
-      expect((mockPrisma as { job: { findMany: ReturnType<typeof vi.fn> } }).job.findMany).toHaveBeenCalledWith(
+      expect(mockJobRepo.findExplorerCandidates).toHaveBeenCalledWith(
         expect.objectContaining({
-          take: 250,
+          limit: 250,
         }),
       );
     });
@@ -440,11 +458,11 @@ describe('FirstDigestService (TASK-40.1)', () => {
         }),
       };
 
-      const customService = new FirstDigestService(
-        mockPrisma as PrismaClient,
-        mockLinkVerifier as unknown as any,
-        mockJobExplorer as any,
-      );
+      const customService = new FirstDigestService({
+        sentJobRepository: mockSentJobRepo as unknown as ISentJobRepository,
+        linkVerifier: mockLinkVerifier as unknown as any,
+        jobExplorer: mockJobExplorer as any,
+      });
 
       const result = await customService.generateAndDeliverFirstDigest(
         'user-uuid-explorer',
@@ -488,7 +506,14 @@ describe('FirstDigestService (TASK-40.1)', () => {
       };
 
       // Dead links: jobs 1 to 6 fail verification; 7 to 15 pass
-      const deadJobIds = new Set(['job-deadcheck-1', 'job-deadcheck-2', 'job-deadcheck-3', 'job-deadcheck-4', 'job-deadcheck-5', 'job-deadcheck-6']);
+      const deadJobIds = new Set([
+        'job-deadcheck-1',
+        'job-deadcheck-2',
+        'job-deadcheck-3',
+        'job-deadcheck-4',
+        'job-deadcheck-5',
+        'job-deadcheck-6',
+      ]);
       const customVerifier = {
         filterLiveJobs: vi.fn().mockImplementation(async (candidates: any[]) => {
           return candidates.filter((c) => !deadJobIds.has(c.id || c.job?.id));
@@ -496,14 +521,14 @@ describe('FirstDigestService (TASK-40.1)', () => {
         verifyJobLink: vi.fn().mockResolvedValue({ isAlive: true }),
       };
 
-      const customService = new FirstDigestService(
-        mockPrisma as PrismaClient,
-        customVerifier as any,
-        mockJobExplorer as any,
-      );
+      const customService = new FirstDigestService({
+        sentJobRepository: mockSentJobRepo as unknown as ISentJobRepository,
+        linkVerifier: customVerifier as any,
+        jobExplorer: mockJobExplorer as any,
+      });
 
-      (mockPrisma as { sentJob: { findMany: ReturnType<typeof vi.fn> } }).sentJob.findMany.mockResolvedValueOnce([]);
-      (mockPrisma as { sentJob: { createMany: ReturnType<typeof vi.fn> } }).sentJob.createMany.mockResolvedValueOnce({ count: 5 });
+      mockSentJobRepo.getSentJobIdsForUser.mockResolvedValueOnce(new Set());
+      mockSentJobRepo.recordBatchSent.mockResolvedValueOnce(undefined);
 
       const digest = await customService.generateAndDeliverFirstDigest('user-live-check', {
         specializations: [Specialization.BACKEND],
@@ -547,15 +572,15 @@ describe('FirstDigestService (TASK-40.1)', () => {
       };
 
       // Top 20 jobs were already sent
-      const top20Sent = mockJobs.slice(0, 20).map((j) => ({ jobId: j.id }));
-      (mockPrisma as { sentJob: { findMany: ReturnType<typeof vi.fn> } }).sentJob.findMany.mockResolvedValueOnce(top20Sent);
-      (mockPrisma as { sentJob: { createMany: ReturnType<typeof vi.fn> } }).sentJob.createMany.mockResolvedValueOnce({ count: 5 });
+      const top20Sent = new Set(mockJobs.slice(0, 20).map((j) => j.id));
+      mockSentJobRepo.getSentJobIdsForUser.mockResolvedValueOnce(top20Sent);
+      mockSentJobRepo.recordBatchSent.mockResolvedValueOnce(undefined);
 
-      const customService = new FirstDigestService(
-        mockPrisma as PrismaClient,
-        mockLinkVerifier as any,
-        mockJobExplorer as any,
-      );
+      const customService = new FirstDigestService({
+        sentJobRepository: mockSentJobRepo as unknown as ISentJobRepository,
+        linkVerifier: mockLinkVerifier as any,
+        jobExplorer: mockJobExplorer as any,
+      });
 
       const digest = await customService.generateAndDeliverFirstDigest('user-deep-scan', {
         specializations: [Specialization.BACKEND],

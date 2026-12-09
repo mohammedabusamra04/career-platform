@@ -69,19 +69,33 @@ describe('TASK-48.1: TaxonomyMapper Unit Tests (#134)', () => {
   });
 
   it('maps ui/ux, data, qa, security, and ai/ml domains accurately', () => {
-    const uiux = TaxonomyMapper.mapV1PreferenceToV2({ jobTitle: 'UI/UX Product Designer', skills: ['Figma'] });
+    const uiux = TaxonomyMapper.mapV1PreferenceToV2({
+      jobTitle: 'UI/UX Product Designer',
+      skills: ['Figma'],
+    });
     expect(uiux.specializations).toContain(Specialization.UIUX);
 
-    const data = TaxonomyMapper.mapV1PreferenceToV2({ jobTitle: 'Data Engineer / Analytics', skills: ['ETL', 'Spark'] });
+    const data = TaxonomyMapper.mapV1PreferenceToV2({
+      jobTitle: 'Data Engineer / Analytics',
+      skills: ['ETL', 'Spark'],
+    });
     expect(data.specializations).toContain(Specialization.DATA);
 
-    const qa = TaxonomyMapper.mapV1PreferenceToV2({ jobTitle: 'QA Automation Engineer', skills: ['Selenium', 'Cypress'] });
+    const qa = TaxonomyMapper.mapV1PreferenceToV2({
+      jobTitle: 'QA Automation Engineer',
+      skills: ['Selenium', 'Cypress'],
+    });
     expect(qa.specializations).toContain(Specialization.QA);
 
-    const security = TaxonomyMapper.mapV1PreferenceToV2({ jobTitle: 'Cyber Security & Penetration Tester' });
+    const security = TaxonomyMapper.mapV1PreferenceToV2({
+      jobTitle: 'Cyber Security & Penetration Tester',
+    });
     expect(security.specializations).toContain(Specialization.SECURITY);
 
-    const ai = TaxonomyMapper.mapV1PreferenceToV2({ jobTitle: 'AI & LLM Prompt Engineer', skills: ['PyTorch', 'Gemini'] });
+    const ai = TaxonomyMapper.mapV1PreferenceToV2({
+      jobTitle: 'AI & LLM Prompt Engineer',
+      skills: ['PyTorch', 'Gemini'],
+    });
     expect(ai.specializations).toContain(Specialization.AI_ENGINEER);
   });
 
@@ -111,4 +125,3 @@ describe('TASK-48.1: TaxonomyMapper Unit Tests (#134)', () => {
     expect(telemetry.durationFormatted).toMatch(/\d+ms/);
   });
 });
-

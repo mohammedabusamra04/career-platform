@@ -1,97 +1,107 @@
-import * as cheerio from 'cheerio';
-
 import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
-import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
+import { ExperienceLevel } from '../../../shared/types/job.js';
 import logger from '../../../shared/utils/logger.js';
+import {
+  DEFAULT_MAX_JOBS_PER_SOURCE,
+  DEFAULT_MAX_PAGES_PER_QUERY,
+  collectPaginatedItems,
+  fetchHtmlPage,
+  logZeroYieldHtml,
+} from './paginatedSourceCollector.js';
+import { isInternshipQuery, mergeUniqueJobsByUrl } from './regionalJobSupport.js';
+import { parseWuzzufPage, type WuzzufApiPayload } from './wuzzufParser.js';
+
+const WUZZUF_PAGE_SIZE = 20;
 
 /**
- * Scrapes Wuzzuf search results.
- * Selectors adapted from Daily_Jobs_Bot tools/wuzzufJobs.js.
+ * Fetches Wuzzuf jobs via its public JSON:API search + batch job endpoints (bypassing Cloudflare HTML blocks)
+ * with HTML parser fallback and Student/Internship section targeting.
  */
 export class WuzzufJobSource extends BaseJobSource {
   public readonly type = JobSourceType.WUZZUF;
   public readonly displayName = { ar: 'وظف (Wuzzuf)', en: 'Wuzzuf' };
+  private readonly baseUrl = 'https://wuzzuf.net';
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
-    const effectiveQuery: JobSearchQuery = query ?? { jobTitle: 'Developer' };
-    const searchKeyword = effectiveQuery.jobTitle.trim();
-    const url = `https://wuzzuf.net/search/jobs/?q=${encodeURIComponent(searchKeyword)}`;
-
-    try {
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-          Accept: 'text/html,application/xhtml+xml,application/xml',
-        },
-        signal: AbortSignal.timeout(8000),
-      });
-
-      if (!response.ok) {
-        return [];
-      }
-
-      const html = await response.text();
-      return this.parseJobs(html, effectiveQuery);
-    } catch (err: unknown) {
-      logger.warn(`[WuzzufJobSource] Fetch error: ${(err as Error).message}`);
-      return [];
+    if (isInternshipQuery(query)) {
+      return this.collectSearchPages(query, true, 30, 2);
     }
+
+    const jobs = await this.collectSearchPages(
+      query,
+      false,
+      DEFAULT_MAX_JOBS_PER_SOURCE,
+      DEFAULT_MAX_PAGES_PER_QUERY,
+    );
+    if (query?.jobTitle?.trim()) return jobs;
+
+    const internJobs = await this.collectSearchPages(
+      { ...query, jobTitle: 'internship', experienceLevel: ExperienceLevel.INTERN },
+      true,
+      25,
+      2,
+    );
+    return mergeUniqueJobsByUrl(jobs, internJobs);
   }
 
-  private parseJobs(html: string, query: JobSearchQuery): Job[] {
-    const $ = cheerio.load(html);
-    const jobs: Job[] = [];
-
-    $('div.css-1gatmva, div[class*="job"], .css-1lh32fc').each((_, el) => {
-      if (jobs.length >= 15) {
-        return;
-      }
-
-      const titleEl = $(el).find('h2 a, a.css-o171kl, a[class*="title"]').first();
-      const title = titleEl.text().trim();
-      let link = titleEl.attr('href');
-      if (link && !link.startsWith('http')) {
-        link = `https://wuzzuf.net${link}`;
-      }
-
-      const company =
-        $(el).find('a.css-ipsyv7, a[class*="company"], .css-d7j1kk').first().text().trim() ||
-        'Wuzzuf Employer';
-
-      const location =
-        $(el).find('span.css-5wys0k, span[class*="location"]').first().text().trim() ||
-        query.location ||
-        'Egypt';
-
-      if (!title || !link) {
-        return;
-      }
-
-      const isRemote =
-        query.workType === WorkType.REMOTE || /remote|عن بعد/i.test(`${title} ${location}`);
-
-      jobs.push({
-        title,
-        company,
-        source: JobSourceType.WUZZUF,
-        applicationUrl: link,
-        url: link,
-        location,
-        country: undefined,
-        remote: isRemote,
-        workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.ON_SITE,
-        experienceLevel: ExperienceLevel.UNKNOWN,
-        description: `${title} at ${company} in ${location}`,
-        skills: query.skills || [],
-        publicationDate: new Date(),
-        publishedAt: new Date(),
-        scrapedAt: new Date(),
-      });
+  private collectSearchPages(
+    query: JobSearchQuery | undefined,
+    studentMode: boolean,
+    maxJobs: number,
+    maxPages: number,
+  ): Promise<Job[]> {
+    return collectPaginatedItems<Job>({
+      query,
+      maxJobs,
+      maxPages,
+      fetchPage: (sq, page) => this.fetchSearchOrDetailsPage(sq, page, studentMode),
+      parsePage: (payload, sq, ctx) => parseWuzzufPage(this.baseUrl, payload, sq, ctx),
     });
+  }
 
-    return jobs;
+  private async fetchSearchOrDetailsPage(
+    searchQuery: JobSearchQuery,
+    page: number,
+    studentMode = false,
+  ): Promise<string | null> {
+    const offset = (page - 1) * WUZZUF_PAGE_SIZE;
+    const apiHeaders = {
+      ...this.defaultHeaders,
+      Accept: 'application/vnd.api+json, application/json, text/html, */*;q=0.8',
+    };
+    const keyword = encodeURIComponent(searchQuery.jobTitle.trim() || 'internship');
+    const studentParams = studentMode
+      ? '&filters[career_level][0]=Student&filters[job_types][0]=Internship'
+      : '';
+    const searchUrl = `${this.baseUrl}/api/search/job?q=${keyword}${studentParams}&page[offset]=${offset}&page[limit]=${WUZZUF_PAGE_SIZE}`;
+    const raw = await fetchHtmlPage(
+      'WuzzufJobSource',
+      searchUrl,
+      apiHeaders,
+      this.defaultTimeoutMs,
+    );
+    if (!raw || !raw.trimStart().startsWith('{')) return raw;
+
+    try {
+      const parsed = JSON.parse(raw) as WuzzufApiPayload;
+      const items = parsed.data ?? [];
+      if (!items.some((entry) => entry.type === 'jobSearch' && !entry.attributes?.title))
+        return raw;
+
+      const ids = items.map((entry) => entry.id).filter((id): id is string => Boolean(id));
+      if (ids.length === 0) {
+        logZeroYieldHtml('WuzzufJobSource', raw.length, searchUrl);
+        return null;
+      }
+      const detailsUrl = `${this.baseUrl}/api/job?filter[id]=${ids.join(',')}&include=company`;
+      return fetchHtmlPage('WuzzufJobSource', detailsUrl, apiHeaders, this.defaultTimeoutMs);
+    } catch (err: unknown) {
+      logger.warn(
+        `[WuzzufJobSource] JSON parse error (htmlLength=${raw.length}): ${(err as Error).message}`,
+      );
+      return null;
+    }
   }
 }

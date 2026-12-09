@@ -11,6 +11,7 @@ export const ingestJobItemSchema = z.object({
   url: z.string().min(1, 'Job URL is required'),
   description: z.string().optional(),
   publishedAt: z.union([z.string(), z.number(), z.date()]).optional(),
+  source: z.string().optional(),
 });
 
 export const jobIngestPayloadSchema = z.object({
@@ -49,4 +50,3 @@ router.post(
 );
 
 export default router;
-

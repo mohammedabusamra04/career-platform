@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { JobCollectionService } from '../../../src/modules/jobs/job.collection.service.js';
-import { JobSourceManager } from '../../../src/modules/jobs/sources/jobSource.manager.js';
+import { JobSourceCoordinator } from '../../../src/modules/jobs/sources/jobSourceCoordinator.js';
 import type { IJobRepository } from '../../../src/modules/jobs/repositories/job.repository.interface.js';
 import { DeduplicationService } from '../../../src/modules/deduplication/deduplication.service.js';
 import { FingerprintService } from '../../../src/modules/deduplication/fingerprint.service.js';
@@ -44,7 +44,7 @@ describe('JobCollectionService.ingestJobs (LinkedIn Email Alerts Pipeline)', () 
       fetchJobs: vi.fn().mockResolvedValue([]),
       getLastTelemetry: vi.fn().mockReturnValue([]),
       getSources: vi.fn().mockReturnValue([]),
-    } as unknown as JobSourceManager;
+    } as unknown as JobSourceCoordinator;
 
     service = new JobCollectionService(
       mockSourceManager,
@@ -76,7 +76,8 @@ describe('JobCollectionService.ingestJobs (LinkedIn Email Alerts Pipeline)', () 
         company: 'Stripe',
         location: 'Remote, Worldwide',
         url: 'https://www.linkedin.com/jobs/view/1234567890?utm_source=email&utm_campaign=alert',
-        description: '<p>Looking for a Senior Backend Developer proficient in TypeScript and Postgres.</p>',
+        description:
+          '<p>Looking for a Senior Backend Developer proficient in TypeScript and Postgres.</p>',
         publishedAt: new Date().toISOString(),
       },
     ];
@@ -140,7 +141,9 @@ describe('JobCollectionService.ingestJobs (LinkedIn Email Alerts Pipeline)', () 
     // Mock dedupe service dropping 1 duplicate
     vi.mocked(mockDedupeService.deduplicate).mockImplementationOnce(async (jobs) => ({
       uniqueJobs: [jobs[0]],
-      duplicateJobs: [{ duplicateOf: 'key1', job: jobs[1], reason: 'identical_fingerprint' } as any],
+      duplicateJobs: [
+        { duplicateOf: 'key1', job: jobs[1], reason: 'identical_fingerprint' } as any,
+      ],
     }));
 
     const result = await service.ingestJobs(rawJobs);
@@ -153,4 +156,3 @@ describe('JobCollectionService.ingestJobs (LinkedIn Email Alerts Pipeline)', () 
     expect(mockJobRepo.upsertJobWithResult).toHaveBeenCalledTimes(1);
   });
 });
-

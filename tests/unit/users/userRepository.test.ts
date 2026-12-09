@@ -151,9 +151,9 @@ describe('PrismaUserRepository', () => {
     it('throws error when user does not exist', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
 
-      await expect(
-        repository.updateStatus(999999, UserStatus.PAUSED),
-      ).rejects.toThrow('User with telegramId 999999 does not exist.');
+      await expect(repository.updateStatus(999999, UserStatus.PAUSED)).rejects.toThrow(
+        'User with telegramId 999999 does not exist.',
+      );
     });
 
     it('throws InvalidStateTransitionError on illegal transition (BLOCKED -> PAUSED)', async () => {
@@ -162,9 +162,9 @@ describe('PrismaUserRepository', () => {
         status: 'BLOCKED',
       });
 
-      await expect(
-        repository.updateStatus(123456789, UserStatus.PAUSED),
-      ).rejects.toThrow(InvalidStateTransitionError);
+      await expect(repository.updateStatus(123456789, UserStatus.PAUSED)).rejects.toThrow(
+        InvalidStateTransitionError,
+      );
     });
   });
 

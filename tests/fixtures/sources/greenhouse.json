@@ -1,0 +1,27 @@
+{
+  "jobs": [
+    {
+      "id": 900101,
+      "title": "Senior Backend Engineer (MENA Remote)",
+      "updated_at": "2026-12-09T09:00:00Z",
+      "location": {
+        "name": "Remote - MENA / Dubai"
+      },
+      "absolute_url": "https://boards.greenhouse.io/acmecloud/jobs/900101",
+      "content": "&lt;p&gt;Build scalable APIs using TypeScript, Node.js, and PostgreSQL across MENA.&lt;/p&gt;",
+      "departments": [{ "name": "Engineering" }]
+    },
+    {
+      "id": 900102,
+      "title": "Software Engineering Intern",
+      "updated_at": "2026-12-09T08:00:00Z",
+      "location": {
+        "name": "Dubai, UAE"
+      },
+      "absolute_url": "https://boards.greenhouse.io/acmecloud/jobs/900102",
+      "content": "&lt;p&gt;Summer internship for students.&lt;/p&gt;",
+      "departments": [{ "name": "Engineering" }]
+    }
+  ],
+  "meta": { "total": 2 }
+}

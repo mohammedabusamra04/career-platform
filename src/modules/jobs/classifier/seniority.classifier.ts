@@ -15,9 +15,13 @@ export class SeniorityClassifier {
   private static readonly SENIOR_TITLE_REGEX =
     /\b(?:senior|sr\.?|lead|staff|principal|architect|head of|director|vp|chief|expert|distinguished|manager|management|supervisor)\b|(?:\b(?:tech|team)\s+lead\b)|(?:خبير|أول|سينيور|قائد\s+فريق|رئيس\s+(?:قسم|فريق)?|معماري|مهندس\s+رئيسي|مدير|إدارة)/i;
 
+  // Intern / Student / Trainee keywords (separated from Junior in TASK-61)
+  private static readonly INTERN_TITLE_REGEX =
+    /\b(?:intern|internship|trainee|apprentice|co[- ]?op|summer\s+training)\b|(?:تدريب\s+صيفي|تدريب\s+ميداني|تدريب\s+تعاوني|تدريب\s+عملي|متدرب|تدريب)/i;
+
   // Junior / Entry-level keywords
   private static readonly JUNIOR_TITLE_REGEX =
-    /\b(?:junior|jr\.?|entry[- ]level|associate|fresh graduate|intern|internship|trainee|apprentice|beginner)\b|(?:مبتدئ|جونيور|حديث\s+التخرج|متدرب|مساعد)/i;
+    /\b(?:junior|jr\.?|entry[- ]level|associate|fresh\s+graduate|beginner)\b|(?:مبتدئ|جونيور|حديث\s+التخرج|مساعد)/i;
 
   // Mid-level keywords
   private static readonly MID_TITLE_REGEX =
@@ -36,10 +40,19 @@ export class SeniorityClassifier {
 
     // 1. Title Seniority Token Matching (Highest Confidence - overrides conflicting source hints)
     const hasSeniorTitle = SeniorityClassifier.SENIOR_TITLE_REGEX.test(title);
+    const hasInternTitle = SeniorityClassifier.INTERN_TITLE_REGEX.test(title);
     const hasJuniorTitle = SeniorityClassifier.JUNIOR_TITLE_REGEX.test(title);
     const hasMidTitle = SeniorityClassifier.MID_TITLE_REGEX.test(title);
 
-    // Contradiction in title itself (e.g., "Junior / Senior Engineer")
+    // Contradiction in title itself (e.g., "Junior / Senior Engineer" or "Senior Intern")
+    // Note: Entry-level / Junior + Intern (e.g. "Entry-Level Software Intern") resolves cleanly to INTERN.
+    if (hasInternTitle) {
+      if (hasSeniorTitle || hasMidTitle) {
+        return ExperienceLevel.UNKNOWN;
+      }
+      return ExperienceLevel.INTERN;
+    }
+
     const titleMatchCount = Number(hasSeniorTitle) + Number(hasJuniorTitle) + Number(hasMidTitle);
     if (titleMatchCount > 1) {
       return ExperienceLevel.UNKNOWN;
@@ -66,12 +79,19 @@ export class SeniorityClassifier {
 
     // 4. Description Keyword Heuristics
     const hasSeniorDesc = SeniorityClassifier.SENIOR_TITLE_REGEX.test(descSample);
+    const hasInternDesc = SeniorityClassifier.INTERN_TITLE_REGEX.test(descSample);
     const hasJuniorDesc = SeniorityClassifier.JUNIOR_TITLE_REGEX.test(descSample);
     const hasMidDesc = SeniorityClassifier.MID_TITLE_REGEX.test(descSample);
 
-    const descMatchCount = Number(hasSeniorDesc) + Number(hasJuniorDesc) + Number(hasMidDesc);
+    if (hasInternDesc && !hasSeniorDesc && !hasMidDesc && !hasJuniorDesc) {
+      return ExperienceLevel.INTERN;
+    }
+
+    const descMatchCount =
+      Number(hasSeniorDesc) + Number(hasInternDesc) + Number(hasJuniorDesc) + Number(hasMidDesc);
     if (descMatchCount === 1) {
       if (hasSeniorDesc) return ExperienceLevel.SENIOR;
+      if (hasInternDesc) return ExperienceLevel.INTERN;
       if (hasJuniorDesc) return ExperienceLevel.JUNIOR;
       if (hasMidDesc) return ExperienceLevel.MID;
     }
@@ -150,14 +170,19 @@ export class SeniorityClassifier {
       case 'MEDIOR':
         return ExperienceLevel.MID;
 
+      case 'INTERN':
+      case 'INTERNSHIP':
+      case 'TRAINEE':
+      case 'APPRENTICE':
+      case 'COOP':
+      case 'CO_OP':
+        return ExperienceLevel.INTERN;
+
       case 'JUNIOR':
       case 'JR':
       case 'ENTRY':
       case 'ENTRY_LEVEL':
       case 'ASSOCIATE':
-      case 'INTERN':
-      case 'INTERNSHIP':
-      case 'TRAINEE':
       case 'GRADUATE':
       case 'FRESH_GRADUATE':
         return ExperienceLevel.JUNIOR;

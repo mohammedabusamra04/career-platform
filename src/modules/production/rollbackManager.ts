@@ -1,7 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import ms from 'ms';
-import { prisma, type PrismaService } from '../../shared/database/prisma.service.js';
+import type { IUserRepository } from '../users/repositories/user.repository.interface.js';
+import { PrismaUserRepository } from '../users/repositories/prismaUser.repository.js';
+import { UserStatus } from '../users/user.types.js';
 import redisClient from '../../config/redis.js';
 import logger from '../../shared/utils/logger.js';
 
@@ -31,15 +33,21 @@ export interface RollbackExecutionResult {
   errors: string[];
 }
 
+export interface RollbackManagerDependencies {
+  userRepository?: IUserRepository;
+  redis?: typeof redisClient;
+  customBackupDir?: string;
+}
+
 export class RollbackManager {
+  private readonly userRepo: IUserRepository;
+  private readonly redis: typeof redisClient;
   private readonly backupDir: string;
 
-  constructor(
-    private readonly prismaClient: PrismaService = prisma,
-    private readonly redis = redisClient,
-    customBackupDir?: string,
-  ) {
-    this.backupDir = customBackupDir || path.resolve(process.cwd(), 'backup');
+  constructor(deps: RollbackManagerDependencies = {}) {
+    this.userRepo = deps.userRepository ?? new PrismaUserRepository();
+    this.redis = deps.redis ?? redisClient;
+    this.backupDir = deps.customBackupDir || path.resolve(process.cwd(), 'backup');
   }
 
   public listSnapshots(): SnapshotMetadata[] {
@@ -48,7 +56,9 @@ export class RollbackManager {
         return [];
       }
 
-      const files = fs.readdirSync(this.backupDir).filter((f) => f.startsWith('redis-migration-snapshot-') && f.endsWith('.json'));
+      const files = fs
+        .readdirSync(this.backupDir)
+        .filter((f) => f.startsWith('redis-migration-snapshot-') && f.endsWith('.json'));
 
       return files
         .map((filename) => {
@@ -57,7 +67,11 @@ export class RollbackManager {
             const stats = fs.statSync(filepath);
             const content = fs.readFileSync(filepath, 'utf-8');
             const parsed = JSON.parse(content);
-            const records = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.records) ? parsed.records : []);
+            const records = Array.isArray(parsed)
+              ? parsed
+              : Array.isArray(parsed?.records)
+                ? parsed.records
+                : [];
             const valid = records.length > 0;
 
             return {
@@ -69,7 +83,9 @@ export class RollbackManager {
               valid,
             };
           } catch (readErr: unknown) {
-            logger.warn(`[RollbackManager] Failed parsing snapshot file ${filename}: ${(readErr as Error).message}`);
+            logger.warn(
+              `[RollbackManager] Failed parsing snapshot file ${filename}: ${(readErr as Error).message}`,
+            );
             return {
               filename,
               filepath,
@@ -110,7 +126,9 @@ export class RollbackManager {
         throw new Error('Snapshot file does not contain a valid non-empty array of records');
       }
 
-      logger.info(`[RollbackManager] Restoring ${records.length} records from snapshot: ${snapshotPath}...`);
+      logger.info(
+        `[RollbackManager] Restoring ${records.length} records from snapshot: ${snapshotPath}...`,
+      );
 
       for (const record of records) {
         try {
@@ -126,20 +144,17 @@ export class RollbackManager {
           if (this.redis.isOpen) {
             await this.redis.sAdd('subscribers:all', String(record.telegramId));
             if (record.rawPreferences) {
-              await this.redis.hSet(`user:${record.telegramId}:preferences`, record.rawPreferences as Record<string, string>);
+              await this.redis.hSet(
+                `user:${record.telegramId}:preferences`,
+                record.rawPreferences as Record<string, string>,
+              );
             }
           }
 
-          // Restore / ensure User record in PostgreSQL
-          await this.prismaClient.user.upsert({
-            where: { telegramId: telegramBigInt },
-            update: {
-              status: 'ACTIVE',
-            },
-            create: {
-              telegramId: telegramBigInt,
-              status: 'ACTIVE',
-            },
+          // Restore / ensure User record in PostgreSQL via IUserRepository
+          await this.userRepo.create({
+            telegramId: telegramBigInt,
+            status: UserStatus.ACTIVE,
           });
 
           restoredCount++;

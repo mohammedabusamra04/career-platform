@@ -166,21 +166,26 @@ describe('PruningService - Data Retention & Pruning Lifecycle (TASK-24.2)', () =
   describe('runAllPruning', () => {
     it('executes all pruning routines and aggregates results', async () => {
       mockPrisma.sentJob.deleteMany.mockResolvedValue({ count: 100 });
-      mockPrisma.job.deleteMany.mockResolvedValue({ count: 40 });
+      mockPrisma.job.deleteMany
+        .mockResolvedValueOnce({ count: 40 })
+        .mockResolvedValueOnce({ count: 15 });
       mockPrisma.deliverySlot.deleteMany.mockResolvedValue({ count: 10 });
 
       const result = await service.runAllPruning({ now: fixedNow });
 
       expect(result.sentJobsDeleted).toBe(100);
       expect(result.closedJobsDeleted).toBe(40);
+      expect(result.expiredJobsDeleted).toBe(15);
       expect(result.deliverySlotsDeleted).toBe(10);
-      expect(result.totalDeleted).toBe(150);
+      expect(result.totalDeleted).toBe(165);
       expect(result.durationMs).toBeGreaterThanOrEqual(0);
     });
 
     it('honors customized retention durations in runAllPruning options', async () => {
       mockPrisma.sentJob.deleteMany.mockResolvedValue({ count: 5 });
-      mockPrisma.job.deleteMany.mockResolvedValue({ count: 3 });
+      mockPrisma.job.deleteMany
+        .mockResolvedValueOnce({ count: 3 })
+        .mockResolvedValueOnce({ count: 0 });
       mockPrisma.deliverySlot.deleteMany.mockResolvedValue({ count: 2 });
 
       const result = await service.runAllPruning({

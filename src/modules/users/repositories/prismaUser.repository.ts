@@ -1,11 +1,12 @@
 import type { PrismaClient, User as PrismaUserRecord } from '@prisma/client';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.service.js';
-import type { IUserRepository } from './user.repository.interface.js';
-import {
-  UserStatus,
-  type User,
-  type CreateUserInput,
-} from '../user.types.js';
+import type {
+  IUserRepository,
+  UserPreferenceReconciliationRecord,
+  SubscribersHealthSummary,
+} from './user.repository.interface.js';
+import { UserStatus, type User, type CreateUserInput } from '../user.types.js';
+import type { Specialization } from '../../../shared/types/domain.types.js';
 import { assertValidTransition } from '../user.stateMachine.js';
 
 export class PrismaUserRepository implements IUserRepository {
@@ -143,6 +144,85 @@ export class PrismaUserRepository implements IUserRepository {
     });
 
     return records.map((record) => this.mapToDomain(record));
+  }
+
+  public async count(): Promise<number> {
+    return this.db.user.count();
+  }
+
+  public async existsAny(): Promise<boolean> {
+    await this.db.user.findFirst({ select: { id: true } });
+    return true;
+  }
+
+  public async findUsersWithPreferenceByTelegramIds(
+    telegramIds: Array<number | bigint>,
+  ): Promise<UserPreferenceReconciliationRecord[]> {
+    const users = await this.db.user.findMany({
+      where: {
+        telegramId: { in: telegramIds.map((id) => BigInt(id)) },
+      },
+      include: {
+        preference: true,
+      },
+    });
+
+    return users.map((u) => ({
+      telegramId: u.telegramId,
+      preferenceHash: u.preference?.preferenceHash ?? null,
+    }));
+  }
+
+  public async getSubscribersHealthSummary(): Promise<SubscribersHealthSummary> {
+    const users = await this.db.user.findMany({
+      where: { status: { in: ['ACTIVE', 'PAUSED'] } },
+      include: {
+        preference: true,
+        sentJobs: {
+          orderBy: { sentAt: 'desc' },
+          take: 1,
+        },
+        digestDeliveries: {
+          orderBy: { slot: { scheduledTime: 'desc' } },
+          take: 1,
+          include: {
+            slot: true,
+          },
+        },
+        _count: {
+          select: { sentJobs: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return {
+      total: users.length,
+      active: users.filter((u) => u.status === 'ACTIVE').length,
+      paused: users.filter((u) => u.status === 'PAUSED').length,
+      list: users.map((u) => {
+        const latestDelivery = u.digestDeliveries[0];
+        let deliveryStatus = 'PENDING';
+        if (latestDelivery) {
+          deliveryStatus = latestDelivery.status;
+        } else if (u._count.sentJobs > 0) {
+          deliveryStatus = 'SENT';
+        } else {
+          deliveryStatus = 'NO_JOBS_YET';
+        }
+
+        return {
+          telegramId: String(u.telegramId),
+          name: u.firstName || u.username || 'User',
+          status: u.status,
+          specializations: (u.preference?.specializations || []) as Specialization[],
+          experienceLevel: u.preference?.experienceLevel || 'ALL',
+          totalSentJobs: u._count.sentJobs,
+          lastSentAt: u.sentJobs[0]?.sentAt ? u.sentJobs[0].sentAt.toISOString() : null,
+          latestDeliveryStatus: deliveryStatus,
+        };
+      }),
+    };
   }
 
   private mapToDomain(row: PrismaUserRecord): User {

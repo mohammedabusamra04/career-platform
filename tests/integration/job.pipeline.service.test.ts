@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { JobPipelineService, balanceMatchesBySource } from '../../src/modules/jobs/job.pipeline.service.js';
+import {
+  JobPipelineService,
+  balanceMatchesBySource,
+} from '../../src/modules/jobs/job.pipeline.service.js';
 import type { Job } from '../../src/modules/jobs/job.types.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 import { WorkType, ExperienceLevel } from '../../src/shared/types/job.js';
@@ -48,6 +51,8 @@ describe('JobPipelineService', () => {
       setIfNotExists: vi.fn().mockResolvedValue(true),
       get: vi.fn().mockResolvedValue(null),
       delete: vi.fn().mockResolvedValue(undefined),
+      mget: vi.fn().mockImplementation(async (keys: string[]) => keys.map(() => null)),
+      mset: vi.fn().mockResolvedValue(undefined),
     };
 
     const subscriptionService = {
@@ -138,11 +143,13 @@ describe('JobPipelineService', () => {
     expect(matchingService.analyzeJobs).toHaveBeenCalledWith([testJob]);
     expect(matchingService.matchJobs).toHaveBeenCalledWith([testJob], preferences, expect.any(Map));
     expect(notificationService.sendJobs).toHaveBeenCalledWith(123, [matchedJob]);
-    expect(cache.set).toHaveBeenCalledWith(
-      'user:123:sent:test-fingerprint',
-      expect.objectContaining({ jobTitle: 'Backend Developer' }),
-      expect.any(Number),
-    );
+    expect(cache.mset).toHaveBeenCalledWith([
+      {
+        key: 'user:123:sent:test-fingerprint',
+        value: expect.objectContaining({ jobTitle: 'Backend Developer' }),
+        ttl: expect.any(Number),
+      },
+    ]);
   });
 
   it('should prevent sending duplicate notifications when a job was already sent to the user', async () => {
@@ -173,12 +180,11 @@ describe('JobPipelineService', () => {
     matchingService.matchJobs.mockResolvedValue([matchedJob]);
 
     // Simulate already sent in Redis
-    cache.get.mockImplementation(async (key: string) => {
-      if (key === 'user:123:sent:test-fingerprint') {
-        return { sentAt: '2026-03-15T09:00:00Z' };
-      }
-      return null;
-    });
+    cache.mget.mockImplementation(async (keys: string[]) =>
+      keys.map((key) =>
+        key === 'user:123:sent:test-fingerprint' ? { sentAt: '2026-03-15T09:00:00Z' } : null,
+      ),
+    );
 
     const result = await service.runForUser(123);
 

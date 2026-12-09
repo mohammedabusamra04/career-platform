@@ -2,13 +2,11 @@ import env from '../../config/env.js';
 import {
   Specialization,
   RegionPreference,
+  type MarketScope,
 } from '../preferences/preference.taxonomy.js';
-import {
-  hardFilterEngine,
-  type FilterableJob,
-} from './hardFilter.engine.js';
+import { hardFilterEngine, type FilterableJob } from './hardFilter.engine.js';
 
-export const MIN_DIGEST_SCORE_THRESHOLD = env.minDigestScoreThreshold ?? 55;
+export const MIN_DIGEST_SCORE_THRESHOLD = env.minDigestScoreThreshold ?? 65;
 
 export const DIRECT_ATS_DOMAINS = [
   'lever.co',
@@ -45,6 +43,8 @@ export interface ScorableJob extends FilterableJob {
 export interface ScoringCandidatePreferences {
   specializations: Specialization[];
   regionPreference: RegionPreference;
+  targetMarkets?: MarketScope[];
+  targetCountry?: string | null;
   experienceLevel?: string | null;
   workType?: string | null;
 }
@@ -88,10 +88,7 @@ export class DeterministicScoringCalculator {
       return 50;
     }
 
-    if (
-      job.secondarySpecialization &&
-      userSpecsSet.has(job.secondarySpecialization)
-    ) {
+    if (job.secondarySpecialization && userSpecsSet.has(job.secondarySpecialization)) {
       return 30;
     }
 
@@ -100,24 +97,35 @@ export class DeterministicScoringCalculator {
 
   /**
    * Calculates the experience level match score:
+   * - INTERN candidate + INTERN role: +25 points (highest priority boost)
+   * - INTERN candidate + JUNIOR / entry-level fallback: +5 points
    * - Exact match between candidate and job: +15 points
    * - Candidate specified no level or 'ANY': +10 points
    * - Mismatch: 0 points
    */
-  public calculateExperienceLevelScore(
-    job: ScorableJob,
-    candidateLevel?: string | null,
-  ): number {
-    if (!candidateLevel || candidateLevel.trim().toUpperCase() === 'ANY' || candidateLevel.trim().toUpperCase() === 'ALL') {
+  public calculateExperienceLevelScore(job: ScorableJob, candidateLevel?: string | null): number {
+    if (
+      !candidateLevel ||
+      candidateLevel.trim().toUpperCase() === 'ANY' ||
+      candidateLevel.trim().toUpperCase() === 'ALL'
+    ) {
       return 10;
+    }
+
+    const normCandidate = candidateLevel.trim().toUpperCase();
+    const normJob = job.experienceLevel?.trim().toUpperCase() || '';
+    const normWorkType = job.workType?.trim().toUpperCase() || '';
+
+    if (normCandidate === 'INTERN') {
+      if (normJob === 'INTERN' || normWorkType === 'INTERNSHIP') {
+        return 25;
+      }
+      return 5;
     }
 
     if (!job.experienceLevel) {
       return 10;
     }
-
-    const normCandidate = candidateLevel.trim().toUpperCase();
-    const normJob = job.experienceLevel.trim().toUpperCase();
 
     if (normCandidate === normJob) {
       return 15;
@@ -134,7 +142,19 @@ export class DeterministicScoringCalculator {
   public calculateRegionFitScore(
     job: ScorableJob,
     preference: RegionPreference,
+    marketOptions?: { targetMarkets?: MarketScope[]; targetCountry?: string | null },
   ): number {
+    if (marketOptions?.targetMarkets && marketOptions.targetMarkets.length > 0) {
+      return hardFilterEngine.isMarketCompatible(job, {
+        specializations: [],
+        regionPreference: preference,
+        targetMarkets: marketOptions.targetMarkets,
+        targetCountry: marketOptions.targetCountry,
+      })
+        ? 15
+        : 0;
+    }
+
     if (hardFilterEngine.isWorldwideJob(job)) {
       return 15;
     }
@@ -163,10 +183,7 @@ export class DeterministicScoringCalculator {
    * - 5 days old: +5 points
    * - >= 10 days old: 0 points
    */
-  public calculateFreshnessScore(
-    job: ScorableJob,
-    referenceDate: Date = new Date(),
-  ): number {
+  public calculateFreshnessScore(job: ScorableJob, referenceDate: Date = new Date()): number {
     const publishedAt = job.publishedAt ?? job.publicationDate;
     if (!publishedAt) {
       return 0;
@@ -207,27 +224,16 @@ export class DeterministicScoringCalculator {
     preferences: ScoringCandidatePreferences,
     referenceDate: Date = new Date(),
   ): ScoringResult {
-    const specializationScore = this.calculateSpecializationScore(
-      job,
-      preferences.specializations,
-    );
-    const levelScore = this.calculateExperienceLevelScore(
-      job,
-      preferences.experienceLevel,
-    );
-    const regionScore = this.calculateRegionFitScore(
-      job,
-      preferences.regionPreference,
-    );
+    const specializationScore = this.calculateSpecializationScore(job, preferences.specializations);
+    const levelScore = this.calculateExperienceLevelScore(job, preferences.experienceLevel);
+    const regionScore = this.calculateRegionFitScore(job, preferences.regionPreference, {
+      targetMarkets: preferences.targetMarkets,
+      targetCountry: preferences.targetCountry,
+    });
     const freshnessScore = this.calculateFreshnessScore(job, referenceDate);
     const atsScore = this.calculateAtsScore(job);
 
-    const rawTotal =
-      specializationScore +
-      levelScore +
-      regionScore +
-      freshnessScore +
-      atsScore;
+    const rawTotal = specializationScore + levelScore + regionScore + freshnessScore + atsScore;
 
     // Clamped strictly between 0 and 100
     const totalScore = Math.min(100, Math.max(0, rawTotal));
@@ -250,4 +256,3 @@ export class DeterministicScoringCalculator {
 }
 
 export const deterministicScoringCalculator = new DeterministicScoringCalculator();
-

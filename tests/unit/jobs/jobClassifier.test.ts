@@ -12,12 +12,7 @@ import {
   AIAmbiguityResolutionSchema,
 } from '../../../src/modules/jobs/classifier/job.classifier.js';
 import type { TextGenerator } from '../../../src/modules/jobs/classifier/geminiAmbiguity.resolver.js';
-import {
-  Specialization,
-  RemoteScope,
-  ExperienceLevel,
-  WorkType,
-} from '@prisma/client';
+import { Specialization, RemoteScope, ExperienceLevel, WorkType } from '@prisma/client';
 
 describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK-26.1 / TASK-30)', () => {
   const classifier = deterministicJobClassifier;
@@ -303,7 +298,9 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
     });
 
     it('rejects Customer Support and Executive Assistant roles', () => {
-      const support = classifier.classify({ title: 'Customer Support Specialist (Technical Tier 1)' });
+      const support = classifier.classify({
+        title: 'Customer Support Specialist (Technical Tier 1)',
+      });
       expect(support.isExcluded).toBe(true);
 
       const ea = classifier.classify({ title: 'Executive Assistant to VP of Engineering' });
@@ -462,7 +459,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
     it('assigns primary and secondary via description rule fallback when title is generic', () => {
       const result = classifier.classify({
         title: 'Software Engineer',
-        description: 'Looking for a senior developer proficient in Python, Django, PostgreSQL, and also managing AWS Kubernetes DevOps infrastructure.',
+        description:
+          'Looking for a senior developer proficient in Python, Django, PostgreSQL, and also managing AWS Kubernetes DevOps infrastructure.',
       });
 
       expect(result.classificationMethod).toBe('RULE_DESCRIPTION');
@@ -575,7 +573,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
 
       const ambiguousJob = {
         title: 'Enterprise Technical Specialist Lead',
-        description: 'Coordinate enterprise platform architecture and pipeline integrations across teams.',
+        description:
+          'Coordinate enterprise platform architecture and pipeline integrations across teams.',
       };
 
       expect(classifier.isAmbiguous(ambiguousJob)).toBe(true);
@@ -598,14 +597,16 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       const mockResolver: AmbiguityResolver = {
         resolve: vi.fn().mockResolvedValue({
           specialization: Specialization.FRONTEND,
-          confidence: 0.90,
-          reasoning: 'Description is purely frontend React architecture despite mismatched DevOps title.',
+          confidence: 0.9,
+          reasoning:
+            'Description is purely frontend React architecture despite mismatched DevOps title.',
         }),
       };
 
       const conflictingJob = {
         title: 'DevOps Platform Lead',
-        description: 'We are hiring a dedicated React frontend developer to build responsive UI components using Next.js, Redux, Tailwind CSS, and frontend design systems. No infrastructure work.',
+        description:
+          'We are hiring a dedicated React frontend developer to build responsive UI components using Next.js, Redux, Tailwind CSS, and frontend design systems. No infrastructure work.',
       };
 
       // Conflict between title rule (DevOps) and description rule (Frontend)
@@ -693,13 +694,17 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       expect(mockGenerateText).toHaveBeenCalledTimes(1);
       expect(result.specialization).toBe(Specialization.DEVOPS);
       expect(result.confidence).toBe(0.92);
-      expect(result.reasoning).toBe('Role requires managing Kubernetes clusters and CI/CD pipelines.');
+      expect(result.reasoning).toBe(
+        'Role requires managing Kubernetes clusters and CI/CD pipelines.',
+      );
     });
 
     it('unwraps and parses JSON wrapped in markdown code fences', async () => {
-      const mockGenerateText = vi.fn().mockResolvedValue(
-        '```json\n{\n  "specialization": "DATA",\n  "confidence": 0.89,\n  "reasoning": "Strong emphasis on Snowflake and dbt ETL workflows."\n}\n```',
-      );
+      const mockGenerateText = vi
+        .fn()
+        .mockResolvedValue(
+          '```json\n{\n  "specialization": "DATA",\n  "confidence": 0.89,\n  "reasoning": "Strong emphasis on Snowflake and dbt ETL workflows."\n}\n```',
+        );
 
       const mockProvider: TextGenerator = {
         generateText: mockGenerateText,
@@ -718,9 +723,9 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
     });
 
     it('rejects invalid JSON safely without throwing and returns UNRESOLVED (Test Spec #95)', async () => {
-      const mockGenerateText = vi.fn().mockResolvedValue(
-        'Sorry, I could not classify this role because it is not technical.',
-      );
+      const mockGenerateText = vi
+        .fn()
+        .mockResolvedValue('Sorry, I could not classify this role because it is not technical.');
 
       const mockProvider: TextGenerator = {
         generateText: mockGenerateText,
@@ -977,7 +982,11 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
 
     it('achieves >= 90% accuracy on the 100 benchmark job titles', () => {
       let correctMatches = 0;
-      const failedMatches: Array<{ title: string; expected: Specialization; actual: Specialization | null }> = [];
+      const failedMatches: Array<{
+        title: string;
+        expected: Specialization;
+        actual: Specialization | null;
+      }> = [];
 
       for (const item of BENCHMARK_100_TITLES) {
         const result = classifier.classifyTitle(item.title);
@@ -1096,7 +1105,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       it('resolves contradiction in favor of geographic restriction over generic remote claim', () => {
         const result = classifier.classify({
           title: 'Remote Software Engineer',
-          description: 'This is a remote position. Candidates must reside in Germany and possess valid EU work permits.',
+          description:
+            'This is a remote position. Candidates must reside in Germany and possess valid EU work permits.',
         });
 
         // Golden Rule: Geographic restriction strictly overrides generic remote claim
@@ -1179,7 +1189,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       it('detects contradiction and overrides generic "Remote" with Country constraint (Test Spec #100)', () => {
         const directResult = remoteScopeClassifier.classify({
           title: 'Remote Senior Python Developer',
-          description: 'This is a remote role. However, candidates must reside in Germany for payroll compliance.',
+          description:
+            'This is a remote role. However, candidates must reside in Germany for payroll compliance.',
         });
 
         expect(directResult.scope).toBe(RemoteScope.COUNTRY);
@@ -1292,8 +1303,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
         ['Jr. Software Engineer', ExperienceLevel.JUNIOR],
         ['Associate Product Designer', ExperienceLevel.JUNIOR],
         ['Fresh Graduate AI Engineer', ExperienceLevel.JUNIOR],
-        ['Software Engineering Intern', ExperienceLevel.JUNIOR],
-        ['QA Automation Trainee', ExperienceLevel.JUNIOR],
+        ['Software Engineering Intern', ExperienceLevel.INTERN],
+        ['QA Automation Trainee', ExperienceLevel.INTERN],
         ['Mid-Level Node.js Developer', ExperienceLevel.MID],
         ['Intermediate Python Engineer', ExperienceLevel.MID],
         ['Medior DevOps Engineer', ExperienceLevel.MID],
@@ -1312,7 +1323,7 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
         ['معماري حلول سحابية', ExperienceLevel.SENIOR],
         ['مطور واجهات مبتدئ', ExperienceLevel.JUNIOR],
         ['مهندس حاسوب حديث التخرج', ExperienceLevel.JUNIOR],
-        ['متدرب أمن سيبراني', ExperienceLevel.JUNIOR],
+        ['متدرب أمن سيبراني', ExperienceLevel.INTERN],
         ['مساعد فاحص جودة برمجيات', ExperienceLevel.JUNIOR],
         ['مطور تطبيقات متوسط الخبرة', ExperienceLevel.MID],
         ['مصمم واجهات متوسط', ExperienceLevel.MID],
@@ -1326,7 +1337,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       it('classifies 5+ years in description as SENIOR when title is generic', () => {
         const result = classifier.classify({
           title: 'Software Engineer',
-          description: 'Looking for an experienced engineer with 5+ years of experience in distributed systems.',
+          description:
+            'Looking for an experienced engineer with 5+ years of experience in distributed systems.',
         });
         expect(result.experienceLevel).toBe(ExperienceLevel.SENIOR);
       });
@@ -1485,12 +1497,12 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       });
 
       it('normalizes source variations (e.g. FREELANCE -> CONTRACT, PERMANENT -> FULL_TIME)', () => {
-        expect(
-          classifier.classify({ title: 'Engineer', workType: 'FREELANCE' }).workType,
-        ).toBe(WorkType.CONTRACT);
-        expect(
-          classifier.classify({ title: 'Engineer', workType: 'PERMANENT' }).workType,
-        ).toBe(WorkType.FULL_TIME);
+        expect(classifier.classify({ title: 'Engineer', workType: 'FREELANCE' }).workType).toBe(
+          WorkType.CONTRACT,
+        );
+        expect(classifier.classify({ title: 'Engineer', workType: 'PERMANENT' }).workType).toBe(
+          WorkType.FULL_TIME,
+        );
       });
 
       it('returns UNKNOWN when contradictory work type tokens are in title', () => {
@@ -1548,9 +1560,14 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
     it('aborts with timeout and returns UNRESOLVED when AI provider exceeds timeoutMs', async () => {
       // Mock provider that hangs/delays
       const hangingProvider = {
-        generateText: vi.fn().mockImplementation(
-          () => new Promise((resolve) => setTimeout(() => resolve('{"specialization":"BACKEND"}'), 100)),
-        ),
+        generateText: vi
+          .fn()
+          .mockImplementation(
+            () =>
+              new Promise((resolve) =>
+                setTimeout(() => resolve('{"specialization":"BACKEND"}'), 100),
+              ),
+          ),
       };
 
       const resolver = new GeminiAmbiguityResolver({
@@ -1685,12 +1702,15 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
     it('classifies Arabic title "مبرمج متخصص في منصة Lovable لإعادة تهيئة موقع قائم" as FRONTEND or FULLSTACK and NEVER QA', () => {
       const job = {
         title: 'مبرمج متخصص في منصة Lovable لإعادة تهيئة موقع قائم',
-        description: 'مطلوب مبرمج ذو خبرة في منصة Lovable وتصميم المواقع التفاعلية لإعادة تهيئة موقع إلكتروني قائم وتحسين الواجهة.',
+        description:
+          'مطلوب مبرمج ذو خبرة في منصة Lovable وتصميم المواقع التفاعلية لإعادة تهيئة موقع إلكتروني قائم وتحسين الواجهة.',
         skills: ['Lovable', 'JavaScript', 'Web Design'],
       };
 
       const result = classifier.classify(job);
-      expect([Specialization.FRONTEND, Specialization.FULLSTACK]).toContain(result.primarySpecialization);
+      expect([Specialization.FRONTEND, Specialization.FULLSTACK]).toContain(
+        result.primarySpecialization,
+      );
       expect(result.primarySpecialization).not.toBe(Specialization.QA);
     });
 
@@ -1710,7 +1730,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
     it('classifies dedicated test engineer "Senior SDET / Playwright Automation Engineer" as QA', () => {
       const job = {
         title: 'Senior SDET / Playwright Automation Engineer',
-        description: 'Build robust test automation suites in TypeScript with Playwright and Cypress.',
+        description:
+          'Build robust test automation suites in TypeScript with Playwright and Cypress.',
         skills: ['Playwright', 'Cypress', 'TypeScript'],
       };
 
@@ -1762,7 +1783,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
     it('accurately distinguishes Kotlin Backend Engineer from Android Kotlin Developer', () => {
       const backendJob = {
         title: 'Kotlin Backend Engineer',
-        description: 'Develop high-performance Spring Boot microservices with Kotlin and PostgreSQL.',
+        description:
+          'Develop high-performance Spring Boot microservices with Kotlin and PostgreSQL.',
         skills: ['Kotlin', 'Spring Boot'],
       };
       const mobileJob = {
@@ -1782,7 +1804,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       // 1. Data Platform Engineer with data pipeline skills vs kubernetes
       const dataPlatformJob = {
         title: 'Data Platform Engineer',
-        description: 'Build robust data infrastructure, ETL pipelines, Kafka event streaming, Spark jobs, Airflow DAGs and manage deployments on Kubernetes.',
+        description:
+          'Build robust data infrastructure, ETL pipelines, Kafka event streaming, Spark jobs, Airflow DAGs and manage deployments on Kubernetes.',
         skills: ['ETL', 'Spark', 'Airflow', 'Kafka', 'Kubernetes'],
       };
       const dataPlatformResult = classifier.classify(dataPlatformJob);
@@ -1792,7 +1815,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       // 2. AI Platform Engineer with LLM/PyTorch skills vs kubernetes
       const aiPlatformJob = {
         title: 'AI Platform Engineer',
-        description: 'Develop scalable infrastructure for model training, PyTorch pipelines, LLM fine-tuning, RAG services on Kubernetes clusters.',
+        description:
+          'Develop scalable infrastructure for model training, PyTorch pipelines, LLM fine-tuning, RAG services on Kubernetes clusters.',
         skills: ['PyTorch', 'LLM', 'RAG', 'Kubernetes'],
       };
       const aiPlatformResult = classifier.classify(aiPlatformJob);
@@ -1802,7 +1826,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       // 3. Security Platform Engineer with AppSec/SIEM vs terraform
       const secPlatformJob = {
         title: 'Security Platform Engineer',
-        description: 'Design secure cloud infrastructure, SIEM monitoring, AppSec automation, Burp Suite vulnerability scans and Terraform provisioning.',
+        description:
+          'Design secure cloud infrastructure, SIEM monitoring, AppSec automation, Burp Suite vulnerability scans and Terraform provisioning.',
         skills: ['SIEM', 'AppSec', 'Burp Suite', 'Terraform'],
       };
       const secPlatformResult = classifier.classify(secPlatformJob);
@@ -1812,7 +1837,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       // 4. Pure Senior Platform Engineer
       const purePlatformJob = {
         title: 'Senior Platform Engineer',
-        description: 'Maintain Kubernetes clusters, Terraform modules, Helm charts, and CI/CD automation pipelines.',
+        description:
+          'Maintain Kubernetes clusters, Terraform modules, Helm charts, and CI/CD automation pipelines.',
         skills: ['Kubernetes', 'Terraform', 'CI/CD'],
       };
       const purePlatformResult = classifier.classify(purePlatformJob);
@@ -1834,7 +1860,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
     it('classifies Junior Inhouse Consultant Data Engineering as DATA without secondary BACKEND leak', () => {
       const result = classifier.classify({
         title: 'Junior Inhouse Consultant Data Engineering (all genders)',
-        description: 'Join our data platform team building data pipelines with Python, SQL, PostgreSQL, and REST APIs for enterprise reporting.',
+        description:
+          'Join our data platform team building data pipelines with Python, SQL, PostgreSQL, and REST APIs for enterprise reporting.',
       });
 
       expect(result.primarySpecialization).toBe(Specialization.DATA);
@@ -1846,22 +1873,26 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
         {
           title: 'Senior QA Automation Engineer',
           expectedPrimary: Specialization.QA,
-          description: 'Automate test suites using Python, SQL queries for DB validation, and API testing with Postman.',
+          description:
+            'Automate test suites using Python, SQL queries for DB validation, and API testing with Postman.',
         },
         {
           title: 'Cloud DevOps Engineer',
           expectedPrimary: Specialization.DEVOPS,
-          description: 'Deploy Kubernetes clusters and automate infrastructure using Python scripts, SQL database migrations, and cloud APIs.',
+          description:
+            'Deploy Kubernetes clusters and automate infrastructure using Python scripts, SQL database migrations, and cloud APIs.',
         },
         {
           title: 'Cybersecurity Threat Analyst',
           expectedPrimary: Specialization.SECURITY,
-          description: 'Analyze security logs, write Python automation scripts, inspect SQL injections, and query security APIs.',
+          description:
+            'Analyze security logs, write Python automation scripts, inspect SQL injections, and query security APIs.',
         },
         {
           title: 'Product UI/UX Designer & Prototyper',
           expectedPrimary: Specialization.UIUX,
-          description: 'Design Figma interfaces, build interactive prototypes connecting to backend APIs using basic SQL and Python mock servers.',
+          description:
+            'Design Figma interfaces, build interactive prototypes connecting to backend APIs using basic SQL and Python mock servers.',
         },
       ];
 
@@ -1914,6 +1945,41 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       expect(result.isExcluded).toBe(true);
       expect(result.classificationMethod).toBe('NEGATIVE_EXCLUSION');
       expect(result.primarySpecialization).toBeNull();
+    });
+  });
+
+  describe('TASK-58: Specialization Taxonomy Additions (magento & application developer)', () => {
+    it('maps magento and Magento Developer titles to Specialization.BACKEND', () => {
+      expect(DeterministicJobClassifier.TOKEN_MAP.get('magento')?.spec).toBe(
+        Specialization.BACKEND,
+      );
+
+      const magentoDev = classifier.classify({ title: 'Senior Magento 2 Developer' });
+      expect(magentoDev.primarySpecialization).toBe(Specialization.BACKEND);
+      expect(magentoDev.classificationMethod).toBe('RULE_TITLE');
+
+      const magentoSkillOnly = classifier.classify({
+        title: 'E-Commerce Software Engineer',
+        skills: ['Magento', 'PHP'],
+        description: 'Maintain and scale Magento e-commerce backend modules.',
+      });
+      expect(magentoSkillOnly.primarySpecialization).toBe(Specialization.BACKEND);
+    });
+
+    it('maps standalone application developer to FULLSTACK while preserving framework specificity', () => {
+      expect(DeterministicJobClassifier.TOKEN_MAP.get('application developer')?.spec).toBe(
+        Specialization.FULLSTACK,
+      );
+
+      const standalone = classifier.classify({ title: 'Senior Application Developer' });
+      expect(standalone.primarySpecialization).toBe(Specialization.FULLSTACK);
+      expect(standalone.classificationMethod).toBe('RULE_TITLE');
+
+      const vueAppDev = classifier.classify({ title: 'Vue.js Application Developer' });
+      expect(vueAppDev.primarySpecialization).toBe(Specialization.FRONTEND);
+
+      const rnAppDev = classifier.classify({ title: 'React Native Application Developer' });
+      expect(rnAppDev.primarySpecialization).toBe(Specialization.MOBILE);
     });
   });
 });

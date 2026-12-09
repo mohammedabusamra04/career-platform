@@ -32,25 +32,14 @@ import type {
   ClassificationMethod,
   StageContext,
 } from './classificationTypes.js';
-import {
-  NegativeExclusionStage,
-} from './stages/negativeExclusionStage.js';
-import {
-  TitleRoleLockStage,
-  titleRoleLockStage,
-} from './stages/titleRoleLockStage.js';
+import { NegativeExclusionStage } from './stages/negativeExclusionStage.js';
+import { TitleRoleLockStage, titleRoleLockStage } from './stages/titleRoleLockStage.js';
 import {
   ContextualDescriptionStage,
   contextualDescriptionStage,
 } from './stages/contextualDescriptionStage.js';
-import {
-  GeminiFallbackStage,
-  geminiFallbackStage,
-} from './stages/geminiFallbackStage.js';
-import {
-  TAXONOMY_TOKEN_MAP,
-  SPECIALIZATION_TAXONOMY_RULES,
-} from './specializationTaxonomy.js';
+import { GeminiFallbackStage, geminiFallbackStage } from './stages/geminiFallbackStage.js';
+import { TAXONOMY_TOKEN_MAP, SPECIALIZATION_TAXONOMY_RULES } from './specializationTaxonomy.js';
 import logger from '../../../shared/utils/logger.js';
 
 export {
@@ -127,7 +116,10 @@ export class DeterministicJobClassifier {
   /**
    * Scores job description and skills against specialization rules.
    */
-  public scoreDescription(description: string, skillsText: string = ''): Map<Specialization, number> {
+  public scoreDescription(
+    description: string,
+    skillsText: string = '',
+  ): Map<Specialization, number> {
     return this.descriptionStage.scoreDescription(description, skillsText);
   }
 
@@ -235,7 +227,9 @@ export class DeterministicJobClassifier {
       nonBackendPrimaries.includes(primarySpecialization) &&
       secondarySpecialization === Specialization.BACKEND
     ) {
-      const hasExplicitBackendInTitle = /\b(?:back[- ]?end|خلفي|خلفية|server[- ]side)\b/i.test(cleanTitle);
+      const hasExplicitBackendInTitle = /\b(?:back[- ]?end|خلفي|خلفية|server[- ]side)\b/i.test(
+        cleanTitle,
+      );
       if (!hasExplicitBackendInTitle) {
         secondarySpecialization = null;
       }
@@ -275,13 +269,17 @@ export class DeterministicJobClassifier {
     }
 
     // 2. Trigger Condition 1: Deterministic rules return UNRESOLVED (null specialization or DEFAULT method)
-    if (!classification.primarySpecialization || classification.classificationMethod === 'DEFAULT') {
+    if (
+      !classification.primarySpecialization ||
+      classification.classificationMethod === 'DEFAULT'
+    ) {
       return true;
     }
 
     // 3. Trigger Condition 2: Severe title vs description conflict
     if (job.description && job.description.length >= 50) {
-      const descScores = this.scoreDescription(job.description);
+      const skillsText = (job.skills || []).join(' ');
+      const descScores = this.scoreDescription(job.description, skillsText);
       if (descScores.size > 0) {
         const sortedDesc = Array.from(descScores.entries()).sort((a, b) => b[1] - a[1]);
         const topDescSpec = sortedDesc[0][0];
@@ -326,43 +324,81 @@ export class DeterministicJobClassifier {
   }
 
   /**
-   * Asynchronously classifies a job with optional AI ambiguity resolution fallback.
+   * Asynchronously classifies a job with optional AI ambiguity resolution fallback
+   * for unresolved specialization and/or UNKNOWN remoteScope with context.
    */
   public async classifyWithFallback(
     job: Partial<Job>,
     resolver?: AmbiguityResolver,
   ): Promise<ClassificationResult> {
-    const deterministic = this.classify(job);
+    let result = this.classify(job);
 
-    if (!resolver || !this.isAmbiguous(job, deterministic)) {
-      return deterministic;
+    if (!resolver || result.isExcluded) {
+      return result;
     }
 
-    try {
-      const activeStage = resolver === geminiAmbiguityResolver ? this.fallbackStage : new GeminiFallbackStage(resolver);
-      const stageResult = await activeStage.execute({
-        job,
-        title: job.title || '',
-        description: job.description,
-        skills: job.skills,
-        normalizedTitle: this.titleStage.normalizeTitleForTokens(job.title || ''),
-      });
+    if (this.isAmbiguous(job, result)) {
+      try {
+        const activeStage =
+          resolver === geminiAmbiguityResolver
+            ? this.fallbackStage
+            : new GeminiFallbackStage(resolver);
+        const stageResult = await activeStage.execute({
+          job,
+          title: job.title || '',
+          description: job.description,
+          skills: job.skills,
+          normalizedTitle: this.titleStage.normalizeTitleForTokens(job.title || ''),
+        });
 
-      if (stageResult && stageResult.primarySpecialization) {
-        return {
-          ...deterministic,
-          primarySpecialization: stageResult.primarySpecialization,
-          confidence: stageResult.confidence,
-          classificationMethod: 'AI_FALLBACK',
-        };
+        if (stageResult && stageResult.primarySpecialization) {
+          result = {
+            ...result,
+            primarySpecialization: stageResult.primarySpecialization,
+            confidence: stageResult.confidence,
+            classificationMethod: 'AI_FALLBACK',
+          };
+        }
+      } catch (err: unknown) {
+        logger.warn(
+          `[JobClassifier] AI fallback resolution failed, retaining deterministic result: ${(err as Error).message}`,
+        );
       }
-    } catch (err: unknown) {
-      logger.warn(
-        `[JobClassifier] AI fallback resolution failed, retaining deterministic result: ${(err as Error).message}`,
-      );
     }
 
-    return deterministic;
+    const hasGeoContext = Boolean(
+      (job.location && job.location.trim().length > 0) ||
+      (job.description && job.description.trim().length > 0),
+    );
+    if (
+      result.remoteScope === RemoteScope.UNKNOWN &&
+      hasGeoContext &&
+      typeof resolver.resolveRemoteScope === 'function'
+    ) {
+      try {
+        const scopeResolution = await resolver.resolveRemoteScope({
+          title: job.title || '',
+          location: job.location,
+          description: job.description,
+          country: job.country,
+        });
+        if (scopeResolution && scopeResolution.remoteScope !== RemoteScope.UNKNOWN) {
+          result = {
+            ...result,
+            remoteScope: scopeResolution.remoteScope,
+            country: scopeResolution.country ?? result.country ?? null,
+            remoteConfidence: scopeResolution.confidence,
+            remoteScopeEvidence: `AI_FALLBACK: ${scopeResolution.reasoning || scopeResolution.remoteScope}`,
+          };
+        }
+      } catch (err: unknown) {
+        logger.warn(
+          `[JobClassifier] AI remoteScope fallback failed, retaining UNKNOWN: ${(err as Error).message}`,
+        );
+      }
+    }
+
+    return result;
   }
 
   public resolveRemoteScope(job: Partial<Job>): RemoteScopeClassification {

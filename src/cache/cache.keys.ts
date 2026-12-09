@@ -1,24 +1,22 @@
 export const cacheKeys = {
   job: (fingerprint: string) => `job:${fingerprint}`,
 
-  jobAnalysis: (fingerprint: string) =>
-    `job:analysis:${fingerprint}`,
+  jobAnalysis: (fingerprint: string) => `job:analysis:${fingerprint}`,
 
   jobs: (query: string) => `jobs:${query}`,
 
-  preferences: (userId: string) =>
-    `preferences:${userId}`,
+  explorerSharedJobs: (preferenceHash: string) => `explorer:jobs:${preferenceHash}`,
 
-  fingerprint: (fingerprint: string) =>
-    `fingerprint:${fingerprint}`,
+  preferences: (userId: string) => `preferences:${userId}`,
 
-  subscriptionStatus: (userId: string) =>
-    `subscription:${userId}`,
+  userPreference: (userId: string) => `user:preference:${userId}`,
 
-  userSentJob: (
-    userId: string | number,
-    fingerprint: string,
-  ) => `user:${userId}:sent:${fingerprint}`,
+  fingerprint: (fingerprint: string) => `fingerprint:${fingerprint}`,
+
+  subscriptionStatus: (userId: string) => `subscription:${userId}`,
+
+  userSentJob: (userId: string | number, fingerprint: string) =>
+    `user:${userId}:sent:${fingerprint}`,
 
   linkLiveness: (hash: string) => `link:liveness:${hash}`,
 

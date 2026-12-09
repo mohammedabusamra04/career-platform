@@ -57,17 +57,19 @@ describe('TASK-42.2: Missed Slot Detection & Watchdog Recovery (#121)', () => {
       updateDeliveryStatus: vi.fn(),
       updateBatchDeliveryStatus: vi.fn().mockResolvedValue(undefined),
       completeSlot: vi.fn(),
-      markSlotSkippedExpired: vi.fn().mockImplementation(async (slotKey: string, scheduledTime: Date) => ({
-        id: 'slot-expired-id',
-        slotKey,
-        scheduledTime,
-        status: 'SKIPPED_EXPIRED',
-        totalRecipients: 0,
-        sentCount: 0,
-        failedCount: 0,
-        startedAt: null,
-        completedAt: new Date(),
-      })),
+      markSlotSkippedExpired: vi
+        .fn()
+        .mockImplementation(async (slotKey: string, scheduledTime: Date) => ({
+          id: 'slot-expired-id',
+          slotKey,
+          scheduledTime,
+          status: 'SKIPPED_EXPIRED',
+          totalRecipients: 0,
+          sentCount: 0,
+          failedCount: 0,
+          startedAt: null,
+          completedAt: new Date(),
+        })),
     };
 
     mockScheduledRunner = {
@@ -113,7 +115,9 @@ describe('TASK-42.2: Missed Slot Detection & Watchdog Recovery (#121)', () => {
   describe('Watchdog Grace Period & Expiration (Acceptance Criteria)', () => {
     it('simulates server reboot 30 minutes after scheduled 21:00 slot and automatically triggers slot recovery (within 2h grace period)', async () => {
       // 21:30 in Asia/Gaza: exactly 30 minutes after the scheduled 21:00 slot
-      const rebootTime = DateTime.fromISO('2026-11-15T21:30:00.000', { zone: 'Asia/Gaza' }).toJSDate();
+      const rebootTime = DateTime.fromISO('2026-11-15T21:30:00.000', {
+        zone: 'Asia/Gaza',
+      }).toJSDate();
 
       const watchdog = new MissedSlotWatchdogService(
         {
@@ -148,12 +152,16 @@ describe('TASK-42.2: Missed Slot Detection & Watchdog Recovery (#121)', () => {
     });
 
     it('resumes unfinished slot if slot was initialized but not completed within 2h grace period', async () => {
-      const rebootTime = DateTime.fromISO('2026-11-15T21:45:00.000', { zone: 'Asia/Gaza' }).toJSDate();
+      const rebootTime = DateTime.fromISO('2026-11-15T21:45:00.000', {
+        zone: 'Asia/Gaza',
+      }).toJSDate();
 
       const existingUnfinishedSlot: DeliverySlotEntity = {
         id: 'slot-uncompleted',
         slotKey: 'digest:2026-11-15:2100',
-        scheduledTime: DateTime.fromISO('2026-11-15T21:00:00.000', { zone: 'Asia/Gaza' }).toJSDate(),
+        scheduledTime: DateTime.fromISO('2026-11-15T21:00:00.000', {
+          zone: 'Asia/Gaza',
+        }).toJSDate(),
         status: 'PENDING',
         totalRecipients: 100,
         sentCount: 30,
@@ -180,16 +188,17 @@ describe('TASK-42.2: Missed Slot Detection & Watchdog Recovery (#121)', () => {
       const result = await watchdog.checkAndRecoverMissedSlots(rebootTime);
 
       expect(result.action).toBe('RESUMED_UNFINISHED');
-      expect(mockScheduledRunner.recoverUnfinishedSlots).toHaveBeenCalledWith(
-        undefined,
-        [existingUnfinishedSlot],
-      );
+      expect(mockScheduledRunner.recoverUnfinishedSlots).toHaveBeenCalledWith(undefined, [
+        existingUnfinishedSlot,
+      ]);
       expect(mockScheduledRunner.executeScheduledSlot).not.toHaveBeenCalled();
     });
 
     it('marks slot as SKIPPED_EXPIRED when reboot happens >2 hours late to avoid disturbing users at night', async () => {
       // 23:30 in Asia/Gaza: 2.5 hours after 21:00 (> 2h grace period)
-      const lateTime = DateTime.fromISO('2026-11-15T23:30:00.000', { zone: 'Asia/Gaza' }).toJSDate();
+      const lateTime = DateTime.fromISO('2026-11-15T23:30:00.000', {
+        zone: 'Asia/Gaza',
+      }).toJSDate();
 
       const watchdog = new MissedSlotWatchdogService(
         {
@@ -260,13 +269,11 @@ describe('TASK-42.2: Missed Slot Detection & Watchdog Recovery (#121)', () => {
         reason: 'Lock held by container worker B',
       });
 
-      const watchdog = new MissedSlotWatchdogService(
-        {
-          deliverySlotRepository: mockSlotRepo as unknown as IDeliverySlotRepository,
-          scheduledRunner: mockScheduledRunner as unknown as ScheduledDigestRunner,
-          advisoryLockService: mockAdvisoryLock as unknown as IAdvisoryLockService,
-        },
-      );
+      const watchdog = new MissedSlotWatchdogService({
+        deliverySlotRepository: mockSlotRepo as unknown as IDeliverySlotRepository,
+        scheduledRunner: mockScheduledRunner as unknown as ScheduledDigestRunner,
+        advisoryLockService: mockAdvisoryLock as unknown as IAdvisoryLockService,
+      });
 
       const result = await watchdog.checkAndRecoverMissedSlots();
 
@@ -390,7 +397,9 @@ describe('TASK-42.2: Missed Slot Detection & Watchdog Recovery (#121)', () => {
       });
 
       // 1. Before 21:00 (e.g., 20:30 on Nov 15) -> latest scheduled slot was yesterday (Nov 14 at 21:00)
-      const beforeDispatch = DateTime.fromISO('2026-11-15T20:30:00.000', { zone: 'Asia/Gaza' }).toJSDate();
+      const beforeDispatch = DateTime.fromISO('2026-11-15T20:30:00.000', {
+        zone: 'Asia/Gaza',
+      }).toJSDate();
       const slotBefore = watchdog.getLatestScheduledSlotTime(beforeDispatch);
       const dtBefore = DateTime.fromJSDate(slotBefore).setZone('Asia/Gaza');
       expect(dtBefore.day).toBe(14);
@@ -398,7 +407,9 @@ describe('TASK-42.2: Missed Slot Detection & Watchdog Recovery (#121)', () => {
       expect(dtBefore.minute).toBe(0);
 
       // 2. After 21:00 (e.g., 21:15 on Nov 15) -> latest scheduled slot was today (Nov 15 at 21:00)
-      const afterDispatch = DateTime.fromISO('2026-11-15T21:15:00.000', { zone: 'Asia/Gaza' }).toJSDate();
+      const afterDispatch = DateTime.fromISO('2026-11-15T21:15:00.000', {
+        zone: 'Asia/Gaza',
+      }).toJSDate();
       const slotAfter = watchdog.getLatestScheduledSlotTime(afterDispatch);
       const dtAfter = DateTime.fromJSDate(slotAfter).setZone('Asia/Gaza');
       expect(dtAfter.day).toBe(15);
@@ -426,10 +437,7 @@ describe('TASK-42.2: Missed Slot Detection & Watchdog Recovery (#121)', () => {
       };
 
       const repo = new PrismaDeliverySlotRepository(mockDb as unknown as PrismaClient);
-      const result = await repo.markSlotSkippedExpired(
-        'digest:2026-11-15:2100',
-        new Date(),
-      );
+      const result = await repo.markSlotSkippedExpired('digest:2026-11-15:2100', new Date());
 
       // Verify that updateMany was NOT called because slot is already completed (SENT)
       expect(mockDb.deliverySlot.updateMany).not.toHaveBeenCalled();
@@ -437,4 +445,3 @@ describe('TASK-42.2: Missed Slot Detection & Watchdog Recovery (#121)', () => {
     });
   });
 });
-

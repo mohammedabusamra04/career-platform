@@ -43,7 +43,7 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
       expect(result.isEligibleForDigest).toBe(true);
     });
 
-    it('secondary match 5-day old role scores 60 points (30 + 10 + 15 + 5 + 0 = 60) (Test Spec #111)', () => {
+    it('secondary match 5-day old role scores 60 points and is below the TASK-60 65-pt digest threshold (Test Spec #111)', () => {
       const job: ScorableJob = {
         id: 'job-secondary-5d',
         primarySpecialization: Specialization.FULLSTACK,
@@ -68,7 +68,7 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
       expect(result.breakdown.freshnessScore).toBe(5);
       expect(result.breakdown.atsScore).toBe(0);
       expect(result.score).toBe(60);
-      expect(result.isEligibleForDigest).toBe(true);
+      expect(result.isEligibleForDigest).toBe(false);
     });
   });
 
@@ -77,9 +77,7 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
       const job: ScorableJob = {
         primarySpecialization: Specialization.DATA,
       };
-      const score = calculator.calculateSpecializationScore(job, [
-        Specialization.DATA,
-      ]);
+      const score = calculator.calculateSpecializationScore(job, [Specialization.DATA]);
       expect(score).toBe(50);
     });
 
@@ -88,9 +86,7 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
         primarySpecialization: Specialization.AI_ENGINEER,
         secondarySpecialization: Specialization.DATA,
       };
-      const score = calculator.calculateSpecializationScore(job, [
-        Specialization.DATA,
-      ]);
+      const score = calculator.calculateSpecializationScore(job, [Specialization.DATA]);
       expect(score).toBe(30);
     });
 
@@ -111,9 +107,7 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
         primarySpecialization: Specialization.FRONTEND,
         secondarySpecialization: Specialization.UIUX,
       };
-      const score = calculator.calculateSpecializationScore(job, [
-        Specialization.BACKEND,
-      ]);
+      const score = calculator.calculateSpecializationScore(job, [Specialization.BACKEND]);
       expect(score).toBe(0);
     });
   });
@@ -235,9 +229,18 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
 
   describe('Direct Company ATS Source (+5 vs 0)', () => {
     it('awards +5 points when source is direct ATS', () => {
-      const leverJob: ScorableJob = { primarySpecialization: Specialization.BACKEND, source: 'lever' };
-      const ghJob: ScorableJob = { primarySpecialization: Specialization.BACKEND, source: 'greenhouse' };
-      const workableJob: ScorableJob = { primarySpecialization: Specialization.BACKEND, source: 'workable' };
+      const leverJob: ScorableJob = {
+        primarySpecialization: Specialization.BACKEND,
+        source: 'lever',
+      };
+      const ghJob: ScorableJob = {
+        primarySpecialization: Specialization.BACKEND,
+        source: 'greenhouse',
+      };
+      const workableJob: ScorableJob = {
+        primarySpecialization: Specialization.BACKEND,
+        source: 'workable',
+      };
 
       expect(calculator.calculateAtsScore(leverJob)).toBe(5);
       expect(calculator.calculateAtsScore(ghJob)).toBe(5);
@@ -263,11 +266,12 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
     });
   });
 
-  describe('Digest Threshold Gating (MIN_DIGEST_SCORE_THRESHOLD = 55)', () => {
-    it('marks role with score >= 55 as eligible for digest', () => {
-      // 50 (primary) + 10 (level ANY) = 60
+  describe('Digest Threshold Gating (MIN_DIGEST_SCORE_THRESHOLD = 65)', () => {
+    it('marks role with score >= 65 as eligible for digest', () => {
+      // 50 (primary) + 10 (level ANY) + 15 (region) = 75
       const job: ScorableJob = {
         primarySpecialization: Specialization.BACKEND,
+        remoteScope: 'WORLDWIDE',
       };
       const preferences: ScoringCandidatePreferences = {
         specializations: [Specialization.BACKEND],
@@ -275,7 +279,7 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
       };
 
       const result = calculator.calculateScore(job, preferences, now);
-      expect(result.score).toBeGreaterThanOrEqual(55);
+      expect(result.score).toBeGreaterThanOrEqual(65);
       expect(result.isEligibleForDigest).toBe(true);
     });
 
@@ -345,4 +349,3 @@ describe('TASK-38.1: Additive Multi-Signal Weighting Algorithm (#111)', () => {
     });
   });
 });
-

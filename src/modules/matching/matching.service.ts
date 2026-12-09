@@ -1,4 +1,4 @@
-import type { Cache } from '../../cache/cache.interface.js';
+import type { Cache, CacheSetEntry } from '../../cache/cache.interface.js';
 import { cacheKeys } from '../../cache/cache.keys.js';
 import { CACHE_TTL } from '../../cache/cache.ttl.js';
 import type { Job } from '../jobs/job.types.js';
@@ -38,27 +38,38 @@ export class MatchingService {
 
   async analyzeJobs(jobs: Job[]): Promise<Map<string, JobAnalysis>> {
     const analyses = new Map<string, JobAnalysis>();
+    if (jobs.length === 0) {
+      return analyses;
+    }
+
+    const fingerprints = jobs.map((job) => this.fingerprintService.generate(job));
+    if (this.cache) {
+      const cachedValues = await this.cache.mget<JobAnalysis>(
+        fingerprints.map((fp) => cacheKeys.jobAnalysis(fp)),
+      );
+      for (let i = 0; i < jobs.length; i++) {
+        const cached = cachedValues[i];
+        if (cached) {
+          analyses.set(fingerprints[i], cached);
+        }
+      }
+    }
+
+    const pendingIndices = jobs
+      .map((_, index) => index)
+      .filter((index) => !analyses.has(fingerprints[index]));
+
     const deadline = Date.now() + ANALYSIS_BUDGET_MS;
+    const newCacheEntries: CacheSetEntry<JobAnalysis>[] = [];
     let cursor = 0;
     let skipped = 0;
 
     const worker = async (): Promise<void> => {
-      while (cursor < jobs.length) {
-        const job = jobs[cursor++];
-        const fingerprint = this.fingerprintService.generate(job);
+      while (cursor < pendingIndices.length) {
+        const idx = pendingIndices[cursor++];
+        const job = jobs[idx];
+        const fingerprint = fingerprints[idx];
         const analysisKey = cacheKeys.jobAnalysis(fingerprint);
-
-        /*
-         * Redis first: reuse analyses from previous pipeline runs.
-         */
-        const cached = this.cache
-          ? await this.cache.get<JobAnalysis>(analysisKey)
-          : null;
-
-        if (cached) {
-          analyses.set(fingerprint, cached);
-          continue;
-        }
 
         /*
          * If every API-key/model slot is in cooldown, wait for the
@@ -87,27 +98,28 @@ export class MatchingService {
             workType: result.workType,
           };
 
-          if (this.cache) {
-            await this.cache.set(analysisKey, analysis, CACHE_TTL.JOB_ANALYSIS);
-          }
+          newCacheEntries.push({
+            key: analysisKey,
+            value: analysis,
+            ttl: CACHE_TTL.JOB_ANALYSIS,
+          });
 
           analyses.set(fingerprint, analysis);
 
           logger.info(`AI analysis generated for job "${job.title}".`);
         } catch (error) {
-          const errorMessage =
-            error instanceof Error ? error.message : String(error);
+          const errorMessage = error instanceof Error ? error.message : String(error);
 
-          logger.warn(
-            `Job analysis failed for "${job.title}": ${errorMessage}`,
-          );
+          logger.warn(`Job analysis failed for "${job.title}": ${errorMessage}`);
         }
       }
     };
 
-    await Promise.all(
-      Array.from({ length: ANALYSIS_CONCURRENCY }, () => worker()),
-    );
+    await Promise.all(Array.from({ length: ANALYSIS_CONCURRENCY }, () => worker()));
+
+    if (this.cache && newCacheEntries.length > 0) {
+      await this.cache.mset(newCacheEntries);
+    }
 
     if (skipped > 0) {
       logger.warn(
@@ -126,14 +138,12 @@ export class MatchingService {
     const matchedJobs: MatchedJob[] = [];
 
     for (const job of jobs) {
-      const fingerprint =
-        this.fingerprintService.generate(job);
+      const fingerprint = this.fingerprintService.generate(job);
 
       /*
        * O(1) average lookup.
        */
-      const analysis =
-        analyses?.get(fingerprint);
+      const analysis = analyses?.get(fingerprint);
 
       /*
        * If AI analysis exists,
@@ -143,15 +153,8 @@ export class MatchingService {
        * use rule-based matching as fallback.
        */
       const result = analysis
-        ? this.calculateMatch(
-            job,
-            analysis,
-            preferences,
-          )
-        : this.calculateRuleBasedMatch(
-            job,
-            preferences,
-          );
+        ? this.calculateMatch(job, analysis, preferences)
+        : this.calculateRuleBasedMatch(job, preferences);
 
       matchedJobs.push({
         job,
@@ -160,9 +163,7 @@ export class MatchingService {
       });
     }
 
-    return matchedJobs.sort(
-      (a, b) => b.score - a.score,
-    );
+    return matchedJobs.sort((a, b) => b.score - a.score);
   }
 
   /*
@@ -184,48 +185,26 @@ export class MatchingService {
     /*
      * Role (Unified scale: 50 points for primary role match)
      */
-    if (
-      preferences.jobTitle &&
-      this.textMatches(
-        job.title,
-        preferences.jobTitle,
-      )
-    ) {
+    if (preferences.jobTitle && this.textMatches(job.title, preferences.jobTitle)) {
       score += 50;
 
-      reasons.push(
-        'role matches',
-      );
+      reasons.push('role matches');
     }
 
     /*
      * Skills (up to 15 points)
      */
-    if (
-      preferences.skills?.length &&
-      job.skills.length
-    ) {
-      const matchedSkills =
-        preferences.skills.filter((skill) =>
-          job.skills.some((jobSkill) =>
-            this.textMatches(
-              jobSkill,
-              skill,
-            ),
-          ),
-        );
+    if (preferences.skills?.length && job.skills.length) {
+      const matchedSkills = preferences.skills.filter((skill) =>
+        job.skills.some((jobSkill) => this.textMatches(jobSkill, skill)),
+      );
 
       if (matchedSkills.length > 0) {
-        const skillScore = Math.min(
-          15,
-          matchedSkills.length * 5,
-        );
+        const skillScore = Math.min(15, matchedSkills.length * 5);
 
         score += skillScore;
 
-        reasons.push(
-          `${matchedSkills.length} skill(s) match`,
-        );
+        reasons.push(`${matchedSkills.length} skill(s) match`);
       }
     }
 
@@ -238,12 +217,7 @@ export class MatchingService {
         score += 10;
         reasons.push('experience level flexible');
       } else if (job.experienceLevel) {
-        if (
-          this.textMatches(
-            job.experienceLevel,
-            preferences.experienceLevel,
-          )
-        ) {
+        if (this.textMatches(job.experienceLevel, preferences.experienceLevel)) {
           score += 15;
           reasons.push('experience level matches');
         } else {
@@ -264,16 +238,10 @@ export class MatchingService {
       if (preferences.workType === 'any') {
         score += 15;
         reasons.push('work type matches (any)');
-      } else if (
-        job.workType &&
-        this.textMatches(job.workType, preferences.workType)
-      ) {
+      } else if (job.workType && this.textMatches(job.workType, preferences.workType)) {
         score += 15;
         reasons.push('work type matches');
-      } else if (
-        preferences.workType === 'remote' &&
-        job.remote === true
-      ) {
+      } else if (preferences.workType === 'remote' && job.remote === true) {
         score += 15;
         reasons.push('remote matches');
       }
@@ -297,10 +265,7 @@ export class MatchingService {
 
     return {
       score: Math.min(score, 100),
-      reason:
-        reasons.length > 0
-          ? reasons.join(', ')
-          : 'Rule-based match',
+      reason: reasons.length > 0 ? reasons.join(', ') : 'Rule-based match',
     };
   }
 
@@ -319,13 +284,7 @@ export class MatchingService {
     /*
      * Role (Unified scale: 50 points for primary role match)
      */
-    if (
-      preferences.jobTitle &&
-      this.textMatches(
-        analysis.role,
-        preferences.jobTitle,
-      )
-    ) {
+    if (preferences.jobTitle && this.textMatches(analysis.role, preferences.jobTitle)) {
       score += 50;
       reasons.push('role matches');
     }
@@ -334,27 +293,16 @@ export class MatchingService {
      * Skills (up to 15 points)
      */
     if (preferences.skills?.length) {
-      const matchedSkills =
-        preferences.skills.filter((skill) =>
-          analysis.skills.some((jobSkill) =>
-            this.textMatches(
-              jobSkill,
-              skill,
-            ),
-          ),
-        );
+      const matchedSkills = preferences.skills.filter((skill) =>
+        analysis.skills.some((jobSkill) => this.textMatches(jobSkill, skill)),
+      );
 
       if (matchedSkills.length > 0) {
-        const skillScore = Math.min(
-          15,
-          matchedSkills.length * 5,
-        );
+        const skillScore = Math.min(15, matchedSkills.length * 5);
 
         score += skillScore;
 
-        reasons.push(
-          `${matchedSkills.length} skill(s) match`,
-        );
+        reasons.push(`${matchedSkills.length} skill(s) match`);
       }
     }
 
@@ -367,12 +315,7 @@ export class MatchingService {
         score += 10;
         reasons.push('experience level flexible');
       } else if (analysis.level) {
-        if (
-          this.textMatches(
-            analysis.level,
-            preferences.experienceLevel,
-          )
-        ) {
+        if (this.textMatches(analysis.level, preferences.experienceLevel)) {
           score += 15;
           reasons.push('experience level matches');
         } else {
@@ -393,13 +336,7 @@ export class MatchingService {
       if (preferences.workType === 'any') {
         score += 15;
         reasons.push('work type matches (any)');
-      } else if (
-        analysis.workType &&
-        this.textMatches(
-          analysis.workType,
-          preferences.workType,
-        )
-      ) {
+      } else if (analysis.workType && this.textMatches(analysis.workType, preferences.workType)) {
         score += 15;
         reasons.push('work type matches');
       }
@@ -423,25 +360,13 @@ export class MatchingService {
 
     return {
       score: Math.min(score, 100),
-      reason:
-        reasons.length > 0
-          ? reasons.join(', ')
-          : 'No strong match found',
+      reason: reasons.length > 0 ? reasons.join(', ') : 'No strong match found',
     };
   }
 
-  private textMatches(
-    a: string,
-    b: string,
-  ): boolean {
-    const normalize = (
-      value: string,
-    ): string =>
-      value
-        .toLowerCase()
-        .trim()
-        .replace(/[._-]/g, ' ')
-        .replace(/\s+/g, ' ');
+  private textMatches(a: string, b: string): boolean {
+    const normalize = (value: string): string =>
+      value.toLowerCase().trim().replace(/[._-]/g, ' ').replace(/\s+/g, ' ');
 
     const first = normalize(a);
     const second = normalize(b);
@@ -450,9 +375,6 @@ export class MatchingService {
       return true;
     }
 
-    return (
-      first.includes(second) ||
-      second.includes(first)
-    );
+    return first.includes(second) || second.includes(first);
   }
 }

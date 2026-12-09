@@ -3,10 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import redisClient, { connectRedis } from '../config/redis.js';
 import { prisma } from '../shared/database/prisma.service.js';
-import {
-  RedisPreferenceExtractor,
-  MigrationReconciler,
-} from '../modules/migration/index.js';
+import { PrismaUserRepository } from '../modules/users/repositories/prismaUser.repository.js';
+import { PrismaUserPreferenceRepository } from '../modules/preferences/repositories/prismaUserPreference.repository.js';
+import { RedisPreferenceExtractor, MigrationReconciler } from '../modules/migration/index.js';
 import logger from '../shared/utils/logger.js';
 
 async function main(): Promise<void> {
@@ -16,7 +15,9 @@ async function main(): Promise<void> {
   const isDryRun = args.includes('--dry-run') || (!isCommit && !isReconcileOnly);
   const shouldSnapshot = args.includes('--snapshot') || isCommit;
 
-  logger.info(`Starting V1 to V2 Migration Tool (Mode: ${isCommit ? 'COMMIT' : isReconcileOnly ? 'RECONCILE' : 'DRY-RUN'})...`);
+  logger.info(
+    `Starting V1 to V2 Migration Tool (Mode: ${isCommit ? 'COMMIT' : isReconcileOnly ? 'RECONCILE' : 'DRY-RUN'})...`,
+  );
 
   // 1. Connect to Redis
   try {
@@ -68,7 +69,12 @@ async function main(): Promise<void> {
 
   // 5. Commit Execution
   if (isCommit) {
-    const migrationResult = await RedisPreferenceExtractor.migrateToPostgres(records, prisma);
+    const userRepo = new PrismaUserRepository(prisma);
+    const prefRepo = new PrismaUserPreferenceRepository(prisma);
+    const migrationResult = await RedisPreferenceExtractor.migrateToPostgres(records, {
+      userRepository: userRepo,
+      userPreferenceRepository: prefRepo,
+    });
     logger.info(
       `Migration committed: ${migrationResult.successful} successful, ${migrationResult.failed} failed in ${migrationResult.durationFormatted}.`,
     );
@@ -79,8 +85,9 @@ async function main(): Promise<void> {
     }
 
     // Run reconciliation after commit
-    const reconciliationReport = await MigrationReconciler.reconcile(records, prisma);
-    const reconciliationMarkdown = MigrationReconciler.generateMarkdownReconciliationReport(reconciliationReport);
+    const reconciliationReport = await MigrationReconciler.reconcile(records, userRepo);
+    const reconciliationMarkdown =
+      MigrationReconciler.generateMarkdownReconciliationReport(reconciliationReport);
     console.log('\n' + reconciliationMarkdown);
 
     if (!reconciliationReport.isReconciled) {
@@ -88,14 +95,18 @@ async function main(): Promise<void> {
       process.exit(1);
     }
 
-    logger.info(`Migration and reconciliation PASSED in ${reconciliationReport.durationFormatted}.`);
+    logger.info(
+      `Migration and reconciliation PASSED in ${reconciliationReport.durationFormatted}.`,
+    );
     process.exit(0);
   }
 
   // 6. Standalone Reconciliation Check
   if (isReconcileOnly) {
-    const reconciliationReport = await MigrationReconciler.reconcile(records, prisma);
-    const reconciliationMarkdown = MigrationReconciler.generateMarkdownReconciliationReport(reconciliationReport);
+    const userRepo = new PrismaUserRepository(prisma);
+    const reconciliationReport = await MigrationReconciler.reconcile(records, userRepo);
+    const reconciliationMarkdown =
+      MigrationReconciler.generateMarkdownReconciliationReport(reconciliationReport);
     console.log('\n' + reconciliationMarkdown);
 
     if (!reconciliationReport.isReconciled) {
@@ -112,4 +123,3 @@ main().catch((err: unknown) => {
   logger.error(`Fatal migration tool error: ${err instanceof Error ? err.message : String(err)}`);
   process.exit(1);
 });
-

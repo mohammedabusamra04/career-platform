@@ -30,7 +30,9 @@ describe('TASK-28.3: Intelligent Field Precedence & Rich Listing Merger (#88)', 
     it('classifies direct ATS links as DIRECT_ATS (Tier 3)', () => {
       expect(getLinkTier('https://jobs.lever.co/acme/123')).toBe(LinkTier.DIRECT_ATS);
       expect(getLinkTier('https://boards.greenhouse.io/acme/jobs/456')).toBe(LinkTier.DIRECT_ATS);
-      expect(getLinkTier('https://acme.myworkdayjobs.com/careers/job/789')).toBe(LinkTier.DIRECT_ATS);
+      expect(getLinkTier('https://acme.myworkdayjobs.com/careers/job/789')).toBe(
+        LinkTier.DIRECT_ATS,
+      );
       expect(getLinkTier('https://jobs.ashbyhq.com/acme/abc')).toBe(LinkTier.DIRECT_ATS);
       expect(getLinkTier('https://careers.smartrecruiters.com/Acme/xyz')).toBe(LinkTier.DIRECT_ATS);
       expect(getLinkTier('https://acme.bamboohr.com/careers/12')).toBe(LinkTier.DIRECT_ATS);
@@ -50,7 +52,9 @@ describe('TASK-28.3: Intelligent Field Precedence & Rich Listing Merger (#88)', 
       expect(getLinkTier('https://www.adzuna.com/land/ad/123', 'adzuna')).toBe(LinkTier.AGGREGATOR);
       expect(getLinkTier('https://jooble.org/desc/123', 'jooble')).toBe(LinkTier.AGGREGATOR);
       expect(getLinkTier('https://tanqeeb.com/jobs/123', 'tanqeeb')).toBe(LinkTier.AGGREGATOR);
-      expect(getLinkTier('https://ziprecruiter.com/jobs/123', 'ziprecruiter')).toBe(LinkTier.AGGREGATOR);
+      expect(getLinkTier('https://ziprecruiter.com/jobs/123', 'ziprecruiter')).toBe(
+        LinkTier.AGGREGATOR,
+      );
     });
 
     it('strictly enforces ATS > Job Board > Aggregator in selectPreferredLink', () => {
@@ -67,8 +71,12 @@ describe('TASK-28.3: Intelligent Field Precedence & Rich Listing Merger (#88)', 
       expect(selectPreferredLink(aggregatorUrl, 'adzuna', atsUrl, 'lever')).toBe(atsUrl);
 
       // Job Board beats Aggregator
-      expect(selectPreferredLink(jobBoardUrl, 'linkedin', aggregatorUrl, 'adzuna')).toBe(jobBoardUrl);
-      expect(selectPreferredLink(aggregatorUrl, 'adzuna', jobBoardUrl, 'linkedin')).toBe(jobBoardUrl);
+      expect(selectPreferredLink(jobBoardUrl, 'linkedin', aggregatorUrl, 'adzuna')).toBe(
+        jobBoardUrl,
+      );
+      expect(selectPreferredLink(aggregatorUrl, 'adzuna', jobBoardUrl, 'linkedin')).toBe(
+        jobBoardUrl,
+      );
     });
   });
 

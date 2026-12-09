@@ -49,7 +49,9 @@ export class CircuitBreakerOpenError extends Error {
 
   constructor(source: string, nextAttemptAt: Date | null) {
     const nextTimeStr = nextAttemptAt ? ` (Next attempt after ${nextAttemptAt.toISOString()})` : '';
-    super(`[CircuitBreaker: ${source}] Circuit is OPEN. Calls are temporarily blocked${nextTimeStr}.`);
+    super(
+      `[CircuitBreaker: ${source}] Circuit is OPEN. Calls are temporarily blocked${nextTimeStr}.`,
+    );
     this.name = 'CircuitBreakerOpenError';
     this.source = source;
     this.nextAttemptAt = nextAttemptAt;
@@ -60,7 +62,10 @@ export class CircuitBreakerOpenError extends Error {
  * Parses HTTP `Retry-After` header value (either seconds integer or HTTP-date string).
  * Returns delay in milliseconds, or null if invalid/unspecified.
  */
-export function parseRetryAfter(headerValue?: string | null, now: Date = new Date()): number | null {
+export function parseRetryAfter(
+  headerValue?: string | null,
+  now: Date = new Date(),
+): number | null {
   if (!headerValue || typeof headerValue !== 'string') {
     return null;
   }
@@ -122,7 +127,8 @@ export function isTrippingFailure(error: unknown): boolean {
   if (error instanceof Error) {
     const msg = error.message.toLowerCase();
     if (msg.includes('timed out') || msg.includes('timeout')) return true;
-    if (msg.includes('429') || msg.includes('rate limit') || msg.includes('too many requests')) return true;
+    if (msg.includes('429') || msg.includes('rate limit') || msg.includes('too many requests'))
+      return true;
     if (
       msg.includes('500') ||
       msg.includes('502') ||

@@ -6,6 +6,7 @@
  */
 
 import type { ExperienceLevel, WorkType } from '../../shared/types/job.js';
+import type { RemoteScope } from '../../shared/types/domain.types.js';
 
 import { Job, JobSourceType } from './job.types.js';
 import {
@@ -26,6 +27,7 @@ export interface RawJob {
   location?: string;
   country?: string;
   remote?: boolean;
+  remoteScope?: RemoteScope;
 
   workType?: WorkType;
   experienceLevel?: ExperienceLevel;
@@ -51,15 +53,10 @@ export function normalizeJob(rawJob: RawJob): Job {
     (rawJob.applicationUrl || rawJob.url || '').trim();
 
   // --- Publication Date (TASK-27.2: multi-format parser) ---
-  const pubDate = parsePublicationDate(
-    rawJob.publishedAt ?? rawJob.publicationDate,
-    scrapedAt,
-  );
+  const pubDate = parsePublicationDate(rawJob.publishedAt ?? rawJob.publicationDate, scrapedAt);
 
   // --- Description (TASK-27.1: safe HTML stripping & entity decoding) ---
-  const cleanDescription = rawJob.description
-    ? stripHtml(rawJob.description)
-    : undefined;
+  const cleanDescription = rawJob.description ? stripHtml(rawJob.description) : undefined;
 
   // --- Location (TASK-27.2: location & country standardization) ---
   const loc = normalizeLocation(rawJob.location, rawJob.remote);
@@ -84,6 +81,7 @@ export function normalizeJob(rawJob: RawJob): Job {
     location: loc.location || rawJob.location?.trim(),
     country,
     remote: isRemote,
+    ...(rawJob.remoteScope ? { remoteScope: rawJob.remoteScope } : {}),
 
     workType: rawJob.workType,
     experienceLevel: rawJob.experienceLevel,

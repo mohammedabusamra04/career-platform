@@ -51,14 +51,16 @@ export class NegativeExclusionMatcher {
    * Normalizes Arabic text by removing diacritics/tashkeel, unifying alef, and removing separators.
    */
   public static normalizeArabic(text: string): string {
-    return text
-      // Remove tashkeel / diacritics (fatha, damma, kasra, shadda, sukun, tanween)
-      .replace(/[\u064B-\u065F\u0670]/g, '')
-      // Unify alef forms (أ, إ, آ -> ا)
-      .replace(/[أإآ]/g, 'ا')
-      // Replace slashes, dashes, brackets with space (e.g. مُعلّق/ة -> معلق ة)
-      .replace(/[\\/()_-]/g, ' ')
-      .toLowerCase();
+    return (
+      text
+        // Remove tashkeel / diacritics (fatha, damma, kasra, shadda, sukun, tanween)
+        .replace(/[\u064B-\u065F\u0670]/g, '')
+        // Unify alef forms (أ, إ, آ -> ا)
+        .replace(/[أإآ]/g, 'ا')
+        // Replace slashes, dashes, brackets with space (e.g. مُعلّق/ة -> معلق ة)
+        .replace(/[\\/()_-]/g, ' ')
+        .toLowerCase()
+    );
   }
 
   /**

@@ -28,14 +28,18 @@ export function validateBody<T extends ZodTypeAny>(schema: T) {
       if (!parsed.success) {
         const errorDetails = extractFirstIssueDetails(parsed.error.issues, 'body');
 
-        logger.warn(`[ValidationMiddleware] Invalid request body on ${req.method} ${req.path}: ${errorDetails}`);
+        logger.warn(
+          `[ValidationMiddleware] Invalid request body on ${req.method} ${req.path}: ${errorDetails}`,
+        );
         next(AppError.badRequest(`Validation error: ${errorDetails}`));
         return;
       }
       req.body = parsed.data;
       next();
     } catch (err: unknown) {
-      logger.error(`[ValidationMiddleware] Unexpected error validating body: ${(err as Error).message}`);
+      logger.error(
+        `[ValidationMiddleware] Unexpected error validating body: ${(err as Error).message}`,
+      );
       next(err);
     }
   };
@@ -52,19 +56,23 @@ export function validateQuery<T extends ZodTypeAny>(schema: T) {
       if (!parsed.success) {
         const errorDetails = extractFirstIssueDetails(parsed.error.issues, 'query');
 
-        logger.warn(`[ValidationMiddleware] Invalid request query on ${req.method} ${req.path}: ${errorDetails}`);
+        logger.warn(
+          `[ValidationMiddleware] Invalid request query on ${req.method} ${req.path}: ${errorDetails}`,
+        );
         next(AppError.badRequest(`Validation error: ${errorDetails}`));
         return;
       }
       Object.defineProperty(req, 'query', {
-          value: parsed.data,
-          writable: true,
-          enumerable: true,
-          configurable: true,
-    });
+        value: parsed.data,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
       next();
     } catch (err: unknown) {
-      logger.error(`[ValidationMiddleware] Unexpected error validating query: ${(err as Error).message}`);
+      logger.error(
+        `[ValidationMiddleware] Unexpected error validating query: ${(err as Error).message}`,
+      );
       next(err);
     }
   };

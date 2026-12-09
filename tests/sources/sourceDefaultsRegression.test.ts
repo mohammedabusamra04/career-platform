@@ -13,6 +13,12 @@ import { RemotiveJobSource } from '../../src/modules/jobs/sources/remotive.sourc
 import { TanqeebJobSource } from '../../src/modules/jobs/sources/tanqeeb.source.js';
 import { WeWorkRemotelyJobSource } from '../../src/modules/jobs/sources/weworkremotely.source.js';
 import { WuzzufJobSource } from '../../src/modules/jobs/sources/wuzzuf.source.js';
+import { For9aJobSource } from '../../src/modules/jobs/sources/for9a.source.js';
+import { AkhtabootJobSource } from '../../src/modules/jobs/sources/akhtaboot.source.js';
+import { GulfTalentJobSource } from '../../src/modules/jobs/sources/gulftalent.source.js';
+import { JobMatchPalestineJobSource } from '../../src/modules/jobs/sources/jobmatchPalestine.source.js';
+import { GreenhouseJobSource } from '../../src/modules/jobs/sources/greenhouse.source.js';
+import { LeverJobSource } from '../../src/modules/jobs/sources/lever.source.js';
 import { ExperienceLevel } from '../../src/shared/types/domain.types.js';
 import { loadSourceFixture, loadSourceJsonFixture } from '../helpers/fixtureLoader.js';
 
@@ -152,5 +158,48 @@ describe('Regression: All 13 Job Sources Must Not Inject Synthetic Defaults', ()
     expect(jobs[0].experienceLevel).toBe(ExperienceLevel.UNKNOWN);
     expect(jobs[0].country).not.toBe('الشرق الأوسط / عن بعد');
   });
-});
 
+  it('TASK-59 regional and direct ATS sources do not inject MID seniority or unstructured country', async () => {
+    const for9aHtml = loadSourceFixture('for9a.html');
+    const akhtabootHtml = loadSourceFixture('akhtaboot.html');
+    const gulftalentHtml = loadSourceFixture('gulftalent.html');
+    const jobmatchHtml = loadSourceFixture('jobmatchPalestine.html');
+    const greenhouseJson = loadSourceJsonFixture('greenhouse.json');
+    const leverJson = loadSourceJsonFixture('lever.json');
+
+    const cases = [
+      {
+        source: new For9aJobSource(),
+        mock: { ok: true, text: async () => for9aHtml },
+      },
+      {
+        source: new AkhtabootJobSource(),
+        mock: { ok: true, text: async () => akhtabootHtml },
+      },
+      {
+        source: new GulfTalentJobSource(),
+        mock: { ok: true, text: async () => gulftalentHtml },
+      },
+      {
+        source: new JobMatchPalestineJobSource(),
+        mock: { ok: true, text: async () => jobmatchHtml },
+      },
+      {
+        source: new GreenhouseJobSource(['acmecloud']),
+        mock: { ok: true, json: async () => greenhouseJson },
+      },
+      {
+        source: new LeverJobSource(['menatech']),
+        mock: { ok: true, json: async () => leverJson },
+      },
+    ];
+
+    for (const entry of cases) {
+      global.fetch = vi.fn().mockResolvedValue(entry.mock);
+      const jobs = await entry.source.fetchJobs({ jobTitle: 'Engineer' });
+      expect(jobs.length).toBeGreaterThan(0);
+      expect(jobs[0].experienceLevel).toBe(ExperienceLevel.UNKNOWN);
+      expect(jobs[0].country).not.toBe(jobs[0].location);
+    }
+  });
+});

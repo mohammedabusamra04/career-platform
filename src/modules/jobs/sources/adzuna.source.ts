@@ -93,9 +93,7 @@ export class AdzunaJobSource extends BaseJobSource {
   }
 
   private mapToJob(item: AdzunaJobItem, query: JobSearchQuery): Job {
-    const cleanTitle = (item.title || query.jobTitle)
-      .replace(/<[^>]*>?/gm, '')
-      .trim();
+    const cleanTitle = (item.title || query.jobTitle).replace(/<[^>]*>?/gm, '').trim();
 
     const cleanDescription = (item.description || '')
       .replace(/<[^>]*>?/gm, ' ')
@@ -103,12 +101,15 @@ export class AdzunaJobSource extends BaseJobSource {
       .trim();
 
     const locationName = item.location?.display_name || 'United Kingdom';
-    const isRemote =
-      /remote|work from home|telecommute/i.test(`${cleanTitle} ${cleanDescription} ${locationName}`);
+    const isRemote = /remote|work from home|telecommute/i.test(
+      `${cleanTitle} ${cleanDescription} ${locationName}`,
+    );
 
     const pubDate = item.created ? new Date(item.created) : new Date();
     const validPubDate = Number.isNaN(pubDate.getTime()) ? new Date() : pubDate;
     const applicationUrl = item.redirect_url || 'https://www.adzuna.com';
+    const rawCountry = this.country.trim().toLowerCase();
+    const normalizedCountry = rawCountry === 'uk' ? 'GB' : rawCountry.toUpperCase();
 
     return {
       title: cleanTitle,
@@ -117,7 +118,7 @@ export class AdzunaJobSource extends BaseJobSource {
       applicationUrl,
       url: applicationUrl,
       location: locationName,
-      country: undefined,
+      country: /^[A-Z]{2}$/.test(normalizedCountry) ? normalizedCountry : undefined,
       remote: isRemote,
       workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.HYBRID,
       experienceLevel: ExperienceLevel.UNKNOWN,

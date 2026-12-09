@@ -2,11 +2,7 @@ import ms from 'ms';
 import type { Job, JobSearchQuery } from '../job.types.js';
 import type { JobSource } from './jobSource.interface.js';
 import { JobSourceError } from './jobSource.error.js';
-import {
-  CircuitBreaker,
-  CircuitState,
-  type CircuitBreakerOptions,
-} from './circuitBreaker.js';
+import { CircuitBreaker, CircuitState, type CircuitBreakerOptions } from './circuitBreaker.js';
 import { JobSourceRegistry } from './jobSource.registry.js';
 import {
   SourceHealthMonitor,
@@ -15,7 +11,7 @@ import {
 } from './sourceHealthMonitor.js';
 import logger from '../../../shared/utils/logger.js';
 
-export const DEFAULT_SOURCE_TIMEOUT_MS = ms('10s');
+export const DEFAULT_SOURCE_TIMEOUT_MS = ms('45s');
 
 export interface SourceTelemetry {
   source: string;
@@ -35,7 +31,7 @@ export interface CollectionExecutionSummary {
   sourceHealth?: Record<string, SourceHealthStatus>;
 }
 
-export class JobSourceManager {
+export class JobSourceCoordinator {
   private lastFailedSources: string[] = [];
   private lastTelemetry: SourceTelemetry[] = [];
   private readonly circuitBreakers = new Map<string, CircuitBreaker>();
@@ -47,15 +43,11 @@ export class JobSourceManager {
     circuitBreakerOptions?: CircuitBreakerOptions,
     healthMonitor?: SourceHealthMonitor,
   ) {
-    this.healthMonitor =
-      healthMonitor ?? new SourceHealthMonitor(this.sources.map((s) => s.type));
+    this.healthMonitor = healthMonitor ?? new SourceHealthMonitor(this.sources.map((s) => s.type));
 
     for (const source of this.sources) {
       JobSourceRegistry.registerSource(source);
-      this.circuitBreakers.set(
-        source.type,
-        new CircuitBreaker(source.type, circuitBreakerOptions),
-      );
+      this.circuitBreakers.set(source.type, new CircuitBreaker(source.type, circuitBreakerOptions));
     }
   }
 
@@ -110,7 +102,7 @@ export class JobSourceManager {
         const nextAttempt = breaker.getNextAttemptAt();
         const nextTimeStr = nextAttempt ? ` (until ${nextAttempt.toISOString()})` : '';
         logger.warn(
-          `[JobSourceManager] Skipping source ${source.type}: Circuit breaker is OPEN${nextTimeStr}`,
+          `[JobSourceCoordinator] Skipping source ${source.type}: Circuit breaker is OPEN${nextTimeStr}`,
         );
 
         this.lastTelemetry.push({
@@ -174,8 +166,7 @@ export class JobSourceManager {
         return jobs;
       } catch (err: unknown) {
         const durationMs = Date.now() - startTime;
-        const isTimeout =
-          err instanceof JobSourceError && err.message.includes('timed out');
+        const isTimeout = err instanceof JobSourceError && err.message.includes('timed out');
         const errorMessage = err instanceof Error ? err.message : String(err);
 
         breaker?.recordFailure(err);

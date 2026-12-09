@@ -4,7 +4,10 @@ import {
   registerJobsHandler,
   type JobsHandlerDependencies,
 } from '../../src/bot/handlers/jobs.handler.js';
-import type { JobExplorerService, JobExplorerResult } from '../../src/modules/jobs/jobExplorer.service.js';
+import type {
+  JobExplorerService,
+  JobExplorerResult,
+} from '../../src/modules/jobs/jobExplorer.service.js';
 import type { IUserRepository } from '../../src/modules/users/repositories/user.repository.interface.js';
 import { UserStatus } from '../../src/modules/users/user.types.js';
 
@@ -64,7 +67,9 @@ describe('JobsHandler (TASK-44.1)', () => {
 
     mockExplorerService = {
       getJobsForUser: vi.fn().mockResolvedValue(sampleResult),
-      formatJobsExplorerMessage: vi.fn().mockReturnValue('🎯 **وجدنا 47 وظيفة نشطة تناسب تخصصاتك!**\n\nJob list here...'),
+      formatJobsExplorerMessage: vi
+        .fn()
+        .mockReturnValue('🎯 **وجدنا 47 وظيفة نشطة تناسب تخصصاتك!**\n\nJob list here...'),
     } as unknown as JobExplorerService;
 
     mockBot = {
@@ -283,11 +288,12 @@ describe('JobsHandler (TASK-44.1)', () => {
         from: { id: 123456789 },
         session: { language: 'ar', jobsSort: 'BEST_MATCH' },
         answerCallbackQuery: vi.fn().mockResolvedValue(true),
-        editMessageText: vi.fn().mockRejectedValue(new Error('Bad Request: message is not modified')),
+        editMessageText: vi
+          .fn()
+          .mockRejectedValue(new Error('Bad Request: message is not modified')),
       } as unknown as BotContext;
 
       await expect(sortHandler(ctx)).resolves.not.toThrow();
     });
   });
 });
-

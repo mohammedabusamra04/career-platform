@@ -1,6 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
 import ms from 'ms';
-import { prisma as defaultPrisma } from '../../shared/database/prisma.service.js';
 import type {
   IDeliverySlotRepository,
   DeliveryStatusUpdate,
@@ -55,7 +53,9 @@ export function parseTelegramError(err: unknown): ParsedTelegramError {
   }
 
   const isRateLimit =
-    errorCode === 429 || errMsg.includes('429') || errMsg.toLowerCase().includes('too many requests');
+    errorCode === 429 ||
+    errMsg.includes('429') ||
+    errMsg.toLowerCase().includes('too many requests');
   const lowerMsg = errMsg.toLowerCase();
   const isBlocked =
     errorCode === 403 ||
@@ -81,7 +81,6 @@ export interface ChunkedCursorDispatcherDependencies {
   userRepository?: IUserRepository;
   rateLimiter?: TokenBucketRateLimiter;
   sender?: DigestSendHandler;
-  db?: PrismaClient;
 }
 
 export interface DispatcherOptions {
@@ -112,10 +111,10 @@ export class ChunkedCursorDispatcher {
   private readonly sender?: DigestSendHandler;
 
   constructor(deps?: ChunkedCursorDispatcherDependencies) {
-    const db = deps?.db ?? defaultPrisma;
-    this.deliverySlotRepo = deps?.deliverySlotRepository ?? new PrismaDeliverySlotRepository(db);
-    this.userRepo = deps?.userRepository ?? new PrismaUserRepository(db);
-    this.rateLimiter = deps?.rateLimiter ?? new TokenBucketRateLimiter({ capacity: 25, refillRatePerSecond: 25 });
+    this.deliverySlotRepo = deps?.deliverySlotRepository ?? new PrismaDeliverySlotRepository();
+    this.userRepo = deps?.userRepository ?? new PrismaUserRepository();
+    this.rateLimiter =
+      deps?.rateLimiter ?? new TokenBucketRateLimiter({ capacity: 25, refillRatePerSecond: 25 });
     this.sender = deps?.sender;
   }
 
@@ -161,7 +160,9 @@ export class ChunkedCursorDispatcher {
 
     let hasMoreBatches = true;
     while (hasMoreBatches) {
-      const remainingAllowed = maxDeliveries ? Math.min(batchSize, maxDeliveries - totalProcessed) : batchSize;
+      const remainingAllowed = maxDeliveries
+        ? Math.min(batchSize, maxDeliveries - totalProcessed)
+        : batchSize;
       if (remainingAllowed <= 0) {
         hasMoreBatches = false;
       } else {
@@ -176,7 +177,9 @@ export class ChunkedCursorDispatcher {
         } else {
           totalBatches++;
           const batchUpdates: DeliveryStatusUpdate[] = [];
-          const itemsToProcess = maxDeliveries ? chunk.slice(0, maxDeliveries - totalProcessed) : chunk;
+          const itemsToProcess = maxDeliveries
+            ? chunk.slice(0, maxDeliveries - totalProcessed)
+            : chunk;
           const maxRetries = options?.maxRetriesPerDelivery ?? 3;
 
           // 2. Process deliveries paced by the TokenBucket rate limiter
@@ -206,7 +209,10 @@ export class ChunkedCursorDispatcher {
                   break;
                 } else if (res.retryAfterSeconds !== undefined || res.errorCode === 429) {
                   const waitSec = res.retryAfterSeconds ?? 1;
-                  const waitMs = typeof waitSec === 'number' && waitSec < 1 ? Math.max(10, Math.round(waitSec * 1000)) : (ms as unknown as (v: string) => number)(`${waitSec}s`);
+                  const waitMs =
+                    typeof waitSec === 'number' && waitSec < 1
+                      ? Math.max(10, Math.round(waitSec * 1000))
+                      : (ms as unknown as (v: string) => number)(`${waitSec}s`);
                   logger.warn(
                     `[ChunkedCursorDispatcher] Telegram 429 rate limit hit for user ${item.userId}. Pausing loop for ${waitSec}s`,
                   );
@@ -224,7 +230,10 @@ export class ChunkedCursorDispatcher {
                   break;
                 } else if (parsed.isRateLimit) {
                   const waitSec = parsed.retryAfterSeconds ?? 1;
-                  const waitMs = typeof waitSec === 'number' && waitSec < 1 ? Math.max(10, Math.round(waitSec * 1000)) : (ms as unknown as (v: string) => number)(`${waitSec}s`);
+                  const waitMs =
+                    typeof waitSec === 'number' && waitSec < 1
+                      ? Math.max(10, Math.round(waitSec * 1000))
+                      : (ms as unknown as (v: string) => number)(`${waitSec}s`);
                   logger.warn(
                     `[ChunkedCursorDispatcher] Telegram 429 rate limit error for user ${item.userId}. Pausing loop for ${waitSec}s`,
                   );
@@ -380,7 +389,8 @@ export class ChunkedCursorDispatcher {
     targetSlots?: DeliverySlotEntity[],
   ): Promise<SlotDispatchSummary[]> {
     const unfinishedSlots =
-      targetSlots ?? (await this.executeWithDbRetry(
+      targetSlots ??
+      (await this.executeWithDbRetry(
         () => this.deliverySlotRepo.findUnfinishedSlots(),
         'findUnfinishedSlots',
         options,

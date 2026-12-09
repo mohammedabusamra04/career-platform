@@ -1,12 +1,11 @@
 import { createHash } from 'node:crypto';
-import {
-  Specialization,
-  RegionPreference,
-} from './preference.taxonomy.js';
+import { Specialization, RegionPreference, type MarketScope } from './preference.taxonomy.js';
 
 export interface PreferenceVectorInput {
   specializations: (Specialization | string)[];
   regionPreference?: RegionPreference | string;
+  targetMarkets?: (MarketScope | string)[] | null;
+  targetCountry?: string | null;
   experienceLevel?: string | null;
   workType?: string | null;
 }
@@ -18,18 +17,34 @@ export interface PreferenceVectorInput {
  * - Level uppercase or 'ANY'
  * - WorkType uppercase or 'ANY'
  *
- * Pattern: "SPEC1,SPEC2|REGION|LEVEL|WORK_TYPE"
+ * Legacy Pattern: "SPEC1,SPEC2|REGION|LEVEL|WORK_TYPE"
+ * Extended Pattern (when targetMarkets or targetCountry provided):
+ *   "SPEC1,SPEC2|REGION|LEVEL|WORK_TYPE|MARKETS|COUNTRY"
  */
 export function buildPreferenceVectorString(input: PreferenceVectorInput): string {
-  const sortedSpecs = [...input.specializations]
-    .map((s) => s.trim().toUpperCase())
-    .sort();
+  const sortedSpecs = [...input.specializations].map((s) => s.trim().toUpperCase()).sort();
 
   const region = (input.regionPreference ?? RegionPreference.BOTH).trim().toUpperCase();
   const level = input.experienceLevel ? input.experienceLevel.trim().toUpperCase() : 'ANY';
   const workType = input.workType ? input.workType.trim().toUpperCase() : 'ANY';
 
-  return `${sortedSpecs.join(',')}|${region}|${level}|${workType}`;
+  const base = `${sortedSpecs.join(',')}|${region}|${level}|${workType}`;
+  const hasMarkets = Array.isArray(input.targetMarkets) && input.targetMarkets.length > 0;
+  const hasCountry = Boolean(input.targetCountry && input.targetCountry.trim().length > 0);
+
+  if (!hasMarkets && !hasCountry) {
+    return base;
+  }
+
+  const sortedMarkets = hasMarkets
+    ? [...input.targetMarkets!]
+        .map((m) => m.trim().toUpperCase())
+        .sort()
+        .join(',')
+    : 'NONE';
+  const country = hasCountry ? input.targetCountry!.trim().toUpperCase() : 'NONE';
+
+  return `${base}|${sortedMarkets}|${country}`;
 }
 
 /**

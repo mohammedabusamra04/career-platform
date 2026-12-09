@@ -91,10 +91,20 @@ export class PrismaDeliverySlotRepository implements IDeliverySlotRepository {
     return records.map((r) => this.mapSlotToEntity(r));
   }
 
-  public async initializeDeliveries(
-    slotId: string,
-    userIds: string[],
-  ): Promise<number> {
+  public async findLatestSlot(): Promise<DeliverySlotEntity | null> {
+    const latestSlot = await this.db.deliverySlot.findFirst({
+      orderBy: { scheduledTime: 'desc' },
+    });
+
+    return latestSlot ? this.mapSlotToEntity(latestSlot) : null;
+  }
+
+  public async existsAny(): Promise<boolean> {
+    await this.db.deliverySlot.findFirst({ select: { id: true } });
+    return true;
+  }
+
+  public async initializeDeliveries(slotId: string, userIds: string[]): Promise<number> {
     if (!userIds || userIds.length === 0) {
       return 0;
     }
@@ -142,10 +152,7 @@ export class PrismaDeliverySlotRepository implements IDeliverySlotRepository {
     const records = await this.db.digestDelivery.findMany({
       where: {
         slotId,
-        OR: [
-          { status: 'PENDING' },
-          { status: 'FAILED', attempts: { lt: 3 } },
-        ],
+        OR: [{ status: 'PENDING' }, { status: 'FAILED', attempts: { lt: 3 } }],
       },
       orderBy: { id: 'asc' },
       take: limit,
@@ -245,7 +252,11 @@ export class PrismaDeliverySlotRepository implements IDeliverySlotRepository {
     }
 
     const finalStatus: DeliveryStatus =
-      slot.failedCount === 0 && slot.sentCount > 0 ? 'SENT' : slot.failedCount > 0 ? 'FAILED' : 'SENT';
+      slot.failedCount === 0 && slot.sentCount > 0
+        ? 'SENT'
+        : slot.failedCount > 0
+          ? 'FAILED'
+          : 'SENT';
 
     const updated = await this.db.deliverySlot.update({
       where: { id: slotId },

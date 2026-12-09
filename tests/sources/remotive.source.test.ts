@@ -37,8 +37,7 @@ describe('RemotiveJobSource (TASK-25.2: Fixture Testing)', () => {
       title: 'Senior Fullstack Engineer',
       company: 'Stripe',
       source: JobSourceType.REMOTIVE,
-      applicationUrl:
-        'https://remotive.com/remote-jobs/software-dev/senior-fullstack-engineer-101',
+      applicationUrl: 'https://remotive.com/remote-jobs/software-dev/senior-fullstack-engineer-101',
       url: 'https://remotive.com/remote-jobs/software-dev/senior-fullstack-engineer-101',
       location: 'Worldwide',
       remote: true,

@@ -49,10 +49,20 @@
 
 // Configuration Defaults
 var CONFIG = {
-  SEARCH_QUERY: 'from:(jobalerts-noreply@linkedin.com OR jobs-noreply@linkedin.com) newer_than:1d -label:Processed-DeployMe',
+  SEARCH_QUERY:
+    '(from:(jobalerts-noreply@linkedin.com OR jobs-noreply@linkedin.com) OR from:googlealerts-noreply@google.com) newer_than:1d -label:Processed-DeployMe',
   LABEL_NAME: 'Processed-DeployMe',
   MAX_THREADS: 15,
   REQUEST_TIMEOUT_MS: 30000,
+  PAYWALLED_DOMAINS: [
+    'lensa.com',
+    'jobright.ai',
+    'flexjobs.com',
+    'jobleads.com',
+    'bebee.com',
+    'ziprecruiter.com',
+    'remotive.com/accelerator',
+  ],
 };
 
 /**
@@ -65,7 +75,9 @@ function ingestLinkedInAlerts() {
   var apiToken = scriptProps.getProperty('API_BEARER_TOKEN');
 
   if (!apiUrl || !apiToken) {
-    Logger.log('[DeployMe] ERROR: Missing API_URL or API_BEARER_TOKEN in Script Properties. Ingestion aborted.');
+    Logger.log(
+      '[DeployMe] ERROR: Missing API_URL or API_BEARER_TOKEN in Script Properties. Ingestion aborted.',
+    );
     return;
   }
 
@@ -91,14 +103,18 @@ function ingestLinkedInAlerts() {
 
     for (var m = 0; m < messages.length; m++) {
       var message = messages[m];
+      var fromHeader = (message.getFrom() || '').toLowerCase();
       var htmlBody = message.getBody();
       var messageDate = message.getDate();
 
-      var parsedJobs = extractJobsFromHtml(htmlBody, messageDate);
+      var parsedJobs =
+        fromHeader.indexOf('googlealerts-noreply@google.com') !== -1
+          ? extractGoogleAlertsFromHtml(htmlBody, messageDate)
+          : extractJobsFromHtml(htmlBody, messageDate);
 
       for (var j = 0; j < parsedJobs.length; j++) {
         var job = parsedJobs[j];
-        if (job.url && !seenUrls[job.url]) {
+        if (job.url && !isPaywalledUrl(job.url) && !seenUrls[job.url]) {
           seenUrls[job.url] = true;
           collectedJobs.push(job);
         }
@@ -109,7 +125,9 @@ function ingestLinkedInAlerts() {
   Logger.log('[DeployMe] Total unique LinkedIn jobs extracted: ' + collectedJobs.length);
 
   if (collectedJobs.length === 0) {
-    Logger.log('[DeployMe] No valid job items could be extracted from messages. Marking threads as processed.');
+    Logger.log(
+      '[DeployMe] No valid job items could be extracted from messages. Marking threads as processed.',
+    );
     for (var k = 0; k < threads.length; k++) {
       threads[k].addLabel(label);
       threads[k].markRead();
@@ -121,7 +139,11 @@ function ingestLinkedInAlerts() {
   var success = sendJobsToBackend(apiUrl, apiToken, collectedJobs);
 
   if (success) {
-    Logger.log('[DeployMe] Ingestion API call successful! Tagging threads with label "' + CONFIG.LABEL_NAME + '".');
+    Logger.log(
+      '[DeployMe] Ingestion API call successful! Tagging threads with label "' +
+        CONFIG.LABEL_NAME +
+        '".',
+    );
     for (var t = 0; t < threads.length; t++) {
       threads[t].addLabel(label);
       threads[t].markRead();
@@ -142,7 +164,8 @@ function extractJobsFromHtml(html, messageDate) {
   // Examples:
   // href="https://www.linkedin.com/comm/jobs/view/1234567890?..."
   // href="https://www.linkedin.com/jobs/view/1234567890/..."
-  var linkRegex = /<a[^>]+href=["'](https?:\/\/[^"']*(?:linkedin\.com\/(?:comm\/)?jobs\/view\/|currentJobId=)(\d+)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  var linkRegex =
+    /<a[^>]+href=["'](https?:\/\/[^"']*(?:linkedin\.com\/(?:comm\/)?jobs\/view\/|currentJobId=)(\d+)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
 
   var match;
   var jobMap = {};
@@ -172,8 +195,11 @@ function extractJobsFromHtml(html, messageDate) {
       company: metadata.company || 'Company',
       location: metadata.location || 'Remote',
       url: cleanUrl,
-      description: title + (metadata.company ? ' at ' + metadata.company : '') + (metadata.location ? ' - ' + metadata.location : ''),
-      publishedAt: messageDate ? messageDate.toISOString() : new Date().toISOString()
+      description:
+        title +
+        (metadata.company ? ' at ' + metadata.company : '') +
+        (metadata.location ? ' - ' + metadata.location : ''),
+      publishedAt: messageDate ? messageDate.toISOString() : new Date().toISOString(),
     };
   }
 
@@ -187,13 +213,79 @@ function extractJobsFromHtml(html, messageDate) {
 }
 
 /**
+ * Extracts Internship + Remote opportunities from Google Alerts HTML emails,
+ * unwrapping Google redirect links and filtering out paywalled middleman domains.
+ */
+function extractGoogleAlertsFromHtml(html, messageDate) {
+  var jobs = [];
+  if (!html) return jobs;
+
+  var alertLinkRegex =
+    /<a[^>]+href=["'](https?:\/\/(?:www\.)?google\.com\/url\?[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  var match;
+  var seen = {};
+
+  while ((match = alertLinkRegex.exec(html)) !== null) {
+    var rawRedirect = match[1].replace(/&amp;/g, '&');
+    var targetUrl = unwrapGoogleAlertUrl(rawRedirect);
+    var title = cleanHtmlText(match[2]);
+
+    if (!targetUrl || !title || title.length < 4 || isGenericText(title)) {
+      continue;
+    }
+    if (isPaywalledUrl(targetUrl) || seen[targetUrl]) {
+      continue;
+    }
+    seen[targetUrl] = true;
+
+    jobs.push({
+      title: title,
+      company: 'Google Alert Listing',
+      location: /remote/i.test(title) ? 'Remote' : 'Unspecified',
+      url: targetUrl,
+      source: 'google_alerts',
+      description: title + ' (Google Alerts Internship + Remote feed)',
+      publishedAt: messageDate ? messageDate.toISOString() : new Date().toISOString(),
+    });
+  }
+
+  return jobs;
+}
+
+function unwrapGoogleAlertUrl(redirectUrl) {
+  var paramMatch = /[?&](?:url|q)=([^&]+)/i.exec(redirectUrl);
+  if (!paramMatch) return '';
+  try {
+    var decoded = decodeURIComponent(paramMatch[1]);
+    return /^https?:\/\//i.test(decoded) ? decoded : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function isPaywalledUrl(url) {
+  var lower = (url || '').toLowerCase();
+  for (var i = 0; i < CONFIG.PAYWALLED_DOMAINS.length; i++) {
+    if (lower.indexOf(CONFIG.PAYWALLED_DOMAINS[i]) !== -1) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Extracts company and location from surrounding HTML text blocks.
  */
 function extractCompanyAndLocation(contextHtml, title) {
   var plainText = cleanHtmlText(contextHtml);
-  var lines = plainText.split('\n')
-    .map(function(l) { return l.trim(); })
-    .filter(function(l) { return l.length > 0; });
+  var lines = plainText
+    .split('\n')
+    .map(function (l) {
+      return l.trim();
+    })
+    .filter(function (l) {
+      return l.length > 0;
+    });
 
   var company = '';
   var location = '';
@@ -211,7 +303,7 @@ function extractCompanyAndLocation(contextHtml, title) {
 
   return {
     company: company || 'Company',
-    location: location || 'Remote'
+    location: location || 'Remote',
   };
 }
 
@@ -251,7 +343,7 @@ function isGenericText(text) {
     'view more',
     'see more',
     'linkedin',
-    'learn more'
+    'learn more',
   ];
   for (var i = 0; i < genericPhrases.length; i++) {
     if (lower === genericPhrases[i] || lower.indexOf(genericPhrases[i]) !== -1) {
@@ -287,17 +379,17 @@ function extractSurroundingContext(html, index, length) {
  */
 function sendJobsToBackend(apiUrl, apiToken, jobs) {
   var payload = {
-    jobs: jobs
+    jobs: jobs,
   };
 
   var options = {
     method: 'post',
     contentType: 'application/json',
     headers: {
-      Authorization: 'Bearer ' + apiToken
+      Authorization: 'Bearer ' + apiToken,
     },
     payload: JSON.stringify(payload),
-    muteHttpExceptions: true
+    muteHttpExceptions: true,
   };
 
   try {
@@ -356,4 +448,3 @@ function createDailyTrigger() {
 
   Logger.log('[DeployMe] Daily trigger successfully created for 20:30 Asia/Gaza.');
 }
-

@@ -1,8 +1,5 @@
 import { Specialization } from '../../../shared/types/domain.types.js';
-import type {
-  TaxonomyTokenEntry,
-  SpecializationTaxonomyRule,
-} from './classificationTypes.js';
+import type { TaxonomyTokenEntry, SpecializationTaxonomyRule } from './classificationTypes.js';
 
 /**
  * 10-Domain Specialization Taxonomy & Anti-Signal Traps Configuration.
@@ -145,14 +142,7 @@ export const SPECIALIZATION_TAXONOMY_RULES: SpecializationTaxonomyRule[] = [
       'helm',
       'ci/cd',
     ],
-    exclusiveTools: [
-      'terraform',
-      'ansible',
-      'helm',
-      'argocd',
-      'cloudformation',
-      'pulumi',
-    ],
+    exclusiveTools: ['terraform', 'ansible', 'helm', 'argocd', 'cloudformation', 'pulumi'],
     antiSignals: ['docker', 'ci/cd', 'aws', 'git', 'linux'],
     titleRegex:
       /\b(?:devops|sre|site reliability|cloud engineer|platform engineer|infrastructure|sysadmin|systems administrator|system administrator)\b/i,
@@ -278,11 +268,20 @@ export const SPECIALIZATION_TAXONOMY_RULES: SpecializationTaxonomyRule[] = [
   },
   {
     spec: Specialization.FULLSTACK,
-    roleTitles: ['fullstack', 'full-stack', 'full stack', 'mern', 'mean', 'فول ستاك', 'مطور شامل'],
+    roleTitles: [
+      'fullstack',
+      'full-stack',
+      'full stack',
+      'application developer',
+      'mern',
+      'mean',
+      'فول ستاك',
+      'مطور شامل',
+    ],
     frameworks: ['mern', 'mean'],
     exclusiveTools: ['mern', 'mean'],
     antiSignals: [],
-    titleRegex: /\b(?:fullstack|full-stack|full stack|mern|mean)\b/i,
+    titleRegex: /\b(?:fullstack|full-stack|full stack|application developer|mern|mean)\b/i,
     weight: 8,
   },
   {
@@ -299,12 +298,26 @@ export const SPECIALIZATION_TAXONOMY_RULES: SpecializationTaxonomyRule[] = [
       'مطور واجهات',
       'فرونت اند',
     ],
-    frameworks: ['react', 'vue', 'angular', 'svelte', 'next.js', 'nuxt', 'javascript', 'typescript', 'html', 'css', 'tailwind', 'lovable'],
+    frameworks: [
+      'react',
+      'vue',
+      'angular',
+      'svelte',
+      'next.js',
+      'nuxt',
+      'javascript',
+      'typescript',
+      'html',
+      'css',
+      'tailwind',
+      'lovable',
+    ],
     exclusiveTools: ['react', 'vue', 'angular', 'svelte', 'next.js', 'nuxt', 'tailwind', 'lovable'],
     antiSignals: [],
     titleRegex:
       /\b(?:frontend|front-end|front end|react developer|vue developer|angular developer|ui developer|web designer|lovable)\b/i,
-    skillsRegex: /\b(?:react|vue|angular|svelte|next\.js|nuxt|javascript|typescript|html|css|tailwind|lovable)\b/i,
+    skillsRegex:
+      /\b(?:react|vue|angular|svelte|next\.js|nuxt|javascript|typescript|html|css|tailwind|lovable)\b/i,
     weight: 8,
   },
   {
@@ -329,6 +342,8 @@ export const SPECIALIZATION_TAXONOMY_RULES: SpecializationTaxonomyRule[] = [
       'api developer',
       'php dev',
       'laravel dev',
+      'magento',
+      'magento developer',
       'مطور خلفي',
       'باك اند',
     ],
@@ -347,17 +362,18 @@ export const SPECIALIZATION_TAXONOMY_RULES: SpecializationTaxonomyRule[] = [
       '.net',
       'php',
       'laravel',
+      'magento',
       'postgres',
       'postgresql',
       'mongodb',
       'redis',
     ],
-    exclusiveTools: ['laravel', 'django', 'fastapi', 'spring boot', 'express', 'nestjs'],
+    exclusiveTools: ['laravel', 'django', 'fastapi', 'spring boot', 'express', 'nestjs', 'magento'],
     antiSignals: [],
     titleRegex:
-      /\b(?:backend|back-end|back end|rust|golang|node(?:\.js)?|python|java|php|ruby|\.net|c#|laravel|django|spring boot|api engineer|api developer)\b/i,
+      /\b(?:backend|back-end|back end|rust|golang|node(?:\.js)?|python|java|php|ruby|\.net|c#|laravel|django|magento|spring boot|api engineer|api developer)\b/i,
     skillsRegex:
-      /\b(?:rust|node\.js|express|nest\.js|python|fastapi|django|golang|java|spring|c#|\.net|php|laravel|postgres(?:ql)?|mongodb|redis)\b/i,
+      /\b(?:rust|node\.js|express|nest\.js|python|fastapi|django|golang|java|spring|c#|\.net|php|laravel|magento|postgres(?:ql)?|mongodb|redis)\b/i,
     weight: 8,
   },
 ];
@@ -410,6 +426,11 @@ export const TAXONOMY_TOKEN_MAP: Map<string, TaxonomyTokenEntry> = new Map([
   ['laravel developer', { spec: Specialization.BACKEND, weight: 110, isDirectRole: true }],
   ['laravel dev', { spec: Specialization.BACKEND, weight: 110, isDirectRole: true }],
   ['symfony', { spec: Specialization.BACKEND, weight: 70, isDirectRole: false }],
+  ['magento', { spec: Specialization.BACKEND, weight: 80, isDirectRole: false }],
+  ['magento developer', { spec: Specialization.BACKEND, weight: 105, isDirectRole: true }],
+  ['magento engineer', { spec: Specialization.BACKEND, weight: 105, isDirectRole: true }],
+  ['magento 2 developer', { spec: Specialization.BACKEND, weight: 105, isDirectRole: true }],
+  ['ماجنتو', { spec: Specialization.BACKEND, weight: 80, isDirectRole: false }],
   ['c#', { spec: Specialization.BACKEND, weight: 75, isDirectRole: false }],
   ['.net', { spec: Specialization.BACKEND, weight: 75, isDirectRole: false }],
   ['dotnet', { spec: Specialization.BACKEND, weight: 75, isDirectRole: false }],
@@ -482,6 +503,7 @@ export const TAXONOMY_TOKEN_MAP: Map<string, TaxonomyTokenEntry> = new Map([
   ['full stack', { spec: Specialization.FULLSTACK, weight: 120, isDirectRole: true }],
   ['fullstack developer', { spec: Specialization.FULLSTACK, weight: 130, isDirectRole: true }],
   ['fullstack engineer', { spec: Specialization.FULLSTACK, weight: 130, isDirectRole: true }],
+  ['application developer', { spec: Specialization.FULLSTACK, weight: 55, isDirectRole: false }],
   ['فول ستاك', { spec: Specialization.FULLSTACK, weight: 120, isDirectRole: true }],
   ['مطور شامل', { spec: Specialization.FULLSTACK, weight: 120, isDirectRole: true }],
   ['mern', { spec: Specialization.FULLSTACK, weight: 80, isDirectRole: false }],
@@ -632,14 +654,20 @@ export const TAXONOMY_TOKEN_MAP: Map<string, TaxonomyTokenEntry> = new Map([
   ['ai engineer', { spec: Specialization.AI_ENGINEER, weight: 125, isDirectRole: true }],
   ['ai developer', { spec: Specialization.AI_ENGINEER, weight: 120, isDirectRole: true }],
   ['machine learning', { spec: Specialization.AI_ENGINEER, weight: 110, isDirectRole: true }],
-  ['machine learning engineer', { spec: Specialization.AI_ENGINEER, weight: 125, isDirectRole: true }],
+  [
+    'machine learning engineer',
+    { spec: Specialization.AI_ENGINEER, weight: 125, isDirectRole: true },
+  ],
   ['ml engineer', { spec: Specialization.AI_ENGINEER, weight: 120, isDirectRole: true }],
   ['deep learning', { spec: Specialization.AI_ENGINEER, weight: 105, isDirectRole: true }],
   ['nlp', { spec: Specialization.AI_ENGINEER, weight: 80, isDirectRole: false }],
   ['llm', { spec: Specialization.AI_ENGINEER, weight: 80, isDirectRole: false }],
   ['computer vision', { spec: Specialization.AI_ENGINEER, weight: 105, isDirectRole: true }],
   ['prompt engineer', { spec: Specialization.AI_ENGINEER, weight: 100, isDirectRole: true }],
-  ['artificial intelligence', { spec: Specialization.AI_ENGINEER, weight: 105, isDirectRole: true }],
+  [
+    'artificial intelligence',
+    { spec: Specialization.AI_ENGINEER, weight: 105, isDirectRole: true },
+  ],
   ['ذكاء اصطناعي', { spec: Specialization.AI_ENGINEER, weight: 115, isDirectRole: true }],
   ['تعلم الآلة', { spec: Specialization.AI_ENGINEER, weight: 110, isDirectRole: true }],
   ['تعلم عميق', { spec: Specialization.AI_ENGINEER, weight: 105, isDirectRole: true }],

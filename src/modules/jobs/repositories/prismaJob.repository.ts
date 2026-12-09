@@ -1,16 +1,15 @@
-import type {
-  PrismaClient,
-  Job as PrismaJobRecord,
-  JobStatus,
-} from '@prisma/client';
+import type { PrismaClient, Prisma, Job as PrismaJobRecord, JobStatus } from '@prisma/client';
+import ms from 'ms';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.service.js';
 import type {
   IJobRepository,
   JobEntity,
   NormalizedJobInput,
   JobFilter,
+  ExplorerJobQuery,
   UpsertResult,
 } from './job.repository.interface.js';
+import { ARAB_COUNTRY_CODES, ARAB_SOURCES } from '../../matching/hardFilter.engine.js';
 import {
   selectPreferredLink,
   mergeDescription,
@@ -19,6 +18,28 @@ import {
 } from '../../deduplication/listingMerger.service.js';
 
 export const DEFAULT_JOB_RETENTION_DAYS = 21;
+
+const EXPLORER_JOB_SELECT = {
+  id: true,
+  title: true,
+  company: true,
+  source: true,
+  url: true,
+  applicationUrl: true,
+  location: true,
+  country: true,
+  remoteScope: true,
+  primarySpecialization: true,
+  secondarySpecialization: true,
+  experienceLevel: true,
+  workType: true,
+  publishedAt: true,
+  scrapedAt: true,
+  lastSeenAt: true,
+  status: true,
+} satisfies Prisma.JobSelect;
+
+type ProjectedExplorerJobRow = Prisma.JobGetPayload<{ select: typeof EXPLORER_JOB_SELECT }>;
 
 export class PrismaJobRepository implements IJobRepository {
   constructor(private readonly db: PrismaClient = defaultPrisma) {}
@@ -124,9 +145,7 @@ export class PrismaJobRepository implements IJobRepository {
           : existing.experienceLevel;
 
       const mergedWorkType =
-        jobData.workType && jobData.workType !== 'UNKNOWN'
-          ? jobData.workType
-          : existing.workType;
+        jobData.workType && jobData.workType !== 'UNKNOWN' ? jobData.workType : existing.workType;
 
       const updated = await tx.job.update({
         where: {
@@ -137,7 +156,8 @@ export class PrismaJobRepository implements IJobRepository {
           company: jobData.company || existing.company,
           source: jobData.source || existing.source,
           url: preferredUrl || jobData.url || existing.url,
-          applicationUrl: preferredApplicationUrl || (jobData.applicationUrl ?? existing.applicationUrl),
+          applicationUrl:
+            preferredApplicationUrl || (jobData.applicationUrl ?? existing.applicationUrl),
           location: jobData.location ?? existing.location,
           country: jobData.country ?? existing.country,
           remoteScope: mergedRemoteScope,
@@ -199,6 +219,31 @@ export class PrismaJobRepository implements IJobRepository {
     });
   }
 
+  public async existsAny(): Promise<boolean> {
+    await this.db.job.findFirst({ select: { id: true } });
+    return true;
+  }
+
+  public async findActiveJobsForSpecializations(
+    specializations: import('../../../shared/types/domain.types.js').Specialization[],
+    limit: number = 250,
+  ): Promise<JobEntity[]> {
+    const records = await this.db.job.findMany({
+      where: {
+        status: 'ACTIVE',
+        OR: [
+          { primarySpecialization: { in: specializations } },
+          { secondarySpecialization: { in: specializations } },
+        ],
+      },
+      select: EXPLORER_JOB_SELECT,
+      orderBy: { publishedAt: 'desc' },
+      take: limit,
+    });
+
+    return records.map((row) => this.mapProjectedRowToEntity(row));
+  }
+
   public async findActiveJobs(filter?: JobFilter): Promise<JobEntity[]> {
     const where: any = {
       status: 'ACTIVE',
@@ -247,11 +292,94 @@ export class PrismaJobRepository implements IJobRepository {
     return records.map((r) => this.mapToEntity(r));
   }
 
+  public async findExplorerCandidates(query: ExplorerJobQuery): Promise<JobEntity[]> {
+    const excludedTitles = query.excludedTitles ?? [
+      'Reset Filter',
+      'Manage My Jobs',
+      'Jobs with Salaries',
+      'Add Job',
+    ];
+
+    const whereConditions: Prisma.JobWhereInput[] = [
+      {
+        status: 'ACTIVE',
+        title: { notIn: excludedTitles },
+        OR: [
+          { primarySpecialization: { in: query.specializations } },
+          { secondarySpecialization: { in: query.specializations } },
+        ],
+        ...(query.publishedSince
+          ? {
+              AND: [
+                {
+                  publishedAt: { gte: query.publishedSince },
+                },
+              ],
+            }
+          : {}),
+      },
+    ];
+
+    if (query.targetMarkets && query.targetMarkets.length > 0) {
+      const marketClauses: Prisma.JobWhereInput[] = [];
+      if (query.targetMarkets.includes('GLOBAL_REMOTE')) {
+        marketClauses.push(
+          { remoteScope: 'WORLDWIDE' },
+          { remoteScope: 'REGION' },
+          { remoteScope: 'UNKNOWN' },
+        );
+      }
+      if (query.targetMarkets.includes('ARAB_REMOTE')) {
+        marketClauses.push(
+          { country: { in: Array.from(ARAB_COUNTRY_CODES) } },
+          { source: { in: Array.from(ARAB_SOURCES) } },
+        );
+      }
+      if (query.targetMarkets.includes('LOCAL')) {
+        if (query.targetCountry) {
+          marketClauses.push({ country: query.targetCountry.toUpperCase() });
+        } else {
+          marketClauses.push({ remoteScope: 'COUNTRY' });
+        }
+      }
+      if (marketClauses.length > 0) {
+        whereConditions.push({ OR: marketClauses });
+      }
+    } else if (query.regionPreference === 'ARAB') {
+      whereConditions.push({
+        OR: [
+          { remoteScope: 'WORLDWIDE' },
+          { country: { in: Array.from(ARAB_COUNTRY_CODES) } },
+          { source: { in: Array.from(ARAB_SOURCES) } },
+        ],
+      });
+    } else if (query.regionPreference === 'INTERNATIONAL') {
+      whereConditions.push({
+        OR: [
+          { remoteScope: 'WORLDWIDE' },
+          { country: { notIn: Array.from(ARAB_COUNTRY_CODES) } },
+          { country: null },
+        ],
+      });
+    }
+
+    const records = await this.db.job.findMany({
+      where: {
+        AND: whereConditions,
+      },
+      select: EXPLORER_JOB_SELECT,
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: query.limit ?? 250,
+    });
+
+    return records.map((row) => this.mapProjectedRowToEntity(row));
+  }
+
   public async expireStaleJobs(
     retentionDays: number = DEFAULT_JOB_RETENTION_DAYS,
     now: Date = new Date(),
   ): Promise<number> {
-    const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
+    const cutoff = new Date(now.getTime() - retentionDays * ms('1d'));
 
     const result = await this.db.job.updateMany({
       where: {
@@ -271,10 +399,7 @@ export class PrismaJobRepository implements IJobRepository {
   public async markJobAsClosed(idOrDeduplicationKey: string): Promise<JobEntity> {
     const existing = await this.db.job.findFirst({
       where: {
-        OR: [
-          { id: idOrDeduplicationKey },
-          { deduplicationKey: idOrDeduplicationKey },
-        ],
+        OR: [{ id: idOrDeduplicationKey }, { deduplicationKey: idOrDeduplicationKey }],
       },
     });
 
@@ -299,6 +424,35 @@ export class PrismaJobRepository implements IJobRepository {
     });
 
     return this.mapToEntity(updated);
+  }
+
+  private mapProjectedRowToEntity(row: ProjectedExplorerJobRow): JobEntity {
+    return {
+      id: row.id,
+      deduplicationKey: '',
+      semanticKey: '',
+      title: row.title,
+      company: row.company,
+      source: row.source,
+      url: row.url,
+      applicationUrl: row.applicationUrl,
+      location: row.location,
+      country: row.country,
+      remoteScope: row.remoteScope,
+      primarySpecialization: row.primarySpecialization,
+      secondarySpecialization: row.secondarySpecialization,
+      experienceLevel: row.experienceLevel,
+      workType: row.workType,
+      description: '',
+      skills: [],
+      salaryMin: null,
+      salaryMax: null,
+      currency: null,
+      publishedAt: row.publishedAt,
+      scrapedAt: row.scrapedAt,
+      lastSeenAt: row.lastSeenAt,
+      status: row.status,
+    };
   }
 
   private mapToEntity(row: PrismaJobRecord): JobEntity {

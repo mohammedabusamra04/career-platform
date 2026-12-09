@@ -106,7 +106,9 @@ describe('JobDetailEnricher', () => {
 
       const result = extractJobPostingDetails(sampleHtml);
       expect(result).not.toBeNull();
-      expect(result?.description).toContain('Join our engineering team to build the next-generation analytics platform');
+      expect(result?.description).toContain(
+        'Join our engineering team to build the next-generation analytics platform',
+      );
     });
 
     it('returns null if content is too short or missing', () => {
@@ -134,7 +136,8 @@ describe('JobDetailEnricher', () => {
 
     it('uses cached enrichment data when available in Redis', async () => {
       const cachedData = {
-        description: 'Cached comprehensive description for data engineer with extensive ETL experience.',
+        description:
+          'Cached comprehensive description for data engineer with extensive ETL experience.',
         experienceRequirements: 'Mid',
       };
       mockCache.get.mockResolvedValueOnce(cachedData);
@@ -197,4 +200,3 @@ describe('JobDetailEnricher', () => {
     });
   });
 });
-
