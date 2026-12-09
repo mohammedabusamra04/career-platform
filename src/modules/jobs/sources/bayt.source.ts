@@ -5,8 +5,6 @@ import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
 import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
 import {
-  DEFAULT_MAX_JOBS_PER_SOURCE,
-  DEFAULT_MAX_PAGES_PER_QUERY,
   collectPaginatedItems,
   extractHtmlListingDate,
   fetchHtmlPage,
