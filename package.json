@@ -8,7 +8,7 @@
     "build": "tsc -p .",
     "watch": "tsc -w --preserveWatchOutput",
     "dev": "tsx watch src/server.ts",
-    "start": "node dist/server.js",
+    "start": "npx prisma migrate deploy && node dist/server.js",
     "pipeline:run": "tsx src/scripts/runPipeline.ts",
     "test:sources:live": "tsx src/scripts/testAllSources.ts",
     "db:prune": "tsx src/scripts/dbPrune.ts",
