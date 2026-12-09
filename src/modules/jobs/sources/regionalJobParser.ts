@@ -11,7 +11,7 @@ import { extractJsonLdJobPostings } from './jsonLdJobExtractor.js';
 import {
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
-  isDeferredInternship,
+  isPaywalledOrMiddlemanUrl,
   resolveAbsoluteUrl,
 } from './regionalJobSupport.js';
 
@@ -69,18 +69,11 @@ export function parseRegionalHtmlPage(
     const titleEl = card.find(config.titleSelector).first();
     const title = sanitizeSingleLine(titleEl.text());
     const link = resolveAbsoluteUrl(titleEl.attr('href'), config.baseUrl);
-    if (!title || !link || seenUrls.has(link)) {
+    if (!title || !link || seenUrls.has(link) || isPaywalledOrMiddlemanUrl(link)) {
       continue;
     }
 
     if (config.navLinkPattern && config.navLinkPattern.test(link)) {
-      continue;
-    }
-
-    const categoryText = config.categorySelector
-      ? sanitizeSingleLine(card.find(config.categorySelector).first().text())
-      : '';
-    if (isDeferredInternship(title, categoryText, link)) {
       continue;
     }
 

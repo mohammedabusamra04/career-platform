@@ -9,7 +9,7 @@ import { isListingOlderThan, type PageParseResult } from './paginatedSourceColle
 import {
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
-  isDeferredInternship,
+  isPaywalledOrMiddlemanUrl,
   resolveAbsoluteUrl,
 } from './regionalJobSupport.js';
 import logger from '../../../shared/utils/logger.js';
@@ -191,9 +191,8 @@ export function extractJsonLdJobPostings(
     const title = typeof node.title === 'string' ? sanitizeSingleLine(node.title) : '';
     const rawUrl = typeof node.url === 'string' ? node.url : '';
     const link = resolveAbsoluteUrl(rawUrl, options.baseUrl);
-    const employmentType = typeof node.employmentType === 'string' ? node.employmentType : '';
 
-    if (!title || !link || isDeferredInternship(title, employmentType, link)) {
+    if (!title || !link || isPaywalledOrMiddlemanUrl(link)) {
       continue;
     }
 

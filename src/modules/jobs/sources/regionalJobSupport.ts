@@ -6,17 +6,8 @@ import {
   sanitizeSingleLine,
   stripHtml,
 } from '../sanitization/htmlSanitizer.js';
-import { cleanUrl } from '../sanitization/urlSanitizer.js';
+import { cleanUrl, isPaywalledOrMiddlemanUrl } from '../sanitization/urlSanitizer.js';
 
-const INTERNSHIP_EN_RE = /\b(?:intern|internship|trainee|apprentice|co-op|coop)\b/i;
-const INTERNSHIP_AR_TOKENS = [
-  'تدريب تعاوني',
-  'تدريب عملي',
-  'تدريب صيفي',
-  'فرصة تدريب',
-  'متدرب',
-] as const;
-const INTERNSHIP_URL_RE = /\/internships?(?:\/|$|\?)/i;
 export const REMOTE_HINT_RE = /\b(?:remote|telecommute|work from home|wfh|anywhere)\b|عن\s*بعد/i;
 
 export interface ScrapedJobFields {
@@ -37,23 +28,19 @@ export interface ScrapedJobFields {
 }
 
 /**
- * Keeps the Internship feature deferred to a later phase by rejecting
- * internship/trainee postings and internship-only paths.
+ * Checks whether a query explicitly requests student/internship listings.
  */
-export function isDeferredInternship(
-  title: string,
-  extraText: string = '',
-  url: string = '',
-): boolean {
-  if (url && INTERNSHIP_URL_RE.test(url)) {
-    return true;
-  }
-  const combined = `${title} ${extraText}`.replace(/\s+/g, ' ');
-  if (INTERNSHIP_EN_RE.test(combined)) {
-    return true;
-  }
-  return INTERNSHIP_AR_TOKENS.some((token) => combined.includes(token));
+export function isInternshipQuery(query?: JobSearchQuery): boolean {
+  const level = String(query?.experienceLevel || '')
+    .trim()
+    .toUpperCase();
+  const workType = String(query?.workType || '')
+    .trim()
+    .toUpperCase();
+  return level === 'INTERN' || workType === 'INTERNSHIP';
 }
+
+export { isPaywalledOrMiddlemanUrl };
 
 /**
  * Resolves relative URLs safely against a source base origin.
@@ -137,4 +124,19 @@ export function matchesSearchQuery(searchableText: string, query?: JobSearchQuer
     const tokens = term.split(/\s+/).filter((t) => t.length >= 3);
     return tokens.length > 0 && tokens.every((token) => haystack.includes(token));
   });
+}
+
+/**
+ * Merges primary and supplemental job lists while deduplicating by URL.
+ */
+export function mergeUniqueJobsByUrl(primary: Job[], supplemental: Job[]): Job[] {
+  const seen = new Set<string>(primary.map((j) => j.url || j.applicationUrl));
+  const merged = [...primary];
+  for (const job of supplemental) {
+    const key = job.url || job.applicationUrl;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(job);
+  }
+  return merged;
 }

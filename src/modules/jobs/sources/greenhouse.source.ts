@@ -8,7 +8,7 @@ import {
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
   formatSlugDisplayName,
-  isDeferredInternship,
+  isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
 } from './regionalJobSupport.js';
 
@@ -87,7 +87,7 @@ export class GreenhouseJobSource extends BaseJobSource {
 
         const title = (item.title || '').trim();
         const jobUrl = (item.absolute_url || '').trim();
-        if (!title || !jobUrl || seenUrls.has(jobUrl) || isDeferredInternship(title, '', jobUrl)) {
+        if (!title || !jobUrl || seenUrls.has(jobUrl) || isPaywalledOrMiddlemanUrl(jobUrl)) {
           continue;
         }
 

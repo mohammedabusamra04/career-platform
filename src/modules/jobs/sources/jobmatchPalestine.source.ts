@@ -13,7 +13,7 @@ import {
 import { parseRegionalHtmlPage } from './regionalJobParser.js';
 import {
   buildNormalizedScrapedJob,
-  isDeferredInternship,
+  isPaywalledOrMiddlemanUrl,
   resolveAbsoluteUrl,
 } from './regionalJobSupport.js';
 import logger from '../../../shared/utils/logger.js';
@@ -112,7 +112,7 @@ export class JobMatchPalestineJobSource extends BaseJobSource {
         const title = (row.title || '').trim();
         const rawLink = row.url || (row.slug ? `/jobs/${row.slug}` : '');
         const link = resolveAbsoluteUrl(rawLink, this.baseUrl);
-        if (!title || !link || isDeferredInternship(title, row.job_type || '', link)) {
+        if (!title || !link || isPaywalledOrMiddlemanUrl(link)) {
           continue;
         }
 
