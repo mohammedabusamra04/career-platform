@@ -2,6 +2,7 @@ import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
 import env from '../../../config/env.js';
+import logger from '../../../shared/utils/logger.js';
 
 interface GoogleCseItem {
   title?: string;
@@ -86,6 +87,9 @@ export class GoogleBooleanJobSource extends BaseJobSource {
           `${GoogleBooleanJobSource.CSE_ENDPOINT}?${params.toString()}`,
         );
         if (!response || !response.ok) {
+          logger.warn(
+`[GoogleBooleanJobSource] CSE request failed (${spec.terms}): status=${response?.status ?? 'no_response'}`,
+);
           continue;
         }
 
