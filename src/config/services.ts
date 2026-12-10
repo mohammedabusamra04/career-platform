@@ -207,7 +207,7 @@ en: [
 ],
 } as const;
 
-async function sendEmptyDigestEncouragement(telegramId: string, language?: string): Promise<void> {
+async function sendEmptyDigestEncouragement(telegramId: string | number, language?: string): Promise<void> {
 const pool = language === 'en' ? EMPTY_DIGEST_MESSAGES.en : EMPTY_DIGEST_MESSAGES.ar;
 const msg = pool[Math.floor(Math.random() * pool.length)] ?? pool[0];
 try {
