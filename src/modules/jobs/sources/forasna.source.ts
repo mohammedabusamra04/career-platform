@@ -37,8 +37,8 @@ export class ForasnaJobSource extends BaseJobSource {
       this.collectForasnaPages(
         query,
       false,
-      DEFAULT_MAX_JOBS_PER_SOURCE,
-        2,
+        50,
+        1,
         ),      
          this.collectForasnaPages(
            { ...query, jobTitle: 'تدريب', experienceLevel: ExperienceLevel.INTERN },
