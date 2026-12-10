@@ -12,6 +12,7 @@ interface GoogleCseItem {
 
 interface GoogleCseResponse {
   items?: GoogleCseItem[];
+  organic?: GoogleCseItem[];
 }
 
 export class GoogleBooleanJobSource extends BaseJobSource {
@@ -23,6 +24,7 @@ export class GoogleBooleanJobSource extends BaseJobSource {
 
   private static readonly CSE_ENDPOINT =
     'https://www.googleapis.com/customsearch/v1';
+  private static readonly SERPER_ENDPOINT = 'https://google.serper.dev/search';
 
   private static readonly ATS_SITES =
     '(site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com)';
@@ -63,9 +65,10 @@ export class GoogleBooleanJobSource extends BaseJobSource {
   ];
 
   public async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
+    const serperKey = env.serperApiKey;
     const apiKey = env.googleCseApiKey;
     const cx = env.googleCseCx;
-    if (!apiKey || !cx) {
+    if (!serperKey && (!apiKey || !cx)) {
       return [];
     }
 
@@ -73,28 +76,42 @@ export class GoogleBooleanJobSource extends BaseJobSource {
     const jobs: Job[] = [];
     const titleFilter = query?.jobTitle?.trim().toLowerCase();
 
-    for (const spec of GoogleBooleanJobSource.SPECIALIZATION_QUERIES) {
+    await Promise.allSettled(GoogleBooleanJobSource.SPECIALIZATION_QUERIES.map(async (spec) => {
       const searchQuery = `${GoogleBooleanJobSource.ATS_SITES} ${spec.terms}`;
-      const params = new URLSearchParams({
-        key: apiKey,
-        cx,
-        dateRestrict: 'w1',
-        q: searchQuery,
-      });
-
-      try {
-        const response = await this.fetchWithTimeout(
-          `${GoogleBooleanJobSource.CSE_ENDPOINT}?${params.toString()}`,
-        );
+     try {
+        let response: Response | null;
+        if (serperKey) {
+          response = await this.fetchWithTimeout(
+            GoogleBooleanJobSource.SERPER_ENDPOINT,
+            {
+              method: 'POST',
+              headers: {
+                'X-API-KEY': serperKey,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ q: searchQuery, num: 10, tbs: 'qdr:w' }),
+            },
+          );
+        } else {
+          const params = new URLSearchParams({
+            key: apiKey,
+            cx,
+            dateRestrict: 'w1',
+            q: searchQuery,
+          });
+          response = await this.fetchWithTimeout(
+            `${GoogleBooleanJobSource.CSE_ENDPOINT}?${params.toString()}`,
+          );
+        }
         if (!response || !response.ok) {
           logger.warn(
-`[GoogleBooleanJobSource] CSE request failed (${spec.terms}): status=${response?.status ?? 'no_response'}`,
-);
-          continue;
+            `[GoogleBooleanJobSource] Search request failed (${spec.terms}): status=${response?.status ?? 'no_response'}`,
+          );
+          return;
         }
 
         const data = (await response.json()) as GoogleCseResponse;
-        const items = Array.isArray(data.items) ? data.items : [];
+       const items = serperKey ? (Array.isArray(data.organic) ? data.organic : []) : (Array.isArray(data.items) ? data.items : []);
 
         for (const item of items) {
           const rawUrl = item.link?.trim();
@@ -133,9 +150,9 @@ export class GoogleBooleanJobSource extends BaseJobSource {
           });
         }
       } catch {
-        continue;
+       return;
       }
-    }
+    }));
 
     return jobs;
   }
