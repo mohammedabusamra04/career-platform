@@ -8,7 +8,7 @@
     "build": "tsc -p .",
     "watch": "tsc -w --preserveWatchOutput",
     "dev": "tsx watch src/server.ts",
-    "start": "npx prisma db push --skip-generate && node dist/server.js",
+    "start": "DATABASE_URL_UNPOOLED=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" npx prisma db push --skip-generate && node dist/server.js",
     "pipeline:run": "tsx src/scripts/runPipeline.ts",
     "test:sources:live": "tsx src/scripts/testAllSources.ts",
     "db:prune": "tsx src/scripts/dbPrune.ts",
