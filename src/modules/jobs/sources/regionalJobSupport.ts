@@ -9,6 +9,8 @@ import {
 import { cleanUrl, isPaywalledOrMiddlemanUrl } from '../sanitization/urlSanitizer.js';
 
 export const REMOTE_HINT_RE = /\b(?:remote|telecommute|work from home|wfh|anywhere)\b|عن\s*بعد/i;
+const HYBRID_HINT_RE = /\bhybrid\b|\bdays?\s+(?:a\s+week\s+|per\s+week\s+)?in[- ]?office\b/i;
+const ONSITE_HINT_RE = /\bon[- ]?site\b|\bin[- ]?office\b|\bin[- ]?person\b/i;
 
 export interface ScrapedJobFields {
   title: string;
@@ -71,7 +73,9 @@ export function buildNormalizedScrapedJob(fields: ScrapedJobFields): Job {
   const rawApplyUrl = (fields.applicationUrl || rawUrl).trim();
   const url = cleanUrl(rawUrl) || rawUrl;
   const applicationUrl = cleanUrl(rawApplyUrl) || rawApplyUrl;
-  const isRemote = fields.remote ?? REMOTE_HINT_RE.test(`${title} ${location} ${description}`);
+   const searchable = `${title} ${location} ${description}`;
+  const isRemote = fields.remote ?? REMOTE_HINT_RE.test(searchable);
+  const resolvedWorkType = fields.workType ?? (ONSITE_HINT_RE.test(searchable) && !REMOTE_HINT_RE.test(searchable) ? WorkType.ON_SITE : HYBRID_HINT_RE.test(searchable) ? WorkType.HYBRID : isRemote ? WorkType.REMOTE : WorkType.ON_SITE);
 
   return {
     title,
@@ -81,9 +85,9 @@ export function buildNormalizedScrapedJob(fields: ScrapedJobFields): Job {
     url,
     location,
     country: fields.country,
-    remote: isRemote,
+    remote: fields.remote ?? (resolvedWorkType === WorkType.REMOTE),
     ...(fields.remoteScope ? { remoteScope: fields.remoteScope } : {}),
-    workType: fields.workType ?? (isRemote ? WorkType.REMOTE : WorkType.ON_SITE),
+    workType: resolvedWorkType,
     experienceLevel: ExperienceLevel.UNKNOWN,
     description,
     skills: Array.isArray(fields.skills) ? fields.skills : [],
