@@ -1,5 +1,6 @@
 import logger from '../shared/utils/logger.js';
 import redisClient from './redis.js';
+import { PrismaService } from '../shared/database/prisma.service.js';
 
 import { RedisAdapter } from '../cache/redis.adapter.js';
 
@@ -256,11 +257,54 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
           )
         : matched;
 
-    const jobsToSend = filtered.slice(0, 15).map((m) => ({
+    const prisma = PrismaService.getInstance();
+    const likedRows = await prisma.sentJob.findMany({
+      where: { userId, feedback: 'LIKE' },
+      orderBy: { sentAt: 'desc' },
+      take: 25,
+      select: { job: { select: { skills: true, workType: true } } },
+    });
+
+    const skillWeights = new Map<string, number>();
+    const workTypeWeights = new Map<string, number>();
+    for (const row of likedRows) {
+      for (const skill of row.job.skills ?? []) {
+        const key = skill.trim().toLowerCase();
+        if (key) skillWeights.set(key, (skillWeights.get(key) ?? 0) + 1);
+      }
+      if (row.job.workType) {
+        workTypeWeights.set(row.job.workType, (workTypeWeights.get(row.job.workType) ?? 0) + 1);
+      }
+    }
+
+    const ranked = [...filtered].sort((a, b) => {
+      const boostFor = (item: (typeof filtered)[number]): number => {
+        let boost = 0;
+        for (const s of item.job.skills ?? []) {
+          boost += Math.min(3, skillWeights.get(s.trim().toLowerCase()) ?? 0) * 2;
+        }
+        if (item.job.workType && workTypeWeights.has(item.job.workType)) {
+          boost += 4;
+        }
+        return Math.min(20, boost);
+      };
+      return b.scoring.score + boostFor(b) - (a.scoring.score + boostFor(a));
+    });
+
+    const publicBaseUrl = (
+      process.env.RENDER_EXTERNAL_URL ||
+      process.env.APP_URL ||
+      'https://career-platform-6p7y.onrender.com'
+    ).replace(/\/+$/, '');
+
+    const jobsToSend = ranked.slice(0, 15).map((m) => ({
       ...m.job,
       id: m.job.id,
       title: m.job.title ?? 'Untitled Role',
       company: (m.job as { company?: string }).company ?? 'Company',
+      applicationUrl: m.job.id
+        ? `${publicBaseUrl}/go/${m.job.id}?u=${encodeURIComponent(userId)}`
+        : m.job.applicationUrl,
       score: m.scoring.score,
     }));
 
