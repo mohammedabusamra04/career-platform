@@ -37,6 +37,30 @@ export interface TextGenerator {
   generateText(prompt: string): Promise<string | undefined>;
 }
 
+export interface AiClassificationStats {
+  totalAiCalls: number;
+  specializationResolved: number;
+  remoteScopeResolved: number;
+  restrictedToCountry: number;
+  workTypeConflictsResolved: number;
+  aiFailures: number;
+  lastUpdatedAt: string | null;
+}
+
+const aiStats: AiClassificationStats = {
+  totalAiCalls: 0,
+  specializationResolved: 0,
+  remoteScopeResolved: 0,
+  restrictedToCountry: 0,
+  workTypeConflictsResolved: 0,
+  aiFailures: 0,
+  lastUpdatedAt: null,
+};
+
+export function getAiClassificationStats(): AiClassificationStats {
+  return { ...aiStats };
+}
+
 /**
  * Gemini-powered Ambiguity Resolver with Zod Schema Validation (TASK-31.2).
  * Integrates directly with the platform's multi-key rotated GeminiProvider,
@@ -89,13 +113,16 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
     const cleanDesc = (input.description || '').trim().slice(0, 500);
 
     const prompt = this.buildPrompt(cleanTitle, cleanDesc);
-
+    aiStats.totalAiCalls += 1;
+    aiStats.lastUpdatedAt = new Date().toISOString();
+    
     try {
       const provider = this.getProvider();
       const rawText = await this.executeWithTimeout(provider.generateText(prompt), this.timeoutMs);
 
       if (!rawText || !rawText.trim()) {
         logger.warn(`[GeminiAmbiguityResolver] Empty response received for title: "${cleanTitle}"`);
+        aiStats.aiFailures += 1;
         return {
           specialization: null,
           confidence: 0,
@@ -103,11 +130,18 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
         };
       }
 
-      return this.parseAndValidateResponse(rawText, cleanTitle);
+      const result = this.parseAndValidateResponse(rawText, cleanTitle);
+      if (result.specialization) {
+        aiStats.specializationResolved += 1;
+      } else {
+        aiStats.aiFailures += 1;
+      }
+      return result;
     } catch (err) {
       logger.warn(
         `[GeminiAmbiguityResolver] Outage or API error resolving title "${cleanTitle}": ${err instanceof Error ? err.message : String(err)}`,
       );
+      aiStats.aiFailures += 1;
       return {
         specialization: null,
         confidence: 0,
@@ -126,11 +160,14 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
     const cleanLocation = (input.location || '').trim();
     const cleanDesc = (input.description || '').trim().slice(0, 600);
     const prompt = this.buildRemoteScopePrompt(cleanTitle, cleanLocation, cleanDesc);
-
+    aiStats.totalAiCalls += 1;
+    aiStats.lastUpdatedAt = new Date().toISOString();
+    
     try {
       const provider = this.getProvider();
       const rawText = await this.executeWithTimeout(provider.generateText(prompt), this.timeoutMs);
       if (!rawText || !rawText.trim()) {
+        aiStats.aiFailures += 1;
         return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
       }
 
@@ -140,12 +177,22 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
         logger.warn(
           `[GeminiAmbiguityResolver] RemoteScope Zod validation failed for "${cleanTitle}": ${result.error.message}`,
         );
+        aiStats.aiFailures += 1;
         return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
       }
 
       const normCountry = result.data.country
         ? (normalizeTargetCountry(result.data.country) ?? null)
         : null;
+      if (result.data.remoteScope !== RemoteScope.UNKNOWN) {
+        aiStats.remoteScopeResolved += 1;
+      }
+      if (result.data.remoteScope === RemoteScope.COUNTRY) {
+        aiStats.restrictedToCountry += 1;
+      }
+      if (result.data.workType === 'ON_SITE' || result.data.workType === 'HYBRID' || result.data.workType === 'REMOTE') {
+        aiStats.workTypeConflictsResolved += 1;
+      }
       return {
         remoteScope: result.data.remoteScope,
         ...(result.data.workType === 'ON_SITE' || result.data.workType === 'HYBRID' || result.data.workType === 'REMOTE' ? { workType: result.data.workType } : {}),
@@ -157,6 +204,7 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
       logger.warn(
         `[GeminiAmbiguityResolver] RemoteScope resolution error for "${cleanTitle}": ${err instanceof Error ? err.message : String(err)}`,
       );
+      aiStats.aiFailures += 1;
       return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
     }
   }
