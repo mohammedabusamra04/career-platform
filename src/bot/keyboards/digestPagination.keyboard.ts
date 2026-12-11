@@ -18,7 +18,7 @@ export interface DigestPaginationKeyboardOptions {
  * feedback buttons for jobs displayed on the current digest page.
  */
 export function buildDigestFeedbackKeyboard(
-  jobs: Array<DigestJobFeedbackItem | string>,
+  _jobs: Array<DigestJobFeedbackItem | string>,
 ): InlineKeyboard {
    return new InlineKeyboard();
 }
