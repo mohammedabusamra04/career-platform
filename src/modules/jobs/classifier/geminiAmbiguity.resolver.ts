@@ -23,6 +23,7 @@ export const AIAmbiguityResolutionSchema = z.object({
 
 export const AIRemoteScopeResolutionSchema = z.object({
   remoteScope: z.nativeEnum(RemoteScope),
+  workType: z.enum(['ON_SITE', 'HYBRID', 'REMOTE']).optional(),
   country: z.string().max(64).nullable().optional(),
   confidence: z.number().min(0).max(1),
   reasoning: z.string().max(200),
