@@ -20,16 +20,7 @@ export interface DigestPaginationKeyboardOptions {
 export function buildDigestFeedbackKeyboard(
   jobs: Array<DigestJobFeedbackItem | string>,
 ): InlineKeyboard {
-  const keyboard = new InlineKeyboard();
-  if (!jobs || jobs.length === 0) {
-    return keyboard;
-  }
-
-  for (let s = 1; s <= 5; s++) {
-    keyboard.text(`⭐ ${s}`, `feedback:rate:${s}`);
-  }
-
-  return keyboard;
+   return new InlineKeyboard();
 }
 
 /**
@@ -49,21 +40,9 @@ export function buildDigestPaginationKeyboard(
   currentPage: number,
   totalPages: number,
   language: SupportedLanguage = 'ar',
-  jobs?: Array<DigestJobFeedbackItem | string>,
+  _jobs?: Array<DigestJobFeedbackItem | string>,
 ): InlineKeyboard {
   const keyboard = new InlineKeyboard();
-
-  // 1. Attach 5-star rating buttons if candidate jobs are provided
-  if (jobs && jobs.length > 0) {
-    for (let s = 1; s <= 5; s++) {
-      keyboard.text(`⭐ ${s}`, `feedback:rate:${s}`);
-    }
-
-    // Move to next row for pagination controls if pagination exists
-    if (totalPages > 1) {
-      keyboard.row();
-    }
-  }
 
   // 2. Attach pagination controls if there are multiple pages
   if (totalPages > 1) {
