@@ -147,6 +147,7 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
         : null;
       return {
         remoteScope: result.data.remoteScope,
+        ...(result.data.workType === 'ON_SITE' || result.data.workType === 'HYBRID' || result.data.workType === 'REMOTE' ? { workType: result.data.workType } : {}),
         country: normCountry,
         confidence: result.data.confidence,
         reasoning: result.data.reasoning,
@@ -160,7 +161,7 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
   }
 
   private buildRemoteScopePrompt(title: string, location: string, description: string): string {
-    return `SYSTEM: You classify remote work geographic eligibility into WORLDWIDE, REGION, COUNTRY, or UNKNOWN.
+    return `SYSTEM: You classify remote work geographic eligibility into WORLDWIDE, REGION, COUNTRY, or UNKNOWN. Also classify workType following strict priority: ON_SITE (if physical attendance at a country/city is required), HYBRID (if partial office + remote is mentioned), REMOTE (only if fully remote), and country as an ISO-2 code (e.g., US for US-based) if COUNTRY, otherwise null.
 
 Job Title: ${title}
 Location: ${location || 'Unspecified'}
@@ -170,6 +171,7 @@ ${description || 'No description provided.'}
 Respond strictly with valid JSON:
 {
   "remoteScope": "WORLDWIDE" | "REGION" | "COUNTRY" | "UNKNOWN",
+  "workType": "ON_SITE" | "HYBRID" | "REMOTE",
   "country": "<2-letter ISO code if COUNTRY, otherwise null>",
   "confidence": <number between 0.0 and 1.0>,
   "reasoning": "<short explanation, max 200 chars>"
