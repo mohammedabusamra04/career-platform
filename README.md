@@ -38,7 +38,7 @@
 DeployMe runs 24/7 in production on Render. No local setup is required to test the onboarding, filtering, or `/jobs` explorer:
 
 1. Open [@DeployMeRadarBot](https://t.me/DeployMeRadarBot) on Telegram.
-2. Send `/start`, pick up to 3 specializations, your target market (`Arab`, `International`, or `Both`), and your experience level.
+2. Send `/start`, pick up to 3 specializations, your target market & work mode (`Global Remote`, `Arab Remote`, or `Local On-site`), and your experience level.
 3. Receive an immediate 5-job onboarding digest and use `/jobs` anytime to browse and sort active matches.
 
 ---
@@ -215,4 +215,4 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
 
 ---
 
-*Licensed under the MIT License. Feel free to inspect, fork, or reach out for inquiries.*
+> *"Built out of real-world struggle — necessity is the mother of invention."*
