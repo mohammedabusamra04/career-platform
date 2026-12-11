@@ -10,7 +10,7 @@
 [![Tests](https://img.shields.io/badge/Tests-Vitest_100%25_Passing-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
 [![Production Status](https://img.shields.io/badge/Status-Live_on_Render-2ea44f)](https://career-platform-6p7y.onrender.com/health)
 
-**DeployMe** is a backend-driven job aggregation, classification, and matching platform built in **TypeScript**. It collects tech and remote opportunities across **13 international and Arab job sources**, deduplicates and classifies them across 10 engineering specializations, filters out expired or blocked listings, and delivers personalized daily digests and on-demand search via **Telegram**.
+**DeployMe** is a backend-driven job aggregation, classification, and matching platform built in **TypeScript**. It collects tech and remote opportunities across **20 international and Arab job sources**, deduplicates and classifies them across 10 engineering specializations, filters out expired or blocked listings, and delivers personalized daily digests and on-demand search via **Telegram**.
 
 - **Live Telegram Bot:** [t.me/DeployMeRadarBot](https://t.me/DeployMeRadarBot)
 - **Production Health Check:** [career-platform-6p7y.onrender.com/health](https://career-platform-6p7y.onrender.com/health)
@@ -49,7 +49,7 @@ Job seekers spend hours each week checking fragmented boards, running into dupli
 
 DeployMe automates this workflow through a deterministic-first pipeline:
 
-1. **Collects** listings from 13 global and regional sources (plus a free Gmail Job Alerts ingestion webhook for LinkedIn).
+1. **Collects** listings from 20 global and regional sources (plus a free Gmail Job Alerts ingestion webhook for LinkedIn).
 2. **Enriches & Verifies** short listings via a bounded 40KB streaming JSON-LD (`JobPosting`) reader and rejects dead links (`404`/`410`, soft-404s, WAF blocks, and postings older than 21 days).
 3. **Deduplicates** cross-board listings via SHA-256 fingerprinting and semantic keys.
 4. **Classifies** roles across 10 specializations, seniority levels, and remote scopes before matching and delivering an evening digest at `21:00` (`Asia/Gaza`).
@@ -70,7 +70,7 @@ DeployMe automates this workflow through a deterministic-first pipeline:
 │                                   DeployMe Core Services                                       │
 │                                                                                                │
 │  [1. Job Aggregators] ─────► [2. Enricher & Link Verifier] ──► [3. Deduplication & Classifier] │
-│   • 13 Sources + Gmail        • 40KB JSON-LD Streaming          • SHA-256 & Semantic Keys      │
+│   • 20 Sources + Gmail        • 40KB JSON-LD Streaming          • SHA-256 & Semantic Keys      │
 │   • Promise.allSettled        • 404/410 & Soft-404 Filter       • 4-Stage + Gemini Fallback    │
 │                                                                                                │
 │  [4. Delivery Scheduler] ◄─── [5. Hard-Filter Gatekeeper] ◄─── [6. Equivalence Scoring Engine] │
@@ -104,6 +104,8 @@ Job classification is structured as a decoupled `Chain of Responsibility` pipeli
 3. **Contextual Description Scoring:** Evaluates full descriptions and exclusive tools when titles are ambiguous, preventing generic keywords (`testing`, `Docker`, `Python`) from misclassifying roles.
 4. **Gemini Fallback:** Invoked only for unresolved roles, using multi-key rotation, token-bucket rate limiting, and circuit breakers.
 
+- **Work-Type Priority & Gemini AI Ambiguity & Country-Restriction Resolver:** Enforces strict `ON_SITE → HYBRID → REMOTE` work-type priority and selectively invokes Gemini on conflicting work-type cues or unknown remote scopes to catch restrictions like `US-based`, using multi-key rotation, rate limiting, and circuit breakers.
+
 ### 3. Fast Streaming Enrichment & Dead-Link Filtering
 
 - For sources that return only titles or short snippets, `JobDetailEnricher` streams the first ~40KB of HTML with bounded concurrency to extract Schema.org `JobPosting` JSON-LD metadata.
@@ -112,6 +114,12 @@ Job classification is structured as a decoupled `Chain of Responsibility` pipeli
 ### 4. Analyze-Once & Equivalence Matching
 
 Each unique job is analyzed once per cycle, and subscribers sharing identical preference hashes (`EquivalenceMatching`) are evaluated as a group rather than running redundant per-user scoring loops.
+
+### 5. Silent Implicit Personalization (`/go/:jobId`)
+
+- **Distraction-Free Telegram UI:** Clean job alerts without noisy rating buttons.
+- **Instant `302` Redirect & Fire-and-Forget Tracking:** Outbound links route through `/go/:jobId` for an instant `302` redirect while recording `SentJob` affinity signals asynchronously.
+- **Adaptive Digest Re-Ranking & Bilingual Encouragement:** Re-ranks future digests by learned skill and work-type affinity, paired with rotating bilingual empty-digest encouragement when no new matches are found.
 
 ---
 
@@ -131,7 +139,15 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
 | **Tanqeeb**          | MENA / Gulf        | Tech & Corporate        | HTML Scraper                                             |
 | **Naukrigulf**       | Gulf Region        | Tech & Engineering      | HTML Scraper                                             |
 | **Baeed**            | Arab World         | Remote Arabic Tech      | HTML Scraper                                             |
-| **Mostaql**          | Arab World         | Freelance Projects      | HTML Scraper                                             |
+| **Mostaql**             | Arab World       | Freelance Projects      | HTML Scraper                                       |
+| **Greenhouse**          | Global           | Startup & Tech ATS      | Public Job Board API                               |
+| **Lever**               | Global           | Startup & Tech ATS      | Public Postings API                                |
+| **Ashby**               | Global           | Modern Tech ATS         | Public Job Board API                               |
+| **Google Boolean ATS**  | Global           | Multi-ATS (Serper.dev)  | Serper.dev Boolean Search API                      |
+| **JobMatch Palestine**  | Palestine        | Local & Tech            | HTML Scraper                                       |
+| **For9a**               | MENA             | Youth & Tech            | HTML Scraper                                       |
+| **Akhtaboot**           | Jordan / MENA    | Corporate & Tech        | HTML Scraper                                       |
+| **GulfTalent**          | Gulf / MENA      | Senior & Enterprise     | HTML Scraper                                       |
 
 ---
 
@@ -148,7 +164,7 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
 
 ## Observability & Health
 
-- **`GET /health`**: Reports live PostgreSQL pool metrics, Redis cache state, scheduler status, subscriber delivery stats, and per-source health (`HEALTHY`, `DEGRADED`, or `UNHEALTHY`).
+- **`GET /health`**: Reports live PostgreSQL pool metrics (`dbLatency` with `avgMs`, `p95Ms`, and `slowQueriesOver100ms`), Redis cache state, scheduler status, subscriber delivery stats, `aiClassification` telemetry (`totalAiCalls`, `restrictedToCountry`, `workTypeConflictsResolved`), `pruning` stats, and per-source health (`HEALTHY`, `DEGRADED`, or `UNHEALTHY`).
 - **Platform Status Summary Workflow**: Read-only GitHub Actions check that queries `/health` and renders a markdown status report.
 
 ---
@@ -185,7 +201,7 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
       🎯 Interactive Settings & /jobs              📄 Resume Matcher & Studio
 ```
 
-- **Phase 1 (Completed):** 13-source aggregation pipeline, PostgreSQL + optional Redis architecture, 4-stage classifier, Telegram bot, and CI/CD.
+- **Phase 1 (Completed):** 20-source aggregation pipeline, PostgreSQL + optional Redis architecture, 4-stage classifier, Telegram bot, and CI/CD.
 - **Phase 2 (Planned):** Web dashboard (Next.js) with saved-job tracking, CV skill matching, and Kanban application board.
 
 ---
@@ -195,4 +211,8 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
 **Mohammed Abu Samra** — Backend & Systems Developer
 
 - GitHub: [@mohammedabusamra04](https://github.com/mohammedabusamra04)
-- Telegram Bot: [@DeployMeRadarBot](https://t.me/DeployMeRadarBot)under the MIT License. Feel free to inspect, fork, or reach out for inquiries.*
+- Telegram Bot: [@DeployMeRadarBot](https://t.me/DeployMeRadarBot)
+
+---
+
+*Licensed under the MIT License. Feel free to inspect, fork, or reach out for inquiries.*
