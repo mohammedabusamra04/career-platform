@@ -280,7 +280,7 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
     const ranked = [...filtered].sort((a, b) => {
       const boostFor = (item: (typeof filtered)[number]): number => {
         let boost = 0;
-        for (const s of item.job.skills ?? []) {
+        for (const s of ((item.job as { skills?: string[] }).skills ?? [])) {
           boost += Math.min(3, skillWeights.get(s.trim().toLowerCase()) ?? 0) * 2;
         }
         if (item.job.workType && workTypeWeights.has(item.job.workType)) {
