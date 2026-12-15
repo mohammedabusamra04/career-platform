@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { FirecrawlLinkedInSource } from '../../src/modules/jobs/sources/firecrawlLinkedin.source.js';
+import { FirecrawlLinkedInSource } from '../../src/modules/jobs/sources/aggregators/firecrawlLinkedin.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 
 describe('FirecrawlLinkedInSource', () => {

@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { RemotiveJobSource } from '../../src/modules/jobs/sources/remotive.source.js';
-import { WeWorkRemotelyJobSource } from '../../src/modules/jobs/sources/weworkremotely.source.js';
-import { MostaqlJobSource } from '../../src/modules/jobs/sources/mostaql.source.js';
-import { TanqeebJobSource } from '../../src/modules/jobs/sources/tanqeeb.source.js';
-import { AdzunaJobSource } from '../../src/modules/jobs/sources/adzuna.source.js';
-import { JoobleJobSource } from '../../src/modules/jobs/sources/jooble.source.js';
-import { LinkedinJobSource } from '../../src/modules/jobs/sources/linkedin.source.js';
-import { BaeedJobSource } from '../../src/modules/jobs/sources/baeed.source.js';
-import { NaukrigulfJobSource } from '../../src/modules/jobs/sources/naukrigulf.source.js';
+import { RemotiveJobSource } from '../../src/modules/jobs/sources/globalApi/remotive.source.js';
+import { WeWorkRemotelyJobSource } from '../../src/modules/jobs/sources/globalApi/weworkremotely.source.js';
+import { MostaqlJobSource } from '../../src/modules/jobs/sources/regionalMena/mostaql.source.js';
+import { TanqeebJobSource } from '../../src/modules/jobs/sources/regionalMena/tanqeeb.source.js';
+import { AdzunaJobSource } from '../../src/modules/jobs/sources/aggregators/adzuna.source.js';
+import { JoobleJobSource } from '../../src/modules/jobs/sources/aggregators/jooble.source.js';
+import { LinkedinJobSource } from '../../src/modules/jobs/sources/aggregators/linkedin.source.js';
+import { BaeedJobSource } from '../../src/modules/jobs/sources/regionalMena/baeed.source.js';
+import { NaukrigulfJobSource } from '../../src/modules/jobs/sources/regionalMena/naukrigulf.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 import { loadSourceFixture, loadSourceJsonFixture } from '../helpers/fixtureLoader.js';
 

@@ -5,10 +5,10 @@ import {
 } from '../../../src/modules/jobs/sanitization/urlSanitizer.js';
 import { verifyJobLinkLiveness } from '../../../src/modules/jobs/job.linkVerifier.js';
 import { validateJob } from '../../../src/modules/jobs/job.validator.js';
-import { RemotiveJobSource } from '../../../src/modules/jobs/sources/remotive.source.js';
-import { WeWorkRemotelyJobSource } from '../../../src/modules/jobs/sources/weworkremotely.source.js';
-import { ArbeitnowJobSource } from '../../../src/modules/jobs/sources/arbeitnow.source.js';
-import { AdzunaJobSource } from '../../../src/modules/jobs/sources/adzuna.source.js';
+import { RemotiveJobSource } from '../../../src/modules/jobs/sources/globalApi/remotive.source.js';
+import { WeWorkRemotelyJobSource } from '../../../src/modules/jobs/sources/globalApi/weworkremotely.source.js';
+import { ArbeitnowJobSource } from '../../../src/modules/jobs/sources/globalApi/arbeitnow.source.js';
+import { AdzunaJobSource } from '../../../src/modules/jobs/sources/aggregators/adzuna.source.js';
 import { JobSourceType, type Job } from '../../../src/modules/jobs/job.types.js';
 import { ExperienceLevel, WorkType } from '../../../src/shared/types/job.js';
 

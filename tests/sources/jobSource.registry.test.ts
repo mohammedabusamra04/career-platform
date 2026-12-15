@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { JobSourceRegistry } from '../../src/modules/jobs/sources/jobSource.registry.js';
-import type { JobSource } from '../../src/modules/jobs/sources/jobSource.interface.js';
+import type { JobSource } from '../../src/modules/jobs/sources/core/jobSource.interface.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 
 describe('JobSourceRegistry', () => {

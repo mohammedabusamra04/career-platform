@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NaukrigulfJobSource } from '../../src/modules/jobs/sources/naukrigulf.source.js';
+import { NaukrigulfJobSource } from '../../src/modules/jobs/sources/regionalMena/naukrigulf.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 import { ExperienceLevel, WorkType } from '../../src/shared/types/job.js';
 import { loadSourceFixture } from '../helpers/fixtureLoader.js';

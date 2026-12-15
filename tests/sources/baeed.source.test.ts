@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { BaeedJobSource } from '../../src/modules/jobs/sources/baeed.source.js';
+import { BaeedJobSource } from '../../src/modules/jobs/sources/regionalMena/baeed.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 import { ExperienceLevel, WorkType } from '../../src/shared/types/job.js';
 import { loadSourceFixture } from '../helpers/fixtureLoader.js';

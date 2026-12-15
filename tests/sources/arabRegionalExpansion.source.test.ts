@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { For9aJobSource } from '../../src/modules/jobs/sources/for9a.source.js';
-import { AkhtabootJobSource } from '../../src/modules/jobs/sources/akhtaboot.source.js';
-import { GulfTalentJobSource } from '../../src/modules/jobs/sources/gulftalent.source.js';
-import { JobMatchPalestineJobSource } from '../../src/modules/jobs/sources/jobmatchPalestine.source.js';
+import { For9aJobSource } from '../../src/modules/jobs/sources/regionalMena/for9a.source.js';
+import { AkhtabootJobSource } from '../../src/modules/jobs/sources/regionalMena/akhtaboot.source.js';
+import { GulfTalentJobSource } from '../../src/modules/jobs/sources/regionalMena/gulftalent.source.js';
+import { JobMatchPalestineJobSource } from '../../src/modules/jobs/sources/regionalMena/jobmatchPalestine.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 import { ExperienceLevel } from '../../src/shared/types/domain.types.js';
 import { loadSourceFixture } from '../helpers/fixtureLoader.js';

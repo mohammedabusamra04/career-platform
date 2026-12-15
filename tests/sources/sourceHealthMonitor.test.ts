@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Request, Response } from 'express';
 import app from '../../src/app.js';
-import { SourceHealthMonitor } from '../../src/modules/jobs/sources/sourceHealthMonitor.js';
-import { CircuitState, CircuitBreaker } from '../../src/modules/jobs/sources/circuitBreaker.js';
-import { JobSourceCoordinator } from '../../src/modules/jobs/sources/jobSourceCoordinator.js';
-import type { JobSource } from '../../src/modules/jobs/sources/jobSource.interface.js';
+import { SourceHealthMonitor } from '../../src/modules/jobs/sources/core/sourceHealthMonitor.js';
+import {
+  CircuitState,
+  CircuitBreaker,
+} from '../../src/modules/jobs/sources/core/circuitBreaker.js';
+import { JobSourceCoordinator } from '../../src/modules/jobs/sources/core/jobSourceCoordinator.js';
+import type { JobSource } from '../../src/modules/jobs/sources/core/jobSource.interface.js';
 import { JobSourceType, type Job } from '../../src/modules/jobs/job.types.js';
 import { jobSourceManager } from '../../src/config/services.js';
 

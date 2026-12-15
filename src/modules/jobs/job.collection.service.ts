@@ -1,6 +1,6 @@
 import ms from 'ms';
 import { JobSourceType, type Job, type JobSearchQuery } from './job.types.js';
-import { JobSourceCoordinator } from './sources/jobSourceCoordinator.js';
+import { JobSourceCoordinator } from './sources/core/jobSourceCoordinator.js';
 import { validateJob } from './job.validator.js';
 import { normalizeJob, type RawJob } from './job.normalizer.js';
 import { unwrapRedirectUrl } from './sanitization/redirectUrl.js';

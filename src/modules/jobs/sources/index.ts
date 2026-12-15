@@ -1,10 +1,10 @@
-export { BaseJobSource, type BaseFetchOptions } from './base.source.js';
+export { BaseJobSource, type BaseFetchOptions } from './core/base.source.js';
 export {
   JobSourceCoordinator,
   DEFAULT_SOURCE_TIMEOUT_MS,
   type SourceTelemetry,
   type CollectionExecutionSummary,
-} from './jobSourceCoordinator.js';
+} from './core/jobSourceCoordinator.js';
 export {
   CircuitBreaker,
   CircuitState,
@@ -19,43 +19,43 @@ export {
   DEFAULT_BASE_DELAY_MS,
   DEFAULT_MAX_DELAY_MS,
   DEFAULT_BACKOFF_FACTOR,
-} from './circuitBreaker.js';
+} from './core/circuitBreaker.js';
 export {
   SourceHealthMonitor,
   type SourceHealthStatus,
   type HealthStatusLevel,
   type RecordRunParams,
-} from './sourceHealthMonitor.js';
+} from './core/sourceHealthMonitor.js';
 export { JobSourceRegistry } from './jobSource.registry.js';
-export type { JobSource } from './jobSource.interface.js';
-export { JobSourceError } from './jobSource.error.js';
-export { ArbeitnowJobSource } from './arbeitnow.source.js';
-export { AdzunaJobSource } from './adzuna.source.js';
-export { JoobleJobSource } from './jooble.source.js';
-export { TanqeebJobSource } from './tanqeeb.source.js';
-export { RemotiveJobSource } from './remotive.source.js';
-export { WeWorkRemotelyJobSource } from './weworkremotely.source.js';
-export { MostaqlJobSource } from './mostaql.source.js';
-export { BaytJobSource } from './bayt.source.js';
-export { WuzzufJobSource } from './wuzzuf.source.js';
-export { ForasnaJobSource } from './forasna.source.js';
-export { LinkedinJobSource } from './linkedin.source.js';
-export { FirecrawlLinkedInSource } from './firecrawlLinkedin.source.js';
-export { BaeedJobSource } from './baeed.source.js';
-export { NaukrigulfJobSource } from './naukrigulf.source.js';
-export { For9aJobSource } from './for9a.source.js';
-export { AkhtabootJobSource } from './akhtaboot.source.js';
-export { GulfTalentJobSource } from './gulftalent.source.js';
-export { JobMatchPalestineJobSource } from './jobmatchPalestine.source.js';
-export { GreenhouseJobSource, DEFAULT_GREENHOUSE_BOARDS } from './greenhouse.source.js';
-export { LeverJobSource, DEFAULT_LEVER_BOARDS } from './lever.source.js';
-export { AshbyJobSource, DEFAULT_ASHBY_BOARDS } from './ashby.source.js';
-export { GoogleBooleanJobSource } from './googleBoolean.source.js';
+export type { JobSource } from './core/jobSource.interface.js';
+export { JobSourceError } from './core/jobSource.error.js';
+export { ArbeitnowJobSource } from './globalApi/arbeitnow.source.js';
+export { AdzunaJobSource } from './aggregators/adzuna.source.js';
+export { JoobleJobSource } from './aggregators/jooble.source.js';
+export { TanqeebJobSource } from './regionalMena/tanqeeb.source.js';
+export { RemotiveJobSource } from './globalApi/remotive.source.js';
+export { WeWorkRemotelyJobSource } from './globalApi/weworkremotely.source.js';
+export { MostaqlJobSource } from './regionalMena/mostaql.source.js';
+export { BaytJobSource } from './regionalMena/bayt.source.js';
+export { WuzzufJobSource } from './regionalMena/wuzzuf.source.js';
+export { ForasnaJobSource } from './regionalMena/forasna.source.js';
+export { LinkedinJobSource } from './aggregators/linkedin.source.js';
+export { FirecrawlLinkedInSource } from './aggregators/firecrawlLinkedin.source.js';
+export { BaeedJobSource } from './regionalMena/baeed.source.js';
+export { NaukrigulfJobSource } from './regionalMena/naukrigulf.source.js';
+export { For9aJobSource } from './regionalMena/for9a.source.js';
+export { AkhtabootJobSource } from './regionalMena/akhtaboot.source.js';
+export { GulfTalentJobSource } from './regionalMena/gulftalent.source.js';
+export { JobMatchPalestineJobSource } from './regionalMena/jobmatchPalestine.source.js';
+export { GreenhouseJobSource, DEFAULT_GREENHOUSE_BOARDS } from './globalApi/greenhouse.source.js';
+export { LeverJobSource, DEFAULT_LEVER_BOARDS } from './globalApi/lever.source.js';
+export { AshbyJobSource, DEFAULT_ASHBY_BOARDS } from './globalApi/ashby.source.js';
+export { GoogleBooleanJobSource } from './aggregators/googleBoolean.source.js';
 export {
   SPECIALIZATION_SEARCH_QUERIES,
   buildSpecializationQueries,
   type SpecializationSearchQuery,
-} from './specializationSearchQueries.js';
+} from './core/specializationSearchQueries.js';
 export {
   collectPaginatedItems,
   extractHtmlListingDate,
@@ -67,4 +67,4 @@ export {
   DEFAULT_MAX_AGE_MS,
   type PageParseResult,
   type PaginatedCollectOptions,
-} from './paginatedSourceCollector.js';
+} from './core/paginatedSourceCollector.js';

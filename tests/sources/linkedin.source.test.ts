@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { LinkedinJobSource } from '../../src/modules/jobs/sources/linkedin.source.js';
+import { LinkedinJobSource } from '../../src/modules/jobs/sources/aggregators/linkedin.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 import { ExperienceLevel, WorkType } from '../../src/shared/types/job.js';
 import { loadSourceJsonFixture } from '../helpers/fixtureLoader.js';

@@ -1,4 +1,4 @@
-import type { JobSource, SourceDisplayName } from './jobSource.interface.js';
+import type { JobSource, SourceDisplayName } from './core/jobSource.interface.js';
 import logger from '../../../shared/utils/logger.js';
 
 export class JobSourceRegistry {

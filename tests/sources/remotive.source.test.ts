@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { RemotiveJobSource } from '../../src/modules/jobs/sources/remotive.source.js';
+import { RemotiveJobSource } from '../../src/modules/jobs/sources/globalApi/remotive.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 import { ExperienceLevel, WorkType } from '../../src/shared/types/job.js';
 import { loadSourceJsonFixture } from '../helpers/fixtureLoader.js';

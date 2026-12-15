@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { WeWorkRemotelyJobSource } from '../../src/modules/jobs/sources/weworkremotely.source.js';
+import { WeWorkRemotelyJobSource } from '../../src/modules/jobs/sources/globalApi/weworkremotely.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 import { WorkType } from '../../src/shared/types/job.js';
 import { loadSourceFixture } from '../helpers/fixtureLoader.js';

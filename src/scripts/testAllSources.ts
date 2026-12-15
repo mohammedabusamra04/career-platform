@@ -21,7 +21,7 @@ import {
   LinkedinJobSource,
   FirecrawlLinkedInSource,
 } from '../modules/jobs/sources/index.js';
-import type { JobSource } from '../modules/jobs/sources/jobSource.interface.js';
+import type { JobSource } from '../modules/jobs/sources/core/jobSource.interface.js';
 import type { JobSearchQuery } from '../modules/jobs/job.types.js';
 import { WorkType, ExperienceLevel } from '../shared/types/job.js';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LinkedinJobSource } from '../../src/modules/jobs/sources/linkedin.source.js';
-import { FirecrawlLinkedInSource } from '../../src/modules/jobs/sources/firecrawlLinkedin.source.js';
+import { LinkedinJobSource } from '../../src/modules/jobs/sources/aggregators/linkedin.source.js';
+import { FirecrawlLinkedInSource } from '../../src/modules/jobs/sources/aggregators/firecrawlLinkedin.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 
 describe('Zero-Error Optional LinkedIn Sources (100% Free Mode)', () => {

@@ -32,7 +32,7 @@ import {
   AshbyJobSource,
   GoogleBooleanJobSource,
 } from '../modules/jobs/sources/index.js';
-import type { JobSource } from '../modules/jobs/sources/jobSource.interface.js';
+import type { JobSource } from '../modules/jobs/sources/core/jobSource.interface.js';
 
 import { DeduplicationService } from '../modules/deduplication/deduplication.service.js';
 

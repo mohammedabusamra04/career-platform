@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ArbeitnowJobSource } from '../../src/modules/jobs/sources/arbeitnow.source.js';
+import { ArbeitnowJobSource } from '../../src/modules/jobs/sources/globalApi/arbeitnow.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 
 describe('ArbeitnowJobSource', () => {

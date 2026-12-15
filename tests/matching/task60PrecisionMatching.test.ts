@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import ms from 'ms';
-import { extractJsonLdJobPostings } from '../../src/modules/jobs/sources/jsonLdJobExtractor.js';
+import { extractJsonLdJobPostings } from '../../src/modules/jobs/sources/core/jsonLdJobExtractor.js';
 import {
   HardFilterEngine,
   type FilterableJob,

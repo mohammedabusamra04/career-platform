@@ -1,15 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { BaytJobSource } from '../../src/modules/jobs/sources/bayt.source.js';
-import { WuzzufJobSource } from '../../src/modules/jobs/sources/wuzzuf.source.js';
-import { ForasnaJobSource } from '../../src/modules/jobs/sources/forasna.source.js';
-import { For9aJobSource } from '../../src/modules/jobs/sources/for9a.source.js';
-import { GreenhouseJobSource } from '../../src/modules/jobs/sources/greenhouse.source.js';
-import { LeverJobSource } from '../../src/modules/jobs/sources/lever.source.js';
-import { AshbyJobSource } from '../../src/modules/jobs/sources/ashby.source.js';
+import { BaytJobSource } from '../../src/modules/jobs/sources/regionalMena/bayt.source.js';
+import { WuzzufJobSource } from '../../src/modules/jobs/sources/regionalMena/wuzzuf.source.js';
+import { ForasnaJobSource } from '../../src/modules/jobs/sources/regionalMena/forasna.source.js';
+import { For9aJobSource } from '../../src/modules/jobs/sources/regionalMena/for9a.source.js';
+import { GreenhouseJobSource } from '../../src/modules/jobs/sources/globalApi/greenhouse.source.js';
+import { LeverJobSource } from '../../src/modules/jobs/sources/globalApi/lever.source.js';
+import { AshbyJobSource } from '../../src/modules/jobs/sources/globalApi/ashby.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 import { ExperienceLevel } from '../../src/shared/types/job.js';
 import { JobCollectionService } from '../../src/modules/jobs/job.collection.service.js';
-import { JobSourceCoordinator } from '../../src/modules/jobs/sources/jobSourceCoordinator.js';
+import { JobSourceCoordinator } from '../../src/modules/jobs/sources/core/jobSourceCoordinator.js';
 import { loadSourceFixture, loadSourceJsonFixture } from '../helpers/fixtureLoader.js';
 
 describe('TASK-61 (RED/GREEN): Free Arab & Global Internship Ingestion (Zero-Paywall)', () => {
