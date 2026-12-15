@@ -53,6 +53,13 @@ enum JobStatus {
   CLOSED
 }
 
+enum JobAnalysisStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
 enum DeliveryStatus {
   PENDING
   SENT
@@ -116,8 +123,8 @@ model UserPreference {
 }
 
 model Job {
-  id                      String          @id @default(uuid())
-  deduplicationKey        String          @unique
+  id                      String            @id @default(uuid())
+  deduplicationKey        String            @unique
   semanticKey             String
   title                   String
   company                 String
@@ -126,25 +133,31 @@ model Job {
   applicationUrl          String?
   location                String?
   country                 String?
-  remoteScope             RemoteScope     @default(UNKNOWN)
+  remoteScope             RemoteScope       @default(UNKNOWN)
   primarySpecialization   Specialization
   secondarySpecialization Specialization?
-  experienceLevel         ExperienceLevel @default(UNKNOWN)
-  workType                WorkType        @default(UNKNOWN)
-  description             String          @db.Text
+  experienceLevel         ExperienceLevel   @default(UNKNOWN)
+  workType                WorkType          @default(UNKNOWN)
+  description             String            @db.Text
   skills                  String[]
   salaryMin               Float?
   salaryMax               Float?
   currency                String?
   publishedAt             DateTime
-  scrapedAt               DateTime        @default(now())
-  lastSeenAt              DateTime        @default(now())
-  status                  JobStatus       @default(ACTIVE)
+  scrapedAt               DateTime          @default(now())
+  lastSeenAt              DateTime          @default(now())
+  status                  JobStatus         @default(ACTIVE)
+  analysisStatus          JobAnalysisStatus @default(READY)
+  analysisAttempts        Int               @default(0)
+  lastAnalysisError       String?           @db.Text
+  enrichedAt              DateTime?
+  createdAt               DateTime          @default(now())
   sentJobs                SentJob[]
 
   @@index([semanticKey])
   @@index([status, publishedAt(sort: Desc)])
   @@index([primarySpecialization, remoteScope, status])
+  @@index([analysisStatus, createdAt])
 }
 
 model SentJob {
