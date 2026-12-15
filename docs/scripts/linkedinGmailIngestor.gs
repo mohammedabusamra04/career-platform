@@ -6,7 +6,7 @@
  * PURPOSE:
  * Automates the collection of fresh job postings from official LinkedIn Job Alert
  * and Google Alerts emails delivered to Gmail, parses and cleans job details
- * using bounded non-backtracking HTML matching, and pushes incremental batches
+ * using linear O(N) non-backtracking HTML scanning, and pushes incremental batches
  * to the async DeployMe ingestion endpoint (/api/internal/jobs/ingest -> 202).
  *
  * 100% Free - Eliminates the need for paid RapidAPI JSearch or Firecrawl scrapers.
@@ -29,8 +29,8 @@ var CONFIG = {
   MAX_THREADS: 15,
   BATCH_SIZE: 25,
   MAX_EXECUTION_MS: 240000, // 4-minute hard guard (well below Google's 6-minute limit)
-  MAX_ANCHOR_TEXT_CHARS: 500,
-  MAX_ANCHORS_PER_EMAIL: 500,
+  MAX_ANCHOR_TEXT_CHARS: 4000,
+  MAX_ANCHORS_PER_EMAIL: 2000,
   REQUEST_TIMEOUT_MS: 30000,
   PAYWALLED_DOMAINS: [
     'lensa.com',
@@ -99,13 +99,28 @@ function ingestLinkedInAlerts() {
       try {
         var message = messages[m];
         var fromHeader = (message.getFrom() || '').toLowerCase();
-        var htmlBody = message.getBody();
+        var subject = typeof message.getSubject === 'function' ? message.getSubject() : '';
+        var htmlBody = message.getBody() || '';
         var messageDate = message.getDate();
 
         var parsedJobs =
           fromHeader.indexOf('googlealerts-noreply@google.com') !== -1
             ? extractGoogleAlertsFromHtml(htmlBody, messageDate)
             : extractJobsFromHtml(htmlBody, messageDate);
+
+        Logger.log(
+          '[DeployMe] Thread #' +
+            i +
+            ' Msg #' +
+            m +
+            ' ("' +
+            subject +
+            '", htmlLen=' +
+            htmlBody.length +
+            ') -> extracted ' +
+            parsedJobs.length +
+            ' job(s).',
+        );
 
         for (var j = 0; j < parsedJobs.length; j++) {
           var job = parsedJobs[j];
@@ -195,48 +210,95 @@ function sendThreadBatches(apiUrl, apiToken, jobs, startTime) {
 }
 
 /**
- * Extracts bounded inner text between the end of an opening <a ...> tag and </a>
- * without catastrophic regex backtracking.
+ * Scans HTML linearly via indexOf for `<a>` tags whose href passes `urlMatcher`,
+ * returning bounded inner HTML without catastrophic regex backtracking or tight length cutoffs.
  */
-function extractBoundedAnchorInnerHtml(html, openingTagEndIndex) {
-  var windowEnd = Math.min(html.length, openingTagEndIndex + CONFIG.MAX_ANCHOR_TEXT_CHARS);
-  var slice = html.substring(openingTagEndIndex, windowEnd);
-  var closeIdx = slice.toLowerCase().indexOf('</a>');
-  if (closeIdx === -1) {
-    return '';
+function findMatchingAnchors(html, urlMatcher) {
+  var results = [];
+  if (!html) return results;
+
+  var lower = html.toLowerCase();
+  var pos = 0;
+  var scanned = 0;
+
+  while (pos < html.length && scanned < CONFIG.MAX_ANCHORS_PER_EMAIL) {
+    var tagStart = lower.indexOf('<a', pos);
+    if (tagStart === -1) break;
+
+    var nextChar = lower.charAt(tagStart + 2);
+    if (
+      nextChar &&
+      nextChar !== ' ' &&
+      nextChar !== '\t' &&
+      nextChar !== '\n' &&
+      nextChar !== '\r' &&
+      nextChar !== '>'
+    ) {
+      pos = tagStart + 2;
+      continue;
+    }
+
+    var tagEnd = html.indexOf('>', tagStart + 2);
+    if (tagEnd === -1) break;
+    scanned++;
+
+    if (tagEnd - tagStart <= 8000) {
+      var openTag = html.substring(tagStart, tagEnd + 1);
+      var hrefMatch = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(openTag);
+      var rawHref = hrefMatch ? hrefMatch[1] || hrefMatch[2] || '' : '';
+
+      if (rawHref && urlMatcher(rawHref)) {
+        var closeWindowEnd = Math.min(html.length, tagEnd + 1 + CONFIG.MAX_ANCHOR_TEXT_CHARS);
+        var closeIdx = lower.indexOf('</a>', tagEnd + 1);
+        var innerHtml =
+          closeIdx !== -1 && closeIdx <= closeWindowEnd ? html.substring(tagEnd + 1, closeIdx) : '';
+        results.push({
+          href: rawHref,
+          index: tagStart,
+          innerHtml: innerHtml,
+        });
+      }
+    }
+
+    pos = tagEnd + 1;
   }
-  return slice.substring(0, closeIdx);
+
+  return results;
 }
 
 /**
- * Extracts job items from LinkedIn Job Alert HTML email body using bounded non-backtracking matching.
+ * Extracts job items from LinkedIn Job Alert HTML email body using linear non-backtracking scanning.
  */
 function extractJobsFromHtml(html, messageDate) {
   var jobs = [];
   if (!html) return jobs;
 
-  var openTagRegex =
-    /<a\b[^>]{1,600}href=["'](https?:\/\/[^"']{1,500}(?:linkedin\.com\/(?:comm\/)?jobs\/view\/|currentJobId=)(\d+)[^"']{0,500})["'][^>]{0,300}>/gi;
+  var linkedinJobIdRegex =
+    /^https?:\/\/[^\s"'<>]*(?:linkedin\.com\/(?:comm\/)?jobs\/view\/|currentJobId=)(\d+)/i;
 
-  var match;
+  var anchors = findMatchingAnchors(html, function (href) {
+    return linkedinJobIdRegex.test(href);
+  });
+
   var jobMap = {};
-  var matchesSeen = 0;
 
-  while ((match = openTagRegex.exec(html)) !== null && matchesSeen < CONFIG.MAX_ANCHORS_PER_EMAIL) {
-    matchesSeen++;
-    var jobId = match[2];
+  for (var i = 0; i < anchors.length; i++) {
+    var anchor = anchors[i];
+    var idMatch = linkedinJobIdRegex.exec(anchor.href);
+    if (!idMatch) continue;
+
+    var jobId = idMatch[1];
     var cleanUrl = 'https://www.linkedin.com/jobs/view/' + jobId;
     if (jobMap[cleanUrl]) {
       continue;
     }
 
-    var anchorInner = extractBoundedAnchorInnerHtml(html, openTagRegex.lastIndex);
-    var title = cleanHtmlText(anchorInner);
+    var title = cleanHtmlText(anchor.innerHtml);
     if (!title || title.length < 3 || isGenericText(title)) {
       continue;
     }
 
-    var surroundingContext = extractSurroundingContext(html, match.index, 1200);
+    var surroundingContext = extractSurroundingContext(html, anchor.index, 1200);
     var metadata = extractCompanyAndLocation(surroundingContext, title);
 
     jobMap[cleanUrl] = {
@@ -263,24 +325,24 @@ function extractJobsFromHtml(html, messageDate) {
 
 /**
  * Extracts Internship + Remote opportunities from Google Alerts HTML emails
- * using bounded non-backtracking matching and unwrapping Google redirect links.
+ * using linear non-backtracking scanning and unwrapping Google redirect links.
  */
 function extractGoogleAlertsFromHtml(html, messageDate) {
   var jobs = [];
   if (!html) return jobs;
 
-  var openTagRegex =
-    /<a\b[^>]{1,600}href=["'](https?:\/\/(?:www\.)?google\.com\/url\?[^"']{1,700})["'][^>]{0,300}>/gi;
-  var match;
-  var seen = {};
-  var matchesSeen = 0;
+  var googleAlertRegex = /^https?:\/\/(?:www\.)?google\.com\/url\?/i;
+  var anchors = findMatchingAnchors(html, function (href) {
+    return googleAlertRegex.test(href);
+  });
 
-  while ((match = openTagRegex.exec(html)) !== null && matchesSeen < CONFIG.MAX_ANCHORS_PER_EMAIL) {
-    matchesSeen++;
-    var rawRedirect = match[1].replace(/&amp;/g, '&');
+  var seen = {};
+
+  for (var i = 0; i < anchors.length; i++) {
+    var anchor = anchors[i];
+    var rawRedirect = anchor.href.replace(/&amp;/g, '&');
     var targetUrl = unwrapGoogleAlertUrl(rawRedirect);
-    var anchorInner = extractBoundedAnchorInnerHtml(html, openTagRegex.lastIndex);
-    var title = cleanHtmlText(anchorInner);
+    var title = cleanHtmlText(anchor.innerHtml);
 
     if (!targetUrl || !title || title.length < 4 || isGenericText(title)) {
       continue;
@@ -390,7 +452,7 @@ function cleanHtmlText(htmlSnippet) {
   if (!htmlSnippet) return '';
   var withoutBlocks = stripTagBlockLinear(stripTagBlockLinear(htmlSnippet, 'style'), 'script');
   return withoutBlocks
-    .replace(/<[^>]{0,400}>/g, ' ')
+    .replace(/<[^>]{0,1000}>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&quot;/gi, '"')

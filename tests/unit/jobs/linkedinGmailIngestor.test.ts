@@ -149,7 +149,21 @@ describe('TASK-63: LinkedIn & Google Alerts Apps Script Hardening', () => {
     expect(unreachedThread.getMessages).not.toHaveBeenCalled();
 
     // Verify bounded HTML extraction safely handles unclosed/oversized anchor tags
-    const malformedHtml = `<a href="https://www.linkedin.com/jobs/view/999888">Broken Anchor ${'x'.repeat(1500)}`;
+    const malformedHtml = `<a href="https://www.linkedin.com/jobs/view/999888">Broken Anchor ${'x'.repeat(5000)}`;
     expect(sandbox.extractJobsFromHtml(malformedHtml, new Date())).toEqual([]);
+
+    // Verify long LinkedIn tracking URLs (> 700 chars), long inline style attributes (> 700 chars),
+    // and nested HTML inside <a>...</a> (> 700 chars) are extracted cleanly
+    const longTracking = 'trackingId=' + 'A'.repeat(800);
+    const longStyle = 'color:#0a66c2;' + 'margin:0;'.repeat(90);
+    const longNestedHtml =
+      '<span style="' + 'font-weight:bold;'.repeat(50) + '">Staff Backend Engineer</span>';
+    const realisticLinkedInHtml = `<a style="${longStyle}" href="https://www.linkedin.com/comm/jobs/view/4499887766/?${longTracking}">${longNestedHtml}</a>`;
+    const extracted = sandbox.extractJobsFromHtml(realisticLinkedInHtml, new Date());
+    expect(extracted).toHaveLength(1);
+    expect(extracted[0]).toMatchObject({
+      title: 'Staff Backend Engineer',
+      url: 'https://www.linkedin.com/jobs/view/4499887766',
+    });
   });
 });
