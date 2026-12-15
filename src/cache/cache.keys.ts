@@ -21,4 +21,8 @@ export const cacheKeys = {
   linkLiveness: (hash: string) => `link:liveness:${hash}`,
 
   jobEnrichment: (hash: string) => `job:enrichment:${hash}`,
+
+  enrichmentQueueList: () => 'jobs:enrichment:queue',
+
+  enrichmentQueueSet: () => 'jobs:enrichment:queued',
 };

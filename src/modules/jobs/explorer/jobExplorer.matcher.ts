@@ -117,6 +117,9 @@ export function filterAndScoreExplorerCandidates(
     if (job.status && job.status !== 'ACTIVE') {
       return false;
     }
+    if (job.analysisStatus && job.analysisStatus !== 'READY') {
+      return false;
+    }
     const jobDate = job.publishedAt ?? job.scrapedAt;
     if (jobDate && jobDate.getTime() < cutoffDate.getTime()) {
       return false;

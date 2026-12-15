@@ -1,4 +1,10 @@
-import type { PrismaClient, Prisma, Job as PrismaJobRecord, JobStatus } from '@prisma/client';
+import type {
+  PrismaClient,
+  Prisma,
+  Job as PrismaJobRecord,
+  JobStatus,
+  JobAnalysisStatus,
+} from '@prisma/client';
 import ms from 'ms';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.service.js';
 import type {
@@ -8,6 +14,9 @@ import type {
   JobFilter,
   ExplorerJobQuery,
   UpsertResult,
+  ExistingDeduplicationMatch,
+  JobEnrichmentCompletionInput,
+  AnalysisQueueMetrics,
 } from './job.repository.interface.js';
 import { ARAB_COUNTRY_CODES, ARAB_SOURCES } from '../../matching/hardFilter.engine.js';
 import {
@@ -37,6 +46,7 @@ const EXPLORER_JOB_SELECT = {
   scrapedAt: true,
   lastSeenAt: true,
   status: true,
+  analysisStatus: true,
 } satisfies Prisma.JobSelect;
 
 type ProjectedExplorerJobRow = Prisma.JobGetPayload<{ select: typeof EXPLORER_JOB_SELECT }>;
@@ -99,6 +109,16 @@ export class PrismaJobRepository implements IJobRepository {
             scrapedAt: jobData.scrapedAt ?? now,
             lastSeenAt: jobData.lastSeenAt ?? now,
             status: jobData.status ?? 'ACTIVE',
+            ...(jobData.analysisStatus !== undefined
+              ? { analysisStatus: jobData.analysisStatus }
+              : {}),
+            ...(jobData.analysisAttempts !== undefined
+              ? { analysisAttempts: jobData.analysisAttempts }
+              : {}),
+            ...(jobData.lastAnalysisError !== undefined
+              ? { lastAnalysisError: jobData.lastAnalysisError }
+              : {}),
+            ...(jobData.enrichedAt !== undefined ? { enrichedAt: jobData.enrichedAt } : {}),
           },
         });
         return { record: created, isNew: true };
@@ -106,12 +126,18 @@ export class PrismaJobRepository implements IJobRepository {
 
       // Merge data preserving richer non-null fields with intelligent precedence (TASK-28.3)
       const isCrossSourceDuplicate = existing.deduplicationKey !== jobData.deduplicationKey;
+      const preserveEnrichedDescription =
+        existing.analysisStatus === 'READY' &&
+        Boolean(existing.enrichedAt) &&
+        existing.description.length > (jobData.description || '').length;
 
-      const mergedDescription = isCrossSourceDuplicate
-        ? mergeDescription(jobData.description, existing.description)
-        : jobData.description && jobData.description.trim().length > 0
-          ? jobData.description
-          : existing.description;
+      const mergedDescription = preserveEnrichedDescription
+        ? existing.description
+        : isCrossSourceDuplicate
+          ? mergeDescription(jobData.description, existing.description)
+          : jobData.description && jobData.description.trim().length > 0
+            ? jobData.description
+            : existing.description;
 
       const mergedSkills = mergeSkills(existing.skills, jobData.skills);
 
@@ -231,6 +257,7 @@ export class PrismaJobRepository implements IJobRepository {
     const records = await this.db.job.findMany({
       where: {
         status: 'ACTIVE',
+        analysisStatus: 'READY',
         OR: [
           { primarySpecialization: { in: specializations } },
           { secondarySpecialization: { in: specializations } },
@@ -274,6 +301,10 @@ export class PrismaJobRepository implements IJobRepository {
       where.workType = filter.workType;
     }
 
+    if (filter?.analysisStatus) {
+      where.analysisStatus = filter.analysisStatus;
+    }
+
     if (filter?.publishedSince) {
       where.publishedAt = {
         gte: filter.publishedSince,
@@ -303,6 +334,7 @@ export class PrismaJobRepository implements IJobRepository {
     const whereConditions: Prisma.JobWhereInput[] = [
       {
         status: 'ACTIVE',
+        analysisStatus: 'READY',
         title: { notIn: excludedTitles },
         OR: [
           { primarySpecialization: { in: query.specializations } },
@@ -426,6 +458,166 @@ export class PrismaJobRepository implements IJobRepository {
     return this.mapToEntity(updated);
   }
 
+  public async findExistingByKeys(
+    deduplicationKeys: string[],
+    semanticKeys: string[],
+  ): Promise<ExistingDeduplicationMatch[]> {
+    const cleanDedupKeys = deduplicationKeys.filter(Boolean);
+    const cleanSemanticKeys = semanticKeys.filter(Boolean);
+    if (cleanDedupKeys.length === 0 && cleanSemanticKeys.length === 0) {
+      return [];
+    }
+
+    const orClauses: Prisma.JobWhereInput[] = [];
+    if (cleanDedupKeys.length > 0) {
+      orClauses.push({ deduplicationKey: { in: cleanDedupKeys } });
+    }
+    if (cleanSemanticKeys.length > 0) {
+      orClauses.push({ semanticKey: { in: cleanSemanticKeys }, status: 'ACTIVE' });
+    }
+
+    return this.db.job.findMany({
+      where: { OR: orClauses },
+      select: {
+        id: true,
+        deduplicationKey: true,
+        semanticKey: true,
+        analysisStatus: true,
+        status: true,
+        primarySpecialization: true,
+        secondarySpecialization: true,
+        remoteScope: true,
+        country: true,
+        experienceLevel: true,
+        workType: true,
+        enrichedAt: true,
+      },
+    });
+  }
+
+  public async claimPendingJobsForEnrichment(
+    limit: number,
+    options?: { jobIds?: string[]; excludeJobIds?: string[]; maxAttempts?: number },
+  ): Promise<JobEntity[]> {
+    return this.db.$transaction(async (tx) => {
+      const idFilter: Prisma.StringFilter | undefined =
+        options?.jobIds && options.jobIds.length > 0
+          ? {
+              in: options.jobIds,
+              ...(options.excludeJobIds && options.excludeJobIds.length > 0
+                ? { notIn: options.excludeJobIds }
+                : {}),
+            }
+          : options?.excludeJobIds && options.excludeJobIds.length > 0
+            ? { notIn: options.excludeJobIds }
+            : undefined;
+
+      const candidates = await tx.job.findMany({
+        where: {
+          status: 'ACTIVE',
+          analysisStatus: 'PENDING',
+          ...(idFilter ? { id: idFilter } : {}),
+          ...(options?.maxAttempts !== undefined
+            ? { analysisAttempts: { lt: options.maxAttempts } }
+            : {}),
+        },
+        orderBy: { createdAt: 'asc' },
+        take: limit,
+      });
+
+      const claimed: PrismaJobRecord[] = [];
+      for (const candidate of candidates) {
+        const res = await tx.job.updateMany({
+          where: { id: candidate.id, analysisStatus: 'PENDING' },
+          data: { analysisStatus: 'PROCESSING' },
+        });
+        if (res.count === 1) {
+          claimed.push({ ...candidate, analysisStatus: 'PROCESSING' });
+        }
+      }
+
+      return claimed.map((row) => this.mapToEntity(row));
+    });
+  }
+
+  public async markJobAnalysisReady(
+    id: string,
+    update: JobEnrichmentCompletionInput,
+  ): Promise<JobEntity> {
+    const updated = await this.db.job.update({
+      where: { id },
+      data: {
+        description: update.description,
+        primarySpecialization: update.primarySpecialization,
+        secondarySpecialization: update.secondarySpecialization,
+        remoteScope: update.remoteScope,
+        country: update.country,
+        experienceLevel: update.experienceLevel,
+        workType: update.workType,
+        analysisStatus: 'READY',
+        lastAnalysisError: null,
+        enrichedAt: update.enrichedAt ?? new Date(),
+      },
+    });
+
+    return this.mapToEntity(updated);
+  }
+
+  public async markJobAnalysisRetryOrFailed(
+    id: string,
+    errorMessage: string,
+    maxAttempts: number,
+    options?: { markClosed?: boolean },
+  ): Promise<JobEntity> {
+    const updated = await this.db.$transaction(async (tx) => {
+      const incremented = await tx.job.update({
+        where: { id },
+        data: {
+          analysisAttempts: { increment: 1 },
+          lastAnalysisError: errorMessage,
+        },
+      });
+
+      const shouldFail =
+        Boolean(options?.markClosed) || incremented.analysisAttempts >= maxAttempts;
+      const nextAnalysisStatus: JobAnalysisStatus = shouldFail ? 'FAILED' : 'PENDING';
+
+      return tx.job.update({
+        where: { id },
+        data: {
+          analysisStatus: nextAnalysisStatus,
+          ...(options?.markClosed ? { status: 'CLOSED' } : {}),
+        },
+      });
+    });
+
+    return this.mapToEntity(updated);
+  }
+
+  public async getAnalysisQueueMetrics(): Promise<AnalysisQueueMetrics> {
+    const grouped = await this.db.job.groupBy({
+      by: ['analysisStatus'],
+      _count: { _all: true },
+    });
+
+    const metrics: AnalysisQueueMetrics = {
+      pending: 0,
+      processing: 0,
+      ready: 0,
+      failed: 0,
+    };
+
+    for (const row of grouped) {
+      const count = row._count._all;
+      if (row.analysisStatus === 'PENDING') metrics.pending = count;
+      else if (row.analysisStatus === 'PROCESSING') metrics.processing = count;
+      else if (row.analysisStatus === 'READY') metrics.ready = count;
+      else if (row.analysisStatus === 'FAILED') metrics.failed = count;
+    }
+
+    return metrics;
+  }
+
   private mapProjectedRowToEntity(row: ProjectedExplorerJobRow): JobEntity {
     return {
       id: row.id,
@@ -452,6 +644,7 @@ export class PrismaJobRepository implements IJobRepository {
       scrapedAt: row.scrapedAt,
       lastSeenAt: row.lastSeenAt,
       status: row.status,
+      analysisStatus: row.analysisStatus,
     };
   }
 
@@ -481,6 +674,11 @@ export class PrismaJobRepository implements IJobRepository {
       scrapedAt: row.scrapedAt,
       lastSeenAt: row.lastSeenAt,
       status: row.status,
+      analysisStatus: row.analysisStatus,
+      analysisAttempts: row.analysisAttempts,
+      lastAnalysisError: row.lastAnalysisError,
+      enrichedAt: row.enrichedAt,
+      createdAt: row.createdAt,
     };
   }
 }
