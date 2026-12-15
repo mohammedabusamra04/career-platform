@@ -32,11 +32,11 @@ export interface PruningOptions {
   verifyAggregatorLinks?: boolean;
 }
 export interface PruningStats {
-lastRunAt: string | null;
-lastExpiredJobsDeleted: number;
-lastClosedJobsDeleted: number;
-lastTotalDeleted: number;
-totalExpiredDeletedSinceBoot: number;
+  lastRunAt: string | null;
+  lastExpiredJobsDeleted: number;
+  lastClosedJobsDeleted: number;
+  lastTotalDeleted: number;
+  totalExpiredDeletedSinceBoot: number;
 }
 
 const pruningStats: PruningStats = {

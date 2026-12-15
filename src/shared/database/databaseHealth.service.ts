@@ -1,11 +1,13 @@
 import {
   prisma as defaultPrisma,
+  getDbLatencyStats,
+  type DbLatencyStats,
   type PrismaService,
   type DatabaseHealthSnapshot,
   type DatabasePoolMetrics,
 } from './prisma.service.js';
 
-export type { DatabaseHealthSnapshot, DatabasePoolMetrics };
+export type { DatabaseHealthSnapshot, DatabasePoolMetrics, DbLatencyStats };
 
 export interface IDatabaseHealthChecker {
   connect(): Promise<void>;
@@ -13,6 +15,7 @@ export interface IDatabaseHealthChecker {
   ping(): Promise<boolean>;
   getPoolMetrics(): Promise<DatabasePoolMetrics>;
   getHealthSnapshot(): DatabaseHealthSnapshot;
+  getLatencyStats?(): DbLatencyStats;
   setHealthSnapshot(snapshot: {
     status: 'connected' | 'disconnected';
     pool?: DatabasePoolMetrics;
@@ -79,6 +82,17 @@ export class DatabaseHealthService implements IDatabaseHealthChecker {
     if (typeof this.db.setHealthSnapshot === 'function') {
       this.db.setHealthSnapshot(snapshot);
     }
+  }
+
+  public getLatencyStats(): DbLatencyStats {
+    try {
+      if (typeof getDbLatencyStats === 'function') {
+        return getDbLatencyStats();
+      }
+    } catch {
+      // Partial test mocks of prisma.service.js may omit getDbLatencyStats
+    }
+    return { totalQueries: 0, slowQueriesOver100ms: 0, avgMs: 0, p95Ms: 0, maxMs: 0 };
   }
 }
 

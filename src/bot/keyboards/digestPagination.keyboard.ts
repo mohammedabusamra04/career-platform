@@ -20,7 +20,7 @@ export interface DigestPaginationKeyboardOptions {
 export function buildDigestFeedbackKeyboard(
   _jobs: Array<DigestJobFeedbackItem | string>,
 ): InlineKeyboard {
-   return new InlineKeyboard();
+  return new InlineKeyboard();
 }
 
 /**

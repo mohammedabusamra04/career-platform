@@ -30,25 +30,20 @@ export class ForasnaJobSource extends BaseJobSource {
       return this.collectForasnaPages(query, true, 30, 2);
     }
 
-   if (query?.jobTitle?.trim()) {
-     return this.collectForasnaPages(query, false, DEFAULT_MAX_JOBS_PER_SOURCE, 2);
-   }
+    if (query?.jobTitle?.trim()) {
+      return this.collectForasnaPages(query, false, DEFAULT_MAX_JOBS_PER_SOURCE, 2);
+    }
     const [jobsResult, internResult] = await Promise.allSettled([
+      this.collectForasnaPages(query, false, 50, 1),
       this.collectForasnaPages(
-        query,
-      false,
-        50,
+        { ...query, jobTitle: 'تدريب', experienceLevel: ExperienceLevel.INTERN },
+        true,
+        25,
         1,
-        ),      
-         this.collectForasnaPages(
-           { ...query, jobTitle: 'تدريب', experienceLevel: ExperienceLevel.INTERN },
-      true,
-      25,
-          1,
-        ),
-      ]);
-      const jobs = jobsResult.status === 'fulfilled' ? jobsResult.value : [];
-      const internJobs = internResult.status === 'fulfilled' ? internResult.value : [];
+      ),
+    ]);
+    const jobs = jobsResult.status === 'fulfilled' ? jobsResult.value : [];
+    const internJobs = internResult.status === 'fulfilled' ? internResult.value : [];
     return mergeUniqueJobsByUrl(jobs, internJobs);
   }
 

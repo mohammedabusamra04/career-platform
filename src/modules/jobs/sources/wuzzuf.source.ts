@@ -34,15 +34,15 @@ export class WuzzufJobSource extends BaseJobSource {
     const [mainResult, internResult] = await Promise.allSettled([
       this.collectSearchPages(query, false, 40, 2),
       this.collectSearchPages(
-      { ...query, jobTitle: 'internship', experienceLevel: ExperienceLevel.INTERN },
-      true,
-       20,
-       1,
-       ),
-      ]);
-     const jobs = mainResult.status === 'fulfilled' ? mainResult.value : [];
-     const internJobs = internResult.status === 'fulfilled' ? internResult.value : [];
-     return mergeUniqueJobsByUrl(jobs, internJobs);
+        { ...query, jobTitle: 'internship', experienceLevel: ExperienceLevel.INTERN },
+        true,
+        20,
+        1,
+      ),
+    ]);
+    const jobs = mainResult.status === 'fulfilled' ? mainResult.value : [];
+    const internJobs = internResult.status === 'fulfilled' ? internResult.value : [];
+    return mergeUniqueJobsByUrl(jobs, internJobs);
   }
 
   private collectSearchPages(

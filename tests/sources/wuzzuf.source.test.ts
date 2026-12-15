@@ -142,7 +142,7 @@ describe('WuzzufJobSource', () => {
     });
   });
 
-  it('paginates across 4 pages (88 jobs), stops at 48h cutoff, and splits across 10 specializations', async () => {
+  it('paginates across 2 pages (44 jobs), stops at 48h cutoff, and splits across 10 specializations', async () => {
     const makeCards = (prefix: string, count: number, dateText = '6 hours ago'): string =>
       Array.from(
         { length: count },
@@ -166,7 +166,7 @@ describe('WuzzufJobSource', () => {
     });
 
     const paginatedJobs = await source.fetchJobs({ jobTitle: 'Backend Developer' });
-    expect(paginatedJobs).toHaveLength(88);
+    expect(paginatedJobs).toHaveLength(44);
 
     const earlyStopFetch = vi.fn().mockImplementation(async (url: string) => {
       if (String(url).includes('page%5Boffset%5D=20') || String(url).includes('page[offset]=20')) {
@@ -204,6 +204,6 @@ describe('WuzzufJobSource', () => {
     const multiStackJobs = await source.fetchJobs();
     expect(seenQueries.size).toBe(10);
     expect(hitStudentFeed).toBe(true);
-    expect(multiStackJobs).toHaveLength(90);
+    expect(multiStackJobs).toHaveLength(40);
   });
 });

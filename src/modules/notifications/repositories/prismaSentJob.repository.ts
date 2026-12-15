@@ -5,6 +5,7 @@ import type {
   SentJobEntity,
   DeliveryRecordInput,
   FeedbackStats,
+  LikedJobSignal,
 } from './sentJob.repository.interface.js';
 
 export type SupportedLocale = 'ar' | 'en';
@@ -188,6 +189,23 @@ export class PrismaSentJobRepository implements ISentJobRepository {
       none,
       totalSent: records.length,
     };
+  }
+
+  public async findRecentLikedJobSignals(
+    userId: string,
+    limit: number = 25,
+  ): Promise<LikedJobSignal[]> {
+    const rows = await this.db.sentJob.findMany({
+      where: { userId, feedback: 'LIKE' },
+      orderBy: { sentAt: 'desc' },
+      take: limit,
+      select: { job: { select: { skills: true, workType: true } } },
+    });
+
+    return rows.map((row) => ({
+      skills: row.job.skills ?? [],
+      workType: row.job.workType ?? null,
+    }));
   }
 
   private mapToEntity(row: PrismaSentJobRecord): SentJobEntity {

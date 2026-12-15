@@ -11,7 +11,6 @@ import logger from './shared/utils/logger.js';
 import * as services from './config/services.js';
 import { getLastPruningStats } from './shared/database/pruning.service.js';
 import { getAiClassificationStats } from './modules/jobs/classifier/geminiAmbiguity.resolver.js';
-import { PrismaService, getDbLatencyStats } from './shared/database/prisma.service.js';
 const app = express();
 
 app.use(express.json());
@@ -297,6 +296,39 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
     );
   }
 
+  let dbLatency = { totalQueries: 0, slowQueriesOver100ms: 0, avgMs: 0, p95Ms: 0, maxMs: 0 };
+  try {
+    if (typeof dbHealthAdapter?.getLatencyStats === 'function') {
+      dbLatency = dbHealthAdapter.getLatencyStats();
+    }
+  } catch (err: unknown) {
+    logger.warn(
+      `[HealthCheck] Failed retrieving DB latency stats: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  let pruning: ReturnType<typeof getLastPruningStats> | null = null;
+  try {
+    if (typeof getLastPruningStats === 'function') {
+      pruning = getLastPruningStats();
+    }
+  } catch (err: unknown) {
+    logger.warn(
+      `[HealthCheck] Failed retrieving pruning stats: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  let aiClassification: ReturnType<typeof getAiClassificationStats> | null = null;
+  try {
+    if (typeof getAiClassificationStats === 'function') {
+      aiClassification = getAiClassificationStats();
+    }
+  } catch (err: unknown) {
+    logger.warn(
+      `[HealthCheck] Failed retrieving AI classification stats: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
   return {
     ...buildHealthTelemetry({
       database: {
@@ -307,20 +339,16 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
       subscribers: subscribersSummary,
       enrichmentQueue,
     }),
-    pruning: getLastPruningStats(),
-    dbLatency: getDbLatencyStats(),
-    aiClassification: getAiClassificationStats(),
+    pruning,
+    dbLatency,
+    aiClassification,
   };
 }
 app.get('/go/:jobId', async (req, res) => {
   try {
     const { jobId } = req.params;
     const userId = typeof req.query.u === 'string' ? req.query.u.trim() : '';
-    const prisma = PrismaService.getInstance();
-    const job = await prisma.job.findUnique({
-      where: { id: jobId },
-      select: { applicationUrl: true, url: true },
-    });
+    const job = await services.prismaJobRepository.findById(jobId);
     const target = (job?.applicationUrl || job?.url || '').trim();
     if (!target || !/^https?:\/\//i.test(target)) {
       res.status(404).send('Job link not found');
@@ -330,7 +358,10 @@ app.get('/go/:jobId', async (req, res) => {
       void services.sentJobRepository.recordFeedback(userId, jobId, 'LIKE').catch(() => {});
     }
     res.redirect(302, target);
-  } catch {
+  } catch (err: unknown) {
+    logger.warn(
+      `[RedirectRoute] Failed redirecting job ${req.params.jobId}: ${err instanceof Error ? err.message : String(err)}`,
+    );
     res.status(500).send('Unable to open job link');
   }
 });

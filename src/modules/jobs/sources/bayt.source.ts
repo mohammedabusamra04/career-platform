@@ -25,14 +25,14 @@ export const BAYT_INTERNSHIP_FEED_URLS: readonly string[] = [
 
 export const BAYT_TECH_CATEGORY_URLS: readonly string[] = [
   'https://www.bayt.com/en/international/jobs/software-engineer-jobs/',
-'https://www.bayt.com/en/international/jobs/software-developer-remote-jobs/',
-'https://www.bayt.com/en/international/jobs/devops-jobs/',
-'https://www.bayt.com/en/international/jobs/ui-ux-jobs/',
-'https://www.bayt.com/en/international/jobs/qa-engineer-jobs/',
-'https://www.bayt.com/en/international/jobs/cyber-security-jobs/',
-'https://www.bayt.com/en/international/jobs/data-engineer-jobs/',
-'https://www.bayt.com/en/international/jobs/data-analyst-jobs/',
-'https://www.bayt.com/en/international/jobs/artificial-intelligence-data-science-jobs/',
+  'https://www.bayt.com/en/international/jobs/software-developer-remote-jobs/',
+  'https://www.bayt.com/en/international/jobs/devops-jobs/',
+  'https://www.bayt.com/en/international/jobs/ui-ux-jobs/',
+  'https://www.bayt.com/en/international/jobs/qa-engineer-jobs/',
+  'https://www.bayt.com/en/international/jobs/cyber-security-jobs/',
+  'https://www.bayt.com/en/international/jobs/data-engineer-jobs/',
+  'https://www.bayt.com/en/international/jobs/data-analyst-jobs/',
+  'https://www.bayt.com/en/international/jobs/artificial-intelligence-data-science-jobs/',
 ];
 
 /**
@@ -51,8 +51,8 @@ export class BaytJobSource extends BaseJobSource {
       return this.fetchInternshipFeeds(query);
     }
 
-   const primaryJobs: Job[] = [];
-const seenUrls = new Set<string>();
+    const primaryJobs: Job[] = [];
+    const seenUrls = new Set<string>();
 
     const categoryResults = await Promise.allSettled(
       BAYT_TECH_CATEGORY_URLS.map((categoryUrl) =>
@@ -77,7 +77,7 @@ const seenUrls = new Set<string>();
           primaryJobs.push(job);
         }
       }
-      }  
+    }
 
     if (!isBackgroundCycle) {
       return primaryJobs;

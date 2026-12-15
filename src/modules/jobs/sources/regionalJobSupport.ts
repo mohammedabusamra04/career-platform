@@ -73,9 +73,17 @@ export function buildNormalizedScrapedJob(fields: ScrapedJobFields): Job {
   const rawApplyUrl = (fields.applicationUrl || rawUrl).trim();
   const url = cleanUrl(rawUrl) || rawUrl;
   const applicationUrl = cleanUrl(rawApplyUrl) || rawApplyUrl;
-   const searchable = `${title} ${location} ${description}`;
+  const searchable = `${title} ${location} ${description}`;
   const isRemote = fields.remote ?? REMOTE_HINT_RE.test(searchable);
-  const resolvedWorkType = fields.workType ?? (ONSITE_HINT_RE.test(searchable) && !REMOTE_HINT_RE.test(searchable) ? WorkType.ON_SITE : HYBRID_HINT_RE.test(searchable) ? WorkType.HYBRID : isRemote ? WorkType.REMOTE : WorkType.ON_SITE);
+  const resolvedWorkType =
+    fields.workType ??
+    (ONSITE_HINT_RE.test(searchable) && !REMOTE_HINT_RE.test(searchable)
+      ? WorkType.ON_SITE
+      : HYBRID_HINT_RE.test(searchable)
+        ? WorkType.HYBRID
+        : isRemote
+          ? WorkType.REMOTE
+          : WorkType.ON_SITE);
 
   return {
     title,
@@ -85,7 +93,7 @@ export function buildNormalizedScrapedJob(fields: ScrapedJobFields): Job {
     url,
     location,
     country: fields.country,
-    remote: fields.remote ?? (resolvedWorkType === WorkType.REMOTE),
+    remote: fields.remote ?? resolvedWorkType === WorkType.REMOTE,
     ...(fields.remoteScope ? { remoteScope: fields.remoteScope } : {}),
     workType: resolvedWorkType,
     experienceLevel: ExperienceLevel.UNKNOWN,

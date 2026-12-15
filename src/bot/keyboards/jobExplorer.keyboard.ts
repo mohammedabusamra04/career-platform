@@ -18,10 +18,16 @@ export interface JobExplorerKeyboardOptions {
  */
 export function buildJobExplorerKeyboard(options: JobExplorerKeyboardOptions): InlineKeyboard {
   const keyboard = new InlineKeyboard();
-  const { currentPage, totalPages, sort = 'BEST_MATCH', language = 'ar', jobs: _jobs = [] } = options;
+  const {
+    currentPage,
+    totalPages,
+    sort = 'BEST_MATCH',
+    language = 'ar',
+    jobs: _jobs = [],
+  } = options;
   const isArabic = language === 'ar';
 
-// 2. Sorting Toggle button
+  // 2. Sorting Toggle button
   const nextSort: JobSortOrder = sort === 'BEST_MATCH' ? 'LATEST' : 'BEST_MATCH';
   const sortToggleLabel =
     sort === 'BEST_MATCH'

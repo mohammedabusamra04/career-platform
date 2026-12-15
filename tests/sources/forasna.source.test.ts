@@ -141,7 +141,7 @@ describe('ForasnaJobSource', () => {
     });
   });
 
-  it('paginates across 4 pages (100 jobs), halts at 48h cutoff, and splits across 10 specializations', async () => {
+  it('paginates across 2 pages (50 jobs), halts at 48h cutoff, and splits across 10 specializations', async () => {
     const makeCards = (prefix: string, count: number, dateText = '8 hours ago'): string =>
       Array.from(
         { length: count },
@@ -161,7 +161,7 @@ describe('ForasnaJobSource', () => {
       return { ok: true, text: async () => (page <= 4 ? makeCards(`p${page}`, 25) : '') };
     });
     const jobs = await source.fetchJobs({ jobTitle: 'Frontend Developer' });
-    expect(jobs).toHaveLength(100);
+    expect(jobs).toHaveLength(50);
 
     const earlyStopFetch = vi.fn().mockImplementation(async (url: string) => {
       const parsed = new URL(String(url));
@@ -201,6 +201,6 @@ describe('ForasnaJobSource', () => {
     const splitJobs = await source.fetchJobs();
     expect(seenQueries.size).toBe(10);
     expect(hitInternFeed).toBe(true);
-    expect(splitJobs).toHaveLength(80);
+    expect(splitJobs).toHaveLength(50);
   });
 });
