@@ -2,6 +2,7 @@ import type { Job, JobSearchQuery } from '../job.types.js';
 import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
 import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
+import { extractJobPostingDetails, readCappedResponseHtml } from '../jobDetailEnricher.js';
 import logger from '../../../shared/utils/logger.js';
 
 export interface JoobleJobItem {
@@ -106,15 +107,19 @@ export function isJobAgeFresh(url?: string, maxAgeDays: number = DEFAULT_MAX_AGE
   return true;
 }
 
+export interface LinkActivityCheckResult {
+  active: boolean;
+  html?: string;
+}
+
 /**
- * Checks whether an application URL is active and not an HTTP 404/410 or soft-404 expired page.
- * Network/rate-limit errors or timeouts fail gracefully (returns true) so the pipeline and circuit breaker
- * are not tripped unnecessarily.
+ * Verifies whether an application URL is active (not HTTP 404/410 or soft-404 expired)
+ * and returns the fetched HTML so callers can extract the job description without a duplicate GET.
  */
-export async function isJobLinkActive(
+export async function verifyAndInspectJobLink(
   url: string,
   timeoutMs: number = DEFAULT_LINK_TIMEOUT_MS,
-): Promise<boolean> {
+): Promise<LinkActivityCheckResult> {
   try {
     const response = await fetch(url, {
       method: 'GET',
@@ -129,32 +134,45 @@ export async function isJobLinkActive(
 
     if (response.status === 404 || response.status === 410) {
       logger.info(`[JoobleJobSource] Filtering dead link (HTTP ${response.status}): ${url}`);
-      return false;
+      return { active: false };
     }
 
     if (!response.ok) {
       logger.debug(
         `[JoobleJobSource] Non-fatal HTTP status ${response.status} when verifying ${url}`,
       );
-      return true;
+      return { active: true };
     }
 
-    const html = typeof response.text === 'function' ? await response.text() : '';
+    const html = await readCappedResponseHtml(response);
     const lowerHtml = html.toLowerCase();
 
     for (const phrase of EXPIRED_JOB_PHRASES) {
       if (lowerHtml.includes(phrase)) {
         logger.info(`[JoobleJobSource] Filtering soft-404 expired job ("${phrase}"): ${url}`);
-        return false;
+        return { active: false };
       }
     }
 
-    return true;
+    return { active: true, html };
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     logger.debug(`[JoobleJobSource] Link check failed gracefully for ${url}: ${message}`);
-    return true;
+    return { active: true };
   }
+}
+
+/**
+ * Checks whether an application URL is active and not an HTTP 404/410 or soft-404 expired page.
+ * Network/rate-limit errors or timeouts fail gracefully (returns true) so the pipeline and circuit breaker
+ * are not tripped unnecessarily.
+ */
+export async function isJobLinkActive(
+  url: string,
+  timeoutMs: number = DEFAULT_LINK_TIMEOUT_MS,
+): Promise<boolean> {
+  const result = await verifyAndInspectJobLink(url, timeoutMs);
+  return result.active;
 }
 
 /**
@@ -284,9 +302,22 @@ export class JoobleJobSource extends BaseJobSource {
         return candidateJobs;
       }
 
-      return await filterConcurrent(candidateJobs, this.concurrency, async (job) =>
-        isJobLinkActive(job.applicationUrl, this.linkTimeoutMs),
-      );
+      return await filterConcurrent(candidateJobs, this.concurrency, async (job) => {
+        const result = await verifyAndInspectJobLink(job.applicationUrl, this.linkTimeoutMs);
+        if (!result.active) {
+          return false;
+        }
+        if (result.html) {
+          const details = extractJobPostingDetails(result.html);
+          if (
+            details?.description &&
+            details.description.length > (job.description || '').trim().length
+          ) {
+            job.description = details.description;
+          }
+        }
+        return true;
+      });
     } catch (err: unknown) {
       logger.warn(`[JoobleJobSource] Fetch error: ${(err as Error).message}`);
       return [];
