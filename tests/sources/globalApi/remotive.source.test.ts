@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { RemotiveJobSource } from '../../src/modules/jobs/sources/globalApi/remotive.source.js';
-import { JobSourceType } from '../../src/modules/jobs/job.types.js';
-import { ExperienceLevel, WorkType } from '../../src/shared/types/job.js';
-import { loadSourceJsonFixture } from '../helpers/fixtureLoader.js';
+import { RemotiveJobSource } from '../../../src/modules/jobs/sources/globalApi/remotive.source.js';
+import { JobSourceType } from '../../../src/modules/jobs/job.types.js';
+import { ExperienceLevel, WorkType } from '../../../src/shared/types/job.js';
+import { loadSourceJsonFixture } from '../../helpers/fixtureLoader.js';
 
 describe('RemotiveJobSource (TASK-25.2: Fixture Testing)', () => {
   let source: RemotiveJobSource;

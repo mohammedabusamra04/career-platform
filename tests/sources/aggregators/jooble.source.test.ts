@@ -6,9 +6,9 @@ import {
   isValidSpecificLink,
   isJobLinkActive,
   EXPIRED_JOB_PHRASES,
-} from '../../src/modules/jobs/sources/aggregators/jooble.source.js';
-import { JobSourceType } from '../../src/modules/jobs/job.types.js';
-import { ExperienceLevel, WorkType } from '../../src/shared/types/job.js';
+} from '../../../src/modules/jobs/sources/aggregators/jooble.source.js';
+import { JobSourceType } from '../../../src/modules/jobs/job.types.js';
+import { ExperienceLevel, WorkType } from '../../../src/shared/types/job.js';
 
 describe('JoobleJobSource (Freshness & Link Verification)', () => {
   let source: JoobleJobSource;

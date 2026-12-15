@@ -3,9 +3,9 @@ import ms from 'ms';
 import {
   JobSourceCoordinator,
   DEFAULT_SOURCE_TIMEOUT_MS,
-} from '../../src/modules/jobs/sources/core/jobSourceCoordinator.js';
-import type { JobSource } from '../../src/modules/jobs/sources/core/jobSource.interface.js';
-import { JobSourceType, type Job } from '../../src/modules/jobs/job.types.js';
+} from '../../../src/modules/jobs/sources/core/jobSourceCoordinator.js';
+import type { JobSource } from '../../../src/modules/jobs/sources/core/jobSource.interface.js';
+import { JobSourceType, type Job } from '../../../src/modules/jobs/job.types.js';
 
 describe('JobSourceCoordinator - Standardized Job Source Contract & Error Isolation (TASK-25.1)', () => {
   const dummyJob1: Job = {

@@ -4,7 +4,7 @@ import * as cheerio from 'cheerio';
 import {
   SPECIALIZATION_SEARCH_QUERIES,
   buildSpecializationQueries,
-} from '../../src/modules/jobs/sources/core/specializationSearchQueries.js';
+} from '../../../src/modules/jobs/sources/core/specializationSearchQueries.js';
 import {
   DEFAULT_MAX_AGE_MS,
   DEFAULT_MAX_JOBS_PER_SOURCE,
@@ -13,9 +13,9 @@ import {
   extractHtmlListingDate,
   fetchHtmlPage,
   isListingOlderThan,
-} from '../../src/modules/jobs/sources/core/paginatedSourceCollector.js';
-import { Specialization } from '../../src/shared/types/domain.types.js';
-import logger from '../../src/shared/utils/logger.js';
+} from '../../../src/modules/jobs/sources/core/paginatedSourceCollector.js';
+import { Specialization } from '../../../src/shared/types/domain.types.js';
+import logger from '../../../src/shared/utils/logger.js';
 
 describe('TASK-57: Specialization Search Queries & Paginated Source Collector', () => {
   beforeEach(() => {

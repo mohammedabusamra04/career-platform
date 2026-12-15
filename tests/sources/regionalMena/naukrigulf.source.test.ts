@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NaukrigulfJobSource } from '../../src/modules/jobs/sources/regionalMena/naukrigulf.source.js';
-import { JobSourceType } from '../../src/modules/jobs/job.types.js';
-import { ExperienceLevel, WorkType } from '../../src/shared/types/job.js';
-import { loadSourceFixture } from '../helpers/fixtureLoader.js';
-import logger from '../../src/shared/utils/logger.js';
+import { NaukrigulfJobSource } from '../../../src/modules/jobs/sources/regionalMena/naukrigulf.source.js';
+import { JobSourceType } from '../../../src/modules/jobs/job.types.js';
+import { ExperienceLevel, WorkType } from '../../../src/shared/types/job.js';
+import { loadSourceFixture } from '../../helpers/fixtureLoader.js';
+import logger from '../../../src/shared/utils/logger.js';
 
 describe('NaukrigulfJobSource (TASK-25.2: GCC & Gulf Job Board)', () => {
   let source: NaukrigulfJobSource;

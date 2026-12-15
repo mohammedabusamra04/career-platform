@@ -8,10 +8,10 @@ import {
   calculateExponentialBackoff,
   DEFAULT_FAILURE_THRESHOLD,
   DEFAULT_COOLDOWN_MS,
-} from '../../src/modules/jobs/sources/core/circuitBreaker.js';
-import { JobSourceCoordinator } from '../../src/modules/jobs/sources/core/jobSourceCoordinator.js';
-import type { JobSource } from '../../src/modules/jobs/sources/core/jobSource.interface.js';
-import { JobSourceType, type Job } from '../../src/modules/jobs/job.types.js';
+} from '../../../src/modules/jobs/sources/core/circuitBreaker.js';
+import { JobSourceCoordinator } from '../../../src/modules/jobs/sources/core/jobSourceCoordinator.js';
+import type { JobSource } from '../../../src/modules/jobs/sources/core/jobSource.interface.js';
+import { JobSourceType, type Job } from '../../../src/modules/jobs/job.types.js';
 
 describe('TASK-29.1: Circuit Breaker & Exponential Backoff for Source Outages (#89)', () => {
   const dummyJob: Job = {

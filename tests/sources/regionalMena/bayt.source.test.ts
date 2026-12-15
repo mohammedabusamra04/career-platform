@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { BaytJobSource } from '../../src/modules/jobs/sources/regionalMena/bayt.source.js';
-import { JobSourceType } from '../../src/modules/jobs/job.types.js';
+import { BaytJobSource } from '../../../src/modules/jobs/sources/regionalMena/bayt.source.js';
+import { JobSourceType } from '../../../src/modules/jobs/job.types.js';
 
 describe('BaytJobSource', () => {
   let source: BaytJobSource;

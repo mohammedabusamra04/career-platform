@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { For9aJobSource } from '../../src/modules/jobs/sources/regionalMena/for9a.source.js';
-import { AkhtabootJobSource } from '../../src/modules/jobs/sources/regionalMena/akhtaboot.source.js';
-import { GulfTalentJobSource } from '../../src/modules/jobs/sources/regionalMena/gulftalent.source.js';
-import { JobMatchPalestineJobSource } from '../../src/modules/jobs/sources/regionalMena/jobmatchPalestine.source.js';
-import { JobSourceType } from '../../src/modules/jobs/job.types.js';
-import { ExperienceLevel } from '../../src/shared/types/domain.types.js';
-import { loadSourceFixture } from '../helpers/fixtureLoader.js';
+import { For9aJobSource } from '../../../src/modules/jobs/sources/regionalMena/for9a.source.js';
+import { AkhtabootJobSource } from '../../../src/modules/jobs/sources/regionalMena/akhtaboot.source.js';
+import { GulfTalentJobSource } from '../../../src/modules/jobs/sources/regionalMena/gulftalent.source.js';
+import { JobMatchPalestineJobSource } from '../../../src/modules/jobs/sources/regionalMena/jobmatchPalestine.source.js';
+import { JobSourceType } from '../../../src/modules/jobs/job.types.js';
+import { ExperienceLevel } from '../../../src/shared/types/domain.types.js';
+import { loadSourceFixture } from '../../helpers/fixtureLoader.js';
 
 describe('TASK-59: Free Arab Remote & Regional Job Sources', () => {
   beforeEach(() => {

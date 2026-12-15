@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { MostaqlJobSource } from '../../src/modules/jobs/sources/regionalMena/mostaql.source.js';
-import { JobSourceType } from '../../src/modules/jobs/job.types.js';
-import { ExperienceLevel, WorkType } from '../../src/shared/types/job.js';
-import { loadSourceFixture } from '../helpers/fixtureLoader.js';
+import { MostaqlJobSource } from '../../../src/modules/jobs/sources/regionalMena/mostaql.source.js';
+import { JobSourceType } from '../../../src/modules/jobs/job.types.js';
+import { ExperienceLevel, WorkType } from '../../../src/shared/types/job.js';
+import { loadSourceFixture } from '../../helpers/fixtureLoader.js';
 
 describe('MostaqlJobSource (TASK-25.2: Fixture Testing & Robust Filtering)', () => {
   let source: MostaqlJobSource;

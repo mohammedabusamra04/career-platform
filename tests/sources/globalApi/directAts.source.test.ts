@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { GreenhouseJobSource } from '../../src/modules/jobs/sources/globalApi/greenhouse.source.js';
-import { LeverJobSource } from '../../src/modules/jobs/sources/globalApi/lever.source.js';
-import { JobSourceType } from '../../src/modules/jobs/job.types.js';
-import { ExperienceLevel, WorkType } from '../../src/shared/types/domain.types.js';
-import { loadSourceJsonFixture } from '../helpers/fixtureLoader.js';
+import { GreenhouseJobSource } from '../../../src/modules/jobs/sources/globalApi/greenhouse.source.js';
+import { LeverJobSource } from '../../../src/modules/jobs/sources/globalApi/lever.source.js';
+import { JobSourceType } from '../../../src/modules/jobs/job.types.js';
+import { ExperienceLevel, WorkType } from '../../../src/shared/types/domain.types.js';
+import { loadSourceJsonFixture } from '../../helpers/fixtureLoader.js';
 
 describe('TASK-59: Direct Free ATS Portals (Greenhouse & Lever)', () => {
   beforeEach(() => {

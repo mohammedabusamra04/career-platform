@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ForasnaJobSource } from '../../src/modules/jobs/sources/regionalMena/forasna.source.js';
-import { JobSourceType } from '../../src/modules/jobs/job.types.js';
-import logger from '../../src/shared/utils/logger.js';
+import { ForasnaJobSource } from '../../../src/modules/jobs/sources/regionalMena/forasna.source.js';
+import { JobSourceType } from '../../../src/modules/jobs/job.types.js';
+import logger from '../../../src/shared/utils/logger.js';
 
 describe('ForasnaJobSource', () => {
   let source: ForasnaJobSource;

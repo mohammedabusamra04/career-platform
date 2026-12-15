@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { WuzzufJobSource } from '../../src/modules/jobs/sources/regionalMena/wuzzuf.source.js';
-import { JobSourceType } from '../../src/modules/jobs/job.types.js';
-import { WorkType } from '../../src/shared/types/job.js';
-import logger from '../../src/shared/utils/logger.js';
+import { WuzzufJobSource } from '../../../src/modules/jobs/sources/regionalMena/wuzzuf.source.js';
+import { JobSourceType } from '../../../src/modules/jobs/job.types.js';
+import { WorkType } from '../../../src/shared/types/job.js';
+import logger from '../../../src/shared/utils/logger.js';
 
 describe('WuzzufJobSource', () => {
   let source: WuzzufJobSource;

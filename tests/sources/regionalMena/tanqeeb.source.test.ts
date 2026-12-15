@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { TanqeebJobSource } from '../../src/modules/jobs/sources/regionalMena/tanqeeb.source.js';
-import { JobSourceType } from '../../src/modules/jobs/job.types.js';
-import { ExperienceLevel, WorkType } from '../../src/shared/types/job.js';
-import { loadSourceFixture } from '../helpers/fixtureLoader.js';
+import { TanqeebJobSource } from '../../../src/modules/jobs/sources/regionalMena/tanqeeb.source.js';
+import { JobSourceType } from '../../../src/modules/jobs/job.types.js';
+import { ExperienceLevel, WorkType } from '../../../src/shared/types/job.js';
+import { loadSourceFixture } from '../../helpers/fixtureLoader.js';
 
 describe('TanqeebJobSource (TASK-25.2: Fixture Testing)', () => {
   let source: TanqeebJobSource;
