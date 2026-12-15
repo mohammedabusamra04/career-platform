@@ -1,8 +1,10 @@
 import { Router } from 'express';
+import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import { jobCollectionService } from '../../config/services.js';
 import { requirePipelineAuth } from '../../shared/middleware/auth.middleware.js';
 import { validateBody } from '../../shared/middleware/validation.middleware.js';
+import logger from '../../shared/utils/logger.js';
 
 export const ingestJobItemSchema = z.object({
   title: z.string().min(1, 'Job title is required'),
@@ -25,7 +27,8 @@ const router = Router();
 
 /**
  * POST /api/internal/jobs/ingest
- * Ingest external jobs (e.g. from LinkedIn Gmail alerts via Google Apps Script).
+ * Accepts external jobs (e.g. from LinkedIn/Google Alerts via Google Apps Script),
+ * immediately responds 202 Accepted, and processes ingestion asynchronously.
  * Protected by requirePipelineAuth (PIPELINE_API_SECRET / API_BEARER_TOKEN).
  */
 router.post(
@@ -33,19 +36,43 @@ router.post(
   requirePipelineAuth,
   validateBody(jobIngestPayloadSchema),
   (req, res, next): void => {
-    void (async () => {
-      try {
-        const payload = req.body as JobIngestPayload;
-        const result = await jobCollectionService.ingestJobs(payload.jobs);
+    try {
+      const payload = req.body as JobIngestPayload;
+      const jobCount = payload.jobs.length;
 
-        res.success({
-          message: 'Jobs processed and ingested successfully',
-          data: result,
-        });
-      } catch (error: unknown) {
-        next(error);
+      try {
+        void Promise.resolve(jobCollectionService.ingestJobs(payload.jobs)).catch(
+          (error: unknown) => {
+            logger.error(
+              `[JobIngestRoute] ${JSON.stringify({
+                event: 'async_ingest_failed',
+                count: jobCount,
+                error: error instanceof Error ? error.message : String(error),
+              })}`,
+            );
+          },
+        );
+      } catch (dispatchError: unknown) {
+        logger.error(
+          `[JobIngestRoute] ${JSON.stringify({
+            event: 'async_ingest_dispatch_failed',
+            count: jobCount,
+            error: dispatchError instanceof Error ? dispatchError.message : String(dispatchError),
+          })}`,
+        );
       }
-    })();
+
+      res.success({
+        code: StatusCodes.ACCEPTED,
+        message: 'Jobs accepted for asynchronous ingestion',
+        data: {
+          accepted: true,
+          count: jobCount,
+        },
+      });
+    } catch (error: unknown) {
+      next(error);
+    }
   },
 );
 
