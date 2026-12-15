@@ -3,8 +3,9 @@ import type { Request, Response, NextFunction } from 'express';
 import { jobCollectionService } from '../../src/config/services.js';
 import router, { jobIngestPayloadSchema } from '../../src/modules/jobs/job.ingest.route.js';
 import { requirePipelineAuth } from '../../src/shared/middleware/auth.middleware.js';
-import { AppError } from '../../src/shared/errors/AppError.js';
+import { validateBody } from '../../src/shared/middleware/validation.middleware.js';
 import env from '../../src/config/env.js';
+import logger from '../../src/shared/utils/logger.js';
 
 vi.mock('../../src/config/services.js', () => ({
   jobCollectionService: {
@@ -47,7 +48,7 @@ describe('Job Ingestion Route: POST /api/internal/jobs/ingest', () => {
     return handlers[handlers.length - 1].handle;
   };
 
-  describe('Zod Payload Validation', () => {
+  describe('Zod Payload Validation & 400 Responses', () => {
     it('rejects payloads missing jobs array', () => {
       const result = jobIngestPayloadSchema.safeParse({});
       expect(result.success).toBe(false);
@@ -68,6 +69,21 @@ describe('Job Ingestion Route: POST /api/internal/jobs/ingest', () => {
         jobs: [{ title: 'Backend Engineer', company: 'Google' }],
       });
       expect(missingUrl.success).toBe(false);
+    });
+
+    it('passes a 400 validation error to next() via validateBody middleware on invalid body', () => {
+      mockRequest.body = { invalid: true };
+      validateBody(jobIngestPayloadSchema)(
+        mockRequest as Request,
+        mockResponse as unknown as Response,
+        nextFunction,
+      );
+
+      expect(nextFunction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusCode: 400,
+        }),
+      );
     });
 
     it('accepts valid job payloads with optional location, description, publishedAt', () => {
@@ -91,19 +107,13 @@ describe('Job Ingestion Route: POST /api/internal/jobs/ingest', () => {
     });
   });
 
-  describe('Route Handler Execution', () => {
-    it('processes jobs via jobCollectionService and returns formatted success response', async () => {
-      const ingestResult = {
-        received: 2,
-        valid: 2,
-        unique: 2,
-        inserted: 2,
-        updated: 0,
-        droppedNonTechnical: 0,
-        droppedDuplicates: 0,
-      };
-
-      vi.mocked(jobCollectionService.ingestJobs).mockResolvedValueOnce(ingestResult);
+  describe('Non-Blocking 202 Accepted Route Execution', () => {
+    it('returns 202 Accepted immediately without waiting for ingestJobs and dispatches asynchronously', () => {
+      let resolvePending!: (value: any) => void;
+      const pendingPromise = new Promise((resolve) => {
+        resolvePending = resolve;
+      });
+      vi.mocked(jobCollectionService.ingestJobs).mockReturnValueOnce(pendingPromise as any);
 
       mockRequest.body = {
         jobs: [
@@ -121,19 +131,36 @@ describe('Job Ingestion Route: POST /api/internal/jobs/ingest', () => {
       };
 
       const handler = getIngestHandler();
-      await handler(mockRequest as Request, mockResponse as unknown as Response, nextFunction);
+      handler(mockRequest as Request, mockResponse as unknown as Response, nextFunction);
 
       expect(jobCollectionService.ingestJobs).toHaveBeenCalledTimes(1);
       expect(jobCollectionService.ingestJobs).toHaveBeenCalledWith(mockRequest.body.jobs);
       expect(mockResponse.success).toHaveBeenCalledWith({
-        message: 'Jobs processed and ingested successfully',
-        data: ingestResult,
+        code: 202,
+        message: 'Jobs accepted for asynchronous ingestion',
+        data: {
+          accepted: true,
+          count: 2,
+        },
+      });
+      expect(nextFunction).not.toHaveBeenCalled();
+
+      resolvePending({
+        received: 2,
+        valid: 2,
+        unique: 2,
+        inserted: 2,
+        updated: 0,
+        droppedNonTechnical: 0,
+        droppedDuplicates: 0,
       });
     });
 
-    it('passes errors to next middleware if service throws', async () => {
-      const dbError = new Error('Database connection failed');
-      vi.mocked(jobCollectionService.ingestJobs).mockRejectedValueOnce(dbError);
+    it('logs background rejection safely without crashing or calling next() after 202 response', async () => {
+      const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+      vi.mocked(jobCollectionService.ingestJobs).mockRejectedValueOnce(
+        new Error('Database connection failed'),
+      );
 
       mockRequest.body = {
         jobs: [
@@ -146,19 +173,30 @@ describe('Job Ingestion Route: POST /api/internal/jobs/ingest', () => {
       };
 
       const handler = getIngestHandler();
-      await handler(mockRequest as Request, mockResponse as unknown as Response, nextFunction);
+      handler(mockRequest as Request, mockResponse as unknown as Response, nextFunction);
 
-      expect(nextFunction).toHaveBeenCalledWith(dbError);
+      expect(mockResponse.success).toHaveBeenCalledWith(
+        expect.objectContaining({
+          code: 202,
+          data: { accepted: true, count: 1 },
+        }),
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      expect(nextFunction).not.toHaveBeenCalled();
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('async_ingest_failed'));
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('Database connection failed'));
+      errorSpy.mockRestore();
     });
   });
 
-  describe('Authentication: requirePipelineAuth', () => {
+  describe('Authentication: requirePipelineAuth (401)', () => {
     const originalEnvKey = env.pipelineApiKey;
     const originalProcessSecret = process.env.PIPELINE_API_SECRET;
     const originalBearerToken = process.env.API_BEARER_TOKEN;
 
     beforeEach(() => {
-      // Set test secrets
       env.pipelineApiKey = 'test_secret_pipeline_123';
       delete process.env.API_BEARER_TOKEN;
     });
