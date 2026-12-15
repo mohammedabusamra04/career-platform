@@ -125,29 +125,29 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
 
 ## Supported Job Sources
 
-| Source               | Region             | Type                    | Integration                                              |
-| -------------------- | ------------------ | ----------------------- | -------------------------------------------------------- |
-| **LinkedIn**         | Global             | Full-time & Remote Tech | Free Gmail Alerts Ingestion + JSearch/Firecrawl fallback |
-| **We Work Remotely** | Worldwide          | Remote Tech             | RSS Feed                                                 |
-| **Remotive**         | Worldwide          | Remote Tech             | REST API                                                 |
-| **Arbeitnow**        | Europe / Worldwide | Tech & Engineering      | REST API                                                 |
-| **Adzuna**           | Global / UK / US   | Broad Tech Listings     | Official API                                             |
-| **Jooble**           | Worldwide          | Aggregate Tech Index    | Official API                                             |
-| **Bayt**             | MENA / Gulf        | Enterprise Tech         | HTML Scraper                                             |
-| **Wuzzuf**           | Egypt / MENA       | Software & Tech         | HTML Scraper                                             |
-| **Forasna**          | Egypt / MENA       | Tech & General          | HTML Scraper                                             |
-| **Tanqeeb**          | MENA / Gulf        | Tech & Corporate        | HTML Scraper                                             |
-| **Naukrigulf**       | Gulf Region        | Tech & Engineering      | HTML Scraper                                             |
-| **Baeed**            | Arab World         | Remote Arabic Tech      | HTML Scraper                                             |
-| **Mostaql**             | Arab World       | Freelance Projects      | HTML Scraper                                       |
-| **Greenhouse**          | Global           | Startup & Tech ATS      | Public Job Board API                               |
-| **Lever**               | Global           | Startup & Tech ATS      | Public Postings API                                |
-| **Ashby**               | Global           | Modern Tech ATS         | Public Job Board API                               |
-| **Google Boolean ATS**  | Global           | Multi-ATS (Serper.dev)  | Serper.dev Boolean Search API                      |
-| **JobMatch Palestine**  | Palestine        | Local & Tech            | HTML Scraper                                       |
-| **For9a**               | MENA             | Youth & Tech            | HTML Scraper                                       |
-| **Akhtaboot**           | Jordan / MENA    | Corporate & Tech        | HTML Scraper                                       |
-| **GulfTalent**          | Gulf / MENA      | Senior & Enterprise     | HTML Scraper                                       |
+| Source                 | Region             | Type                    | Integration                                              |
+| ---------------------- | ------------------ | ----------------------- | -------------------------------------------------------- |
+| **LinkedIn**           | Global             | Full-time & Remote Tech | Free Gmail Alerts Ingestion + JSearch/Firecrawl fallback |
+| **We Work Remotely**   | Worldwide          | Remote Tech             | RSS Feed                                                 |
+| **Remotive**           | Worldwide          | Remote Tech             | REST API                                                 |
+| **Arbeitnow**          | Europe / Worldwide | Tech & Engineering      | REST API                                                 |
+| **Adzuna**             | Global / UK / US   | Broad Tech Listings     | Official API                                             |
+| **Jooble**             | Worldwide          | Aggregate Tech Index    | Official API                                             |
+| **Bayt**               | MENA / Gulf        | Enterprise Tech         | HTML Scraper                                             |
+| **Wuzzuf**             | Egypt / MENA       | Software & Tech         | HTML Scraper                                             |
+| **Forasna**            | Egypt / MENA       | Tech & General          | HTML Scraper                                             |
+| **Tanqeeb**            | MENA / Gulf        | Tech & Corporate        | HTML Scraper                                             |
+| **Naukrigulf**         | Gulf Region        | Tech & Engineering      | HTML Scraper                                             |
+| **Baeed**              | Arab World         | Remote Arabic Tech      | HTML Scraper                                             |
+| **Mostaql**            | Arab World         | Freelance Projects      | HTML Scraper                                             |
+| **Greenhouse**         | Global             | Startup & Tech ATS      | Public Job Board API                                     |
+| **Lever**              | Global             | Startup & Tech ATS      | Public Postings API                                      |
+| **Ashby**              | Global             | Modern Tech ATS         | Public Job Board API                                     |
+| **Google Boolean ATS** | Global             | Multi-ATS (Serper.dev)  | Serper.dev Boolean Search API                            |
+| **JobMatch Palestine** | Palestine          | Local & Tech            | HTML Scraper                                             |
+| **For9a**              | MENA               | Youth & Tech            | HTML Scraper                                             |
+| **Akhtaboot**          | Jordan / MENA      | Corporate & Tech        | HTML Scraper                                             |
+| **GulfTalent**         | Gulf / MENA        | Senior & Enterprise     | HTML Scraper                                             |
 
 ---
 
@@ -215,4 +215,4 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
 
 ---
 
-> *"Built out of real-world struggle — necessity is the mother of invention."*
+> _"Built out of real-world struggle — necessity is the mother of invention."_

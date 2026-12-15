@@ -1,10 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ms from 'ms';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   JobDetailEnricher,
+  WORKER_MAX_HTML_BYTES,
   extractJobPostingDetails,
   fetchHtmlSnippet,
+  fetchHtmlStrict,
   hashUrl,
+  resolveInitialAnalysisStatus,
+  shouldEnrichJob,
 } from '../../../src/modules/jobs/jobDetailEnricher.js';
 import type { Cache } from '../../../src/cache/cache.interface.js';
 import type { Job } from '../../../src/modules/jobs/job.types.js';
@@ -24,6 +27,10 @@ describe('JobDetailEnricher', () => {
       setNx: vi.fn().mockResolvedValue(true),
       del: vi.fn().mockResolvedValue(undefined),
     };
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   describe('extractJobPostingDetails', () => {
@@ -197,6 +204,247 @@ describe('JobDetailEnricher', () => {
       expect(enrichedJobs.length).toBe(2);
       expect(enrichedJobs[0].description).toBe('A'.repeat(400));
       expect(enrichedJobs[1].description).toBe('Enriched full description for Job 2 from cache');
+    });
+  });
+
+  describe('TASK-62 Enrichment Trigger Rules & 300KB Extraction', () => {
+    it.each([
+      'bayt',
+      'forasna',
+      'jooble',
+      'adzuna',
+      'tanqeeb',
+      'gulftalent',
+      'narigulf',
+      'akhtaboot',
+      'for9a',
+      'baeed',
+      'jobmatch_palestine',
+    ])('triggers enrichment when description < 650 chars on snippet source "%s"', (source) => {
+      const snippet500 = 'S'.repeat(500);
+      expect(
+        shouldEnrichJob({
+          source,
+          title: 'Backend Engineer',
+          company: 'Acme',
+          location: 'Remote',
+          description: snippet500,
+          url: 'https://example.com/jobs/1',
+        }),
+      ).toBe(true);
+
+      expect(
+        resolveInitialAnalysisStatus({
+          source,
+          title: 'Backend Engineer',
+          company: 'Acme',
+          location: 'Remote',
+          description: snippet500,
+          url: 'https://example.com/jobs/1',
+        }),
+      ).toBe('PENDING');
+
+      const full700 = 'F'.repeat(700);
+      expect(
+        shouldEnrichJob({
+          source,
+          title: 'Backend Engineer',
+          company: 'Acme',
+          location: 'Remote',
+          description: full700,
+          url: 'https://example.com/jobs/1',
+        }),
+      ).toBe(false);
+    });
+
+    it('triggers enrichment on trailing ellipsis (... or …) even when snippet >= 650 chars', () => {
+      expect(
+        shouldEnrichJob({
+          source: 'adzuna',
+          description: `${'A'.repeat(680)}...`,
+        }),
+      ).toBe(true);
+
+      expect(
+        shouldEnrichJob({
+          source: 'jooble',
+          description: `${'B'.repeat(700)}…`,
+        }),
+      ).toBe(true);
+    });
+
+    it('triggers enrichment on synthetic "at ... in ..." and Baeed fallback descriptions', () => {
+      expect(
+        shouldEnrichJob({
+          source: 'wuzzuf',
+          title: 'Senior Backend Engineer',
+          company: 'Acme Tech',
+          location: 'Cairo, Egypt',
+          description: 'Senior Backend Engineer at Acme Tech in Cairo, Egypt',
+        }),
+      ).toBe(true);
+
+      expect(
+        shouldEnrichJob({
+          source: 'linkedin',
+          title: 'DevOps Engineer',
+          company: 'CloudCo',
+          location: 'Dubai',
+          description: 'DevOps Engineer at CloudCo in Dubai',
+        }),
+      ).toBe(true);
+
+      expect(
+        shouldEnrichJob({
+          source: 'baeed',
+          title: 'مطور خلفية',
+          company: 'شركة',
+          description: 'مطور خلفية - وظيفة عن بعد عبر منصة بعيد',
+        }),
+      ).toBe(true);
+    });
+
+    it.each([
+      'greenhouse',
+      'lever',
+      'ashby',
+      'remotive',
+      'arbeitnow',
+      'we_work_remotely',
+      'mostaqel',
+      'mostaql',
+    ])('skips enrichment and marks READY for full-API source "%s"', (source) => {
+      expect(
+        shouldEnrichJob({
+          source,
+          title: 'Platform Engineer',
+          company: 'FullApiCo',
+          description: 'Full API posting description with stack and location details.',
+          url: 'https://example.com/jobs/api-1',
+        }),
+      ).toBe(false);
+
+      expect(
+        resolveInitialAnalysisStatus({
+          source,
+          title: 'Platform Engineer',
+          company: 'FullApiCo',
+          description: 'Full API posting description with stack and location details.',
+          url: 'https://example.com/jobs/api-1',
+        }),
+      ).toBe('READY');
+    });
+
+    it('skips enrichment for Wuzzuf JSON:API and LinkedIn API jobs with complete descriptions', () => {
+      const completeDesc =
+        'We are hiring a Senior Backend Engineer with 5+ years of Node.js, TypeScript, and PostgreSQL experience. Remote worldwide.';
+      expect(
+        shouldEnrichJob({
+          source: 'wuzzuf',
+          title: 'Senior Backend Engineer',
+          description: completeDesc,
+        }),
+      ).toBe(false);
+      expect(
+        shouldEnrichJob({
+          source: 'linkedin',
+          title: 'Senior Backend Engineer',
+          description: completeDesc,
+        }),
+      ).toBe(false);
+    });
+
+    it('streams HTML up to 300KB to extract JSON-LD JobPosting placed past 40KB and caps oversize bodies', async () => {
+      const padding = '<!-- ' + 'X'.repeat(80 * 1024) + ' -->';
+      const jsonLd = `
+        <script type="application/ld+json">
+          {
+            "@context": "https://schema.org",
+            "@type": "JobPosting",
+            "title": "Staff Backend Engineer",
+            "description": "<p>Build distributed Go and PostgreSQL microservices for global remote engineering teams.</p>",
+            "jobLocationType": "TELECOMMUTE"
+          }
+        </script>
+      `;
+      const htmlPayload = `<html><head>${padding}${jsonLd}</head><body><main>Short</main></body></html>`;
+      const bytes = new TextEncoder().encode(htmlPayload);
+      const chunk1 = bytes.subarray(0, 50 * 1024);
+      const chunk2 = bytes.subarray(50 * 1024);
+
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(chunk1);
+          controller.enqueue(chunk2);
+          controller.close();
+        },
+      });
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(stream, { status: 200, headers: { 'Content-Type': 'text/html' } }),
+      );
+
+      const fetched = await fetchHtmlSnippet('https://example.com/jobs/large');
+      expect(fetched.length).toBeGreaterThan(80 * 1024);
+
+      const details = extractJobPostingDetails(fetched);
+      expect(details?.description).toContain('Build distributed Go and PostgreSQL microservices');
+      expect(details?.jobLocationType).toBe('TELECOMMUTE');
+
+      // Verify strict 300KB cap aborts stream once WORKER_MAX_HTML_BYTES is reached
+      const hugeChunk = new Uint8Array(200 * 1024).fill(65); // 'A'
+      const cancelSpy = vi.fn();
+      let enqueueCount = 0;
+      const hugeStream = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          enqueueCount++;
+          if (enqueueCount <= 3) {
+            controller.enqueue(hugeChunk);
+          } else {
+            controller.close();
+          }
+        },
+        cancel() {
+          cancelSpy();
+        },
+      });
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(hugeStream, { status: 200 }),
+      );
+
+      const capped = await fetchHtmlStrict('https://example.com/jobs/huge');
+      expect(Buffer.byteLength(capped, 'utf-8')).toBe(WORKER_MAX_HTML_BYTES);
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('extracts DOM content cleanly after 40KB offset while stripping script/style noise', () => {
+      const padding = '<div>' + 'P'.repeat(60 * 1024) + '</div>';
+      const html = `
+        <html><body>
+          ${padding}
+          <main>
+            <div class="job-description">
+              <script>window.__secret = "noise";</script>
+              <style>.hidden{display:none}</style>
+              We are looking for a DevOps Engineer experienced with Kubernetes, Terraform, AWS, and CI/CD pipelines across remote teams.
+            </div>
+          </main>
+        </body></html>
+      `;
+
+      const details = extractJobPostingDetails(html);
+      expect(details?.description).toContain('DevOps Engineer experienced with Kubernetes');
+      expect(details?.description).not.toContain('window.__secret');
+      expect(details?.description).not.toContain('.hidden');
+    });
+
+    it('throws in fetchHtmlStrict on HTTP 429 or 500 so the background worker can retry', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response('Too Many Requests', { status: 429 }),
+      );
+
+      await expect(fetchHtmlStrict('https://bayt.com/en/job/123')).rejects.toThrow('HTTP 429');
     });
   });
 });

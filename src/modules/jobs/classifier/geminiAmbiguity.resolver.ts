@@ -115,7 +115,7 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
     const prompt = this.buildPrompt(cleanTitle, cleanDesc);
     aiStats.totalAiCalls += 1;
     aiStats.lastUpdatedAt = new Date().toISOString();
-    
+
     try {
       const provider = this.getProvider();
       const rawText = await this.executeWithTimeout(provider.generateText(prompt), this.timeoutMs);
@@ -162,7 +162,7 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
     const prompt = this.buildRemoteScopePrompt(cleanTitle, cleanLocation, cleanDesc);
     aiStats.totalAiCalls += 1;
     aiStats.lastUpdatedAt = new Date().toISOString();
-    
+
     try {
       const provider = this.getProvider();
       const rawText = await this.executeWithTimeout(provider.generateText(prompt), this.timeoutMs);
@@ -190,12 +190,20 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
       if (result.data.remoteScope === RemoteScope.COUNTRY) {
         aiStats.restrictedToCountry += 1;
       }
-      if (result.data.workType === 'ON_SITE' || result.data.workType === 'HYBRID' || result.data.workType === 'REMOTE') {
+      if (
+        result.data.workType === 'ON_SITE' ||
+        result.data.workType === 'HYBRID' ||
+        result.data.workType === 'REMOTE'
+      ) {
         aiStats.workTypeConflictsResolved += 1;
       }
       return {
         remoteScope: result.data.remoteScope,
-        ...(result.data.workType === 'ON_SITE' || result.data.workType === 'HYBRID' || result.data.workType === 'REMOTE' ? { workType: result.data.workType } : {}),
+        ...(result.data.workType === 'ON_SITE' ||
+        result.data.workType === 'HYBRID' ||
+        result.data.workType === 'REMOTE'
+          ? { workType: result.data.workType }
+          : {}),
         country: normCountry,
         confidence: result.data.confidence,
         reasoning: result.data.reasoning,

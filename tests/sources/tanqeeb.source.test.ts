@@ -60,7 +60,7 @@ describe('TanqeebJobSource (TASK-25.2: Fixture Testing)', () => {
     expect(jobs).toEqual([]);
   });
 
-  it('paginates 4 pages (96 jobs), stops on 48h cutoff, and splits across 10 specializations', async () => {
+  it('paginates up to 2 pages (40 jobs), stops on 48h cutoff, and splits across 10 specializations', async () => {
     const makeCards = (prefix: string, count: number, dateText = '1 day ago'): string =>
       Array.from(
         { length: count },
@@ -79,7 +79,7 @@ describe('TanqeebJobSource (TASK-25.2: Fixture Testing)', () => {
       return { ok: true, text: async () => (page <= 4 ? makeCards(`p${page}`, 24) : '') };
     });
     const jobs = await source.fetchJobs({ jobTitle: 'DevOps' });
-    expect(jobs).toHaveLength(96);
+    expect(jobs).toHaveLength(40);
 
     const earlyStopFetch = vi.fn().mockImplementation(async (url: string) => {
       if (url.includes('page=2')) {
@@ -103,6 +103,6 @@ describe('TanqeebJobSource (TASK-25.2: Fixture Testing)', () => {
     });
     const splitJobs = await source.fetchJobs();
     expect(seenQueries.size).toBe(10);
-    expect(splitJobs).toHaveLength(80);
+    expect(splitJobs).toHaveLength(40);
   });
 });

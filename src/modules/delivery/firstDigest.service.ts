@@ -140,15 +140,20 @@ export class FirstDigestService {
           try {
             await Promise.race([
               collector({
-            jobTitle: preferences.specializations[0] || '',
-            experienceLevel: (preferences.experienceLevel as any) || undefined,
-          }),
+                jobTitle: preferences.specializations[0] || '',
+                experienceLevel: (preferences.experienceLevel as any) || undefined,
+              }),
               new Promise<never>((_, reject) => {
-                timeoutId = setTimeout(() => reject(new Error('On-demand collection timed out after 15000ms')), 15000);
-                }),
-              ]);
-            } finally {
-            if (timeoutId !== undefined) { clearTimeout(timeoutId); }
+                timeoutId = setTimeout(
+                  () => reject(new Error('On-demand collection timed out after 15000ms')),
+                  15000,
+                );
+              }),
+            ]);
+          } finally {
+            if (timeoutId !== undefined) {
+              clearTimeout(timeoutId);
+            }
           }
 
           // Re-query via JobExplorerService after collection

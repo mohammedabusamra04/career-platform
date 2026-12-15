@@ -4,7 +4,11 @@ import { connectRedis } from './config/redis.js';
 import redisClient from './config/redis.js';
 import env from './config/env.js';
 import { prisma } from './shared/database/prisma.service.js';
-import { scheduledDigestRunner, missedSlotWatchdogService } from './config/services.js';
+import {
+  scheduledDigestRunner,
+  missedSlotWatchdogService,
+  jobEnrichmentWorker,
+} from './config/services.js';
 
 import logger from './shared/utils/logger.js';
 
@@ -26,6 +30,7 @@ await prisma.connect();
 
 scheduledDigestRunner.start();
 missedSlotWatchdogService.start();
+jobEnrichmentWorker.start();
 
 if (env.telegramBotToken && env.telegramBotToken !== 'your_bot_token') {
   const defaultCommands = [
@@ -73,6 +78,7 @@ async function gracefulShutdown(signal: string): Promise<void> {
 
   scheduledDigestRunner.stop();
   missedSlotWatchdogService.stop();
+  jobEnrichmentWorker.stop();
 
   try {
     await bot.stop();

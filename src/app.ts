@@ -11,7 +11,6 @@ import logger from './shared/utils/logger.js';
 import * as services from './config/services.js';
 import { getLastPruningStats } from './shared/database/pruning.service.js';
 import { getAiClassificationStats } from './modules/jobs/classifier/geminiAmbiguity.resolver.js';
-import {PrismaService,  getDbLatencyStats } from './shared/database/prisma.service.js';
 const app = express();
 
 app.use(express.json());
@@ -54,6 +53,12 @@ export function buildHealthTelemetry(overrides?: {
   };
   lastDigestSlot?: Record<string, unknown> | null;
   subscribers?: Record<string, unknown> | null;
+  enrichmentQueue?: {
+    pending: number;
+    processing: number;
+    ready: number;
+    failed: number;
+  };
 }): Record<string, unknown> {
   const dbHealthAdapter = 'databaseHealth' in services ? services.databaseHealth : undefined;
   const dbHealth =
@@ -179,6 +184,12 @@ export function buildHealthTelemetry(overrides?: {
         }
       : null,
     lastCollectionStats: lastCollectionStats ?? null,
+    enrichmentQueue: overrides?.enrichmentQueue ?? {
+      pending: 0,
+      processing: 0,
+      ready: 0,
+      failed: 0,
+    },
     lastDigestSlot,
     subscribers: overrides?.subscribers ?? null,
     sources: sourceHealthMap,
@@ -267,24 +278,77 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
     );
   }
 
-  return { ...buildHealthTelemetry({
-    database: {
-      status: dbStatus,
-      pool,
-    },
-    lastDigestSlot,
-    subscribers: subscribersSummary,
-  }), pruning: getLastPruningStats(), dbLatency: getDbLatencyStats(), aiClassification: getAiClassificationStats() };
+  // Retrieve enrichment queue metrics via IJobRepository
+  let enrichmentQueue = {
+    pending: 0,
+    processing: 0,
+    ready: 0,
+    failed: 0,
+  };
+  const jobRepo = 'prismaJobRepository' in services ? services.prismaJobRepository : undefined;
+  try {
+    if (typeof jobRepo?.getAnalysisQueueMetrics === 'function') {
+      enrichmentQueue = await jobRepo.getAnalysisQueueMetrics();
+    }
+  } catch (err: unknown) {
+    logger.warn(
+      `[HealthCheck] Failed retrieving enrichment queue metrics: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  let dbLatency = { totalQueries: 0, slowQueriesOver100ms: 0, avgMs: 0, p95Ms: 0, maxMs: 0 };
+  try {
+    if (typeof dbHealthAdapter?.getLatencyStats === 'function') {
+      dbLatency = dbHealthAdapter.getLatencyStats();
+    }
+  } catch (err: unknown) {
+    logger.warn(
+      `[HealthCheck] Failed retrieving DB latency stats: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  let pruning: ReturnType<typeof getLastPruningStats> | null = null;
+  try {
+    if (typeof getLastPruningStats === 'function') {
+      pruning = getLastPruningStats();
+    }
+  } catch (err: unknown) {
+    logger.warn(
+      `[HealthCheck] Failed retrieving pruning stats: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  let aiClassification: ReturnType<typeof getAiClassificationStats> | null = null;
+  try {
+    if (typeof getAiClassificationStats === 'function') {
+      aiClassification = getAiClassificationStats();
+    }
+  } catch (err: unknown) {
+    logger.warn(
+      `[HealthCheck] Failed retrieving AI classification stats: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  return {
+    ...buildHealthTelemetry({
+      database: {
+        status: dbStatus,
+        pool,
+      },
+      lastDigestSlot,
+      subscribers: subscribersSummary,
+      enrichmentQueue,
+    }),
+    pruning,
+    dbLatency,
+    aiClassification,
+  };
 }
 app.get('/go/:jobId', async (req, res) => {
   try {
     const { jobId } = req.params;
     const userId = typeof req.query.u === 'string' ? req.query.u.trim() : '';
-    const prisma = PrismaService.getInstance();
-    const job = await prisma.job.findUnique({
-      where: { id: jobId },
-      select: { applicationUrl: true, url: true },
-    });
+    const job = await services.prismaJobRepository.findById(jobId);
     const target = (job?.applicationUrl || job?.url || '').trim();
     if (!target || !/^https?:\/\//i.test(target)) {
       res.status(404).send('Job link not found');
@@ -294,11 +358,13 @@ app.get('/go/:jobId', async (req, res) => {
       void services.sentJobRepository.recordFeedback(userId, jobId, 'LIKE').catch(() => {});
     }
     res.redirect(302, target);
-  } catch {
+  } catch (err: unknown) {
+    logger.warn(
+      `[RedirectRoute] Failed redirecting job ${req.params.jobId}: ${err instanceof Error ? err.message : String(err)}`,
+    );
     res.status(500).send('Unable to open job link');
   }
 });
-
 
 app.get('/health', async (_req, res, next) => {
   try {

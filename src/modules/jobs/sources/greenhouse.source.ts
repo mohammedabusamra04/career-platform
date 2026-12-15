@@ -63,7 +63,6 @@ export class GreenhouseJobSource extends BaseJobSource {
     const seenUrls = new Set<string>();
     const now = new Date();
 
-
     const boardPayloads = await Promise.allSettled(
       this.boardTokens.map(async (boardToken) => {
         const url = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(boardToken)}/jobs?content=true`;

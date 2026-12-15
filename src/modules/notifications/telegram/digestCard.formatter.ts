@@ -182,7 +182,9 @@ export function formatRemoteScope(
   let norm = scope ? scope.toUpperCase() : 'UNKNOWN';
   const displayLocation = location || country || '';
 
-    if (norm === 'UNKNOWN' && /\bremote\b/i.test(displayLocation)) { norm = 'WORLDWIDE'; }
+  if (norm === 'UNKNOWN' && /\bremote\b/i.test(displayLocation)) {
+    norm = 'WORLDWIDE';
+  }
   if (lang === 'en') {
     switch (norm) {
       case 'WORLDWIDE':

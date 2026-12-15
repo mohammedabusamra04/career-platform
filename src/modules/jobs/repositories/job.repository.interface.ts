@@ -1,5 +1,6 @@
 import type {
   JobStatus,
+  JobAnalysisStatus,
   RemoteScope,
   RegionPreference,
   MarketScope,
@@ -33,6 +34,11 @@ export interface JobEntity {
   scrapedAt: Date;
   lastSeenAt: Date;
   status: JobStatus;
+  analysisStatus?: JobAnalysisStatus;
+  analysisAttempts?: number;
+  lastAnalysisError?: string | null;
+  enrichedAt?: Date | null;
+  createdAt?: Date;
   sourcesSeen?: string[];
 }
 
@@ -60,6 +66,10 @@ export interface NormalizedJobInput {
   scrapedAt?: Date;
   lastSeenAt?: Date;
   status?: JobStatus;
+  analysisStatus?: JobAnalysisStatus;
+  analysisAttempts?: number;
+  lastAnalysisError?: string | null;
+  enrichedAt?: Date | null;
   sourcesSeen?: string[];
 }
 
@@ -70,6 +80,7 @@ export interface JobFilter {
   remoteScope?: RemoteScope;
   experienceLevel?: ExperienceLevel;
   workType?: WorkType;
+  analysisStatus?: JobAnalysisStatus;
   publishedSince?: Date;
   limit?: number;
   offset?: number;
@@ -90,12 +101,61 @@ export interface UpsertResult {
   isNew: boolean;
 }
 
+export interface ExistingDeduplicationMatch {
+  id: string;
+  deduplicationKey: string;
+  semanticKey: string;
+  analysisStatus: JobAnalysisStatus;
+  status: JobStatus;
+  primarySpecialization: Specialization;
+  secondarySpecialization: Specialization | null;
+  remoteScope: RemoteScope;
+  country: string | null;
+  experienceLevel: ExperienceLevel;
+  workType: WorkType;
+  enrichedAt: Date | null;
+}
+
+export interface JobEnrichmentCompletionInput {
+  description: string;
+  primarySpecialization: Specialization;
+  secondarySpecialization: Specialization | null;
+  remoteScope: RemoteScope;
+  country: string | null;
+  experienceLevel: ExperienceLevel;
+  workType: WorkType;
+  enrichedAt?: Date;
+}
+
+export interface AnalysisQueueMetrics {
+  pending: number;
+  processing: number;
+  ready: number;
+  failed: number;
+}
+
 export interface IJobRepository {
   upsertJob(jobData: NormalizedJobInput): Promise<JobEntity>;
   upsertJobWithResult(jobData: NormalizedJobInput): Promise<UpsertResult>;
   findById(id: string): Promise<JobEntity | null>;
   findByDeduplicationKey(deduplicationKey: string): Promise<JobEntity | null>;
   findBySemanticKey(semanticKey: string): Promise<JobEntity | null>;
+  findExistingByKeys?(
+    deduplicationKeys: string[],
+    semanticKeys: string[],
+  ): Promise<ExistingDeduplicationMatch[]>;
+  claimPendingJobsForEnrichment?(
+    limit: number,
+    options?: { jobIds?: string[]; excludeJobIds?: string[]; maxAttempts?: number },
+  ): Promise<JobEntity[]>;
+  markJobAnalysisReady?(id: string, update: JobEnrichmentCompletionInput): Promise<JobEntity>;
+  markJobAnalysisRetryOrFailed?(
+    id: string,
+    errorMessage: string,
+    maxAttempts: number,
+    options?: { markClosed?: boolean },
+  ): Promise<JobEntity>;
+  getAnalysisQueueMetrics?(): Promise<AnalysisQueueMetrics>;
   count(status?: JobStatus): Promise<number>;
   findActiveJobs(filter?: JobFilter): Promise<JobEntity[]>;
   findExplorerCandidates(query: ExplorerJobQuery): Promise<JobEntity[]>;

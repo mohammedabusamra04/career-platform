@@ -233,7 +233,11 @@ export function createInstrumentedLoadStores(options: {
     findExplorerCandidates: (query: ExplorerJobQuery) =>
       trackQuery('job', () =>
         jobs
-          .filter((job) => query.specializations.includes(job.primarySpecialization))
+          .filter(
+            (job) =>
+              (!job.analysisStatus || job.analysisStatus === 'READY') &&
+              query.specializations.includes(job.primarySpecialization),
+          )
           .slice(0, query.limit ?? 250),
       ),
     upsertJob: async () => {

@@ -22,6 +22,11 @@ export interface FeedbackStats {
   totalSent: number;
 }
 
+export interface LikedJobSignal {
+  skills: string[];
+  workType: string | null;
+}
+
 export interface ISentJobRepository {
   recordBatchSent(deliveries: DeliveryRecordInput[]): Promise<void>;
   getSentJobIdsForUser(userId: string, options?: { sentBefore?: Date }): Promise<Set<string>>;
@@ -34,5 +39,6 @@ export interface ISentJobRepository {
   recordFeedback(userId: string, jobId: string, feedback: FeedbackType): Promise<SentJobEntity>;
   getFeedback(userId: string, jobId: string): Promise<FeedbackType | null>;
   getFeedbackStats(jobId: string): Promise<FeedbackStats>;
+  findRecentLikedJobSignals?(userId: string, limit?: number): Promise<LikedJobSignal[]>;
   existsAny?(): Promise<boolean>;
 }

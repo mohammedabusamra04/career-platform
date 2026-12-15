@@ -57,6 +57,14 @@ export const JobStatus = {
 } as const;
 export type JobStatus = (typeof JobStatus)[keyof typeof JobStatus];
 
+export const JobAnalysisStatus = {
+  PENDING: 'PENDING',
+  PROCESSING: 'PROCESSING',
+  READY: 'READY',
+  FAILED: 'FAILED',
+} as const;
+export type JobAnalysisStatus = (typeof JobAnalysisStatus)[keyof typeof JobAnalysisStatus];
+
 export const DeliveryStatus = {
   PENDING: 'PENDING',
   SENT: 'SENT',

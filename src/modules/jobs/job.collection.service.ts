@@ -5,6 +5,7 @@ import { validateJob } from './job.validator.js';
 import { normalizeJob, type RawJob } from './job.normalizer.js';
 import { unwrapRedirectUrl } from './sanitization/redirectUrl.js';
 import type {
+  ExistingDeduplicationMatch,
   IJobRepository,
   NormalizedJobInput,
 } from './repositories/job.repository.interface.js';
@@ -16,6 +17,14 @@ import {
   type AmbiguityResolver,
 } from './classifier/job.classifier.js';
 import { JobDetailEnricher } from './jobDetailEnricher.js';
+import {
+  HYBRID_API_OR_FALLBACK_SOURCES,
+  isSnippetSource,
+  normalizeSourceKey,
+  resolveInitialAnalysisStatus,
+} from './enrichment/enrichmentTrigger.js';
+import type { IJobEnrichmentQueue } from './enrichment/jobEnrichmentQueue.js';
+import { Specialization } from '../../shared/types/domain.types.js';
 import {
   AdvisoryLockService,
   JOB_COLLECTION_ADVISORY_LOCK_ID,
@@ -40,6 +49,7 @@ export interface CollectionStats {
   newJobsInserted: number;
   existingJobsUpdated: number;
   duplicatesDropped: number;
+  enqueuedForEnrichment?: number;
   sourcesBreakdown?: SourceExecutionStat[];
   timestamp: string;
 }
@@ -88,8 +98,10 @@ export class JobCollectionService {
     private readonly classifier: DeterministicJobClassifier = deterministicJobClassifier,
     private readonly advisoryLock: IAdvisoryLockService = new AdvisoryLockService(),
     private readonly ambiguityResolver?: AmbiguityResolver,
-    private readonly detailEnricher?: JobDetailEnricher,
+    _detailEnricher?: JobDetailEnricher,
     private readonly pruningRunner?: IPruningRunner,
+    private readonly enrichmentQueue?: IJobEnrichmentQueue,
+    private readonly enrichmentWorker?: { triggerSoon?: () => void },
   ) {}
 
   /**
@@ -158,7 +170,7 @@ export class JobCollectionService {
         .filter(validateJob)
         .filter((job) => this.isRecentJob(job));
 
-      // 4. Two-Tier Deduplication
+      // 4. Two-Tier Deduplication (in-batch + pre-enqueue DB PENDING/PROCESSING check)
       let uniqueJobs = normalizedJobs;
       let duplicatesDropped = 0;
 
@@ -168,69 +180,14 @@ export class JobCollectionService {
         duplicatesDropped = dedupeResult.duplicateJobs.length;
       }
 
-      // Fast Detail Enrichment (target newly deduplicated jobs with brief/missing description < 350 chars)
-      const enricher = this.detailEnricher ?? new JobDetailEnricher();
-      uniqueJobs = await enricher.enrichJobs(uniqueJobs);
-
-      // 5. Deterministic Classify & 6. Upsert to Shared Pool
-      let newJobsInserted = 0;
-      let existingJobsUpdated = 0;
-
+      // 5. Classify READY jobs immediately, persist raw PENDING jobs without inline HTTP fetches,
+      // and enqueue only newly discovered PENDING jobs into the background enrichment queue.
       const fpService = this.fingerprintService ?? new FingerprintService();
-
-      if (this.jobRepository) {
-        for (const job of uniqueJobs) {
-          const deduplicationKey = fpService.generate(job);
-          const semanticKey = fpService.generateSemanticFingerprint(job);
-          const classification = await this.classifyJobOnce(job, deduplicationKey);
-
-          // Drop non-technical / excluded postings from shared pool (TASK-30.2)
-          if (classification.isExcluded || !classification.primarySpecialization) {
-            logger.info(
-              `[JobCollectionService] Dropping non-technical job: "${job.title}" (${classification.exclusionReason || 'Non-technical'})`,
-            );
-            continue;
-          }
-
-          const input: NormalizedJobInput = {
-            deduplicationKey,
-            semanticKey,
-            title: job.title,
-            company: job.company,
-            source: job.source,
-            url: job.url,
-            applicationUrl: job.applicationUrl || null,
-            location: job.location || null,
-            country: classification.country ?? job.country ?? null,
-            remoteScope: classification.remoteScope,
-            primarySpecialization: classification.primarySpecialization,
-            secondarySpecialization: classification.secondarySpecialization,
-            experienceLevel: classification.experienceLevel,
-            workType: classification.workType,
-            description: job.description || '',
-            skills: job.skills || [],
-            salaryMin: job.salaryMin ?? null,
-            salaryMax: job.salaryMax ?? null,
-            currency: job.currency ?? null,
-            publishedAt: job.publishedAt || job.publicationDate || new Date(),
-            scrapedAt: job.scrapedAt || new Date(),
-            lastSeenAt: new Date(),
-            status: 'ACTIVE',
-          };
-
-          if (typeof this.jobRepository.upsertJobWithResult === 'function') {
-            const res = await this.jobRepository.upsertJobWithResult(input);
-            if (res.isNew) {
-              newJobsInserted++;
-            } else {
-              existingJobsUpdated++;
-            }
-          } else {
-            await this.jobRepository.upsertJob(input);
-            newJobsInserted++;
-          }
-        }
-      }
+      const persistStats = await this.persistAndEnqueueBatch(uniqueJobs, fpService);
+      const newJobsInserted = persistStats.inserted;
+      const existingJobsUpdated = persistStats.updated;
+      const enqueuedForEnrichment = persistStats.enqueued;
+      duplicatesDropped += persistStats.skippedInFlight;
 
       if (this.pruningRunner) {
         try {
@@ -254,6 +211,7 @@ export class JobCollectionService {
         newJobsInserted,
         existingJobsUpdated,
         duplicatesDropped,
+        enqueuedForEnrichment,
         sourcesBreakdown,
         timestamp: new Date().toISOString(),
       };
@@ -273,6 +231,7 @@ export class JobCollectionService {
           newJobsInserted: stats.newJobsInserted,
           existingJobsUpdated: stats.existingJobsUpdated,
           duplicatesDropped: stats.duplicatesDropped,
+          enqueuedForEnrichment: stats.enqueuedForEnrichment,
           timestamp: stats.timestamp,
         })}`,
       );
@@ -300,10 +259,12 @@ export class JobCollectionService {
 
     if (this.jobRepository && validJobs.length > 0) {
       const fpService = this.fingerprintService ?? new FingerprintService();
+      const pendingToEnqueue: string[] = [];
       for (const job of validJobs) {
         try {
           const deduplicationKey = fpService.generate(job);
           const semanticKey = fpService.generateSemanticFingerprint(job);
+          const initialAnalysisStatus = resolveInitialAnalysisStatus(job);
           const classification = await this.classifyJobOnce(job, deduplicationKey);
 
           if (classification.isExcluded || !classification.primarySpecialization) {
@@ -334,13 +295,28 @@ export class JobCollectionService {
             scrapedAt: job.scrapedAt || new Date(),
             lastSeenAt: new Date(),
             status: 'ACTIVE',
+            analysisStatus: initialAnalysisStatus,
           };
 
-          await this.jobRepository.upsertJob(input);
+          if (typeof this.jobRepository.upsertJobWithResult === 'function') {
+            const res = await this.jobRepository.upsertJobWithResult(input);
+            if (res.isNew && initialAnalysisStatus === 'PENDING') {
+              pendingToEnqueue.push(res.job.id);
+            }
+          } else {
+            await this.jobRepository.upsertJob(input);
+          }
         } catch (err: unknown) {
           logger.debug(
             `[JobCollectionService] Failed to upsert job in collectJobs: ${(err as Error).message}`,
           );
+        }
+      }
+
+      if (pendingToEnqueue.length > 0 && this.enrichmentQueue) {
+        const enqueued = await this.enrichmentQueue.enqueue(pendingToEnqueue);
+        if (enqueued > 0) {
+          this.enrichmentWorker?.triggerSoon?.();
         }
       }
     }
@@ -371,9 +347,170 @@ export class JobCollectionService {
     }
   }
 
-  private async classifyJobOnce(job: Job, deduplicationKey: string) {
+  private async persistAndEnqueueBatch(
+    uniqueJobs: Job[],
+    fpService: FingerprintService,
+    defaultSource?: string,
+  ): Promise<{
+    inserted: number;
+    updated: number;
+    droppedNonTechnical: number;
+    skippedInFlight: number;
+    enqueued: number;
+  }> {
+    if (!this.jobRepository || uniqueJobs.length === 0) {
+      return { inserted: 0, updated: 0, droppedNonTechnical: 0, skippedInFlight: 0, enqueued: 0 };
+    }
+
+    const keyedJobs = uniqueJobs.map((job) => ({
+      job,
+      deduplicationKey: fpService.generate(job),
+      semanticKey: fpService.generateSemanticFingerprint(job),
+    }));
+
+    const existingByDedup = new Map<string, ExistingDeduplicationMatch>();
+    const existingBySemantic = new Map<string, ExistingDeduplicationMatch>();
+
+    if (typeof this.jobRepository.findExistingByKeys === 'function') {
+      const matches = await this.jobRepository.findExistingByKeys(
+        keyedJobs.map((k) => k.deduplicationKey),
+        keyedJobs.map((k) => k.semanticKey),
+      );
+      for (const match of matches) {
+        existingByDedup.set(match.deduplicationKey, match);
+        if (match.status === 'ACTIVE') {
+          existingBySemantic.set(match.semanticKey, match);
+        }
+      }
+    }
+
+    let inserted = 0;
+    let updated = 0;
+    let droppedNonTechnical = 0;
+    let skippedInFlight = 0;
+    const pendingJobIdsToEnqueue: string[] = [];
+
+    for (const { job, deduplicationKey, semanticKey } of keyedJobs) {
+      const existing = existingByDedup.get(deduplicationKey) ?? existingBySemantic.get(semanticKey);
+
+      // Include existing PENDING and PROCESSING jobs in deduplication so repeated harvest
+      // cycles never re-enqueue or overwrite in-flight background work.
+      if (
+        existing &&
+        (existing.analysisStatus === 'PENDING' || existing.analysisStatus === 'PROCESSING')
+      ) {
+        skippedInFlight++;
+        continue;
+      }
+
+      const initialAnalysisStatus = resolveInitialAnalysisStatus(job);
+      const sourceKey = normalizeSourceKey(job.source || defaultSource);
+      const deferAiUntilEnriched =
+        initialAnalysisStatus === 'PENDING' &&
+        (isSnippetSource(sourceKey) || HYBRID_API_OR_FALLBACK_SOURCES.has(sourceKey));
+
+      const classification = deferAiUntilEnriched
+        ? this.classifier.classify(job)
+        : await this.classifyJobOnce(job, deduplicationKey, existing);
+
+      if (classification.isExcluded) {
+        logger.info(
+          `[JobCollectionService] Dropping non-technical job: "${job.title}" (${classification.exclusionReason || 'Non-technical'})`,
+        );
+        droppedNonTechnical++;
+        continue;
+      }
+
+      if (!classification.primarySpecialization && !deferAiUntilEnriched) {
+        logger.info(
+          `[JobCollectionService] Dropping non-technical job: "${job.title}" (Non-technical)`,
+        );
+        droppedNonTechnical++;
+        continue;
+      }
+
+      const primarySpecialization =
+        classification.primarySpecialization ?? Specialization.FULLSTACK;
+
+      const input: NormalizedJobInput = {
+        deduplicationKey,
+        semanticKey,
+        title: job.title,
+        company: job.company,
+        source: job.source || defaultSource || JobSourceType.OTHER,
+        url: job.url,
+        applicationUrl: job.applicationUrl || null,
+        location: job.location || null,
+        country: classification.country ?? job.country ?? null,
+        remoteScope: classification.remoteScope,
+        primarySpecialization,
+        secondarySpecialization: classification.secondarySpecialization,
+        experienceLevel: classification.experienceLevel,
+        workType: classification.workType,
+        description: job.description || '',
+        skills: job.skills || [],
+        salaryMin: job.salaryMin ?? null,
+        salaryMax: job.salaryMax ?? null,
+        currency: job.currency ?? null,
+        publishedAt: job.publishedAt || job.publicationDate || new Date(),
+        scrapedAt: job.scrapedAt || new Date(),
+        lastSeenAt: new Date(),
+        status: 'ACTIVE',
+        analysisStatus: initialAnalysisStatus,
+      };
+
+      if (typeof this.jobRepository.upsertJobWithResult === 'function') {
+        const res = await this.jobRepository.upsertJobWithResult(input);
+        if (res.isNew) {
+          inserted++;
+          if (initialAnalysisStatus === 'PENDING') {
+            pendingJobIdsToEnqueue.push(res.job.id);
+          }
+        } else {
+          updated++;
+        }
+      } else {
+        await this.jobRepository.upsertJob(input);
+        inserted++;
+      }
+    }
+
+    let enqueued = 0;
+    if (pendingJobIdsToEnqueue.length > 0 && this.enrichmentQueue) {
+      enqueued = await this.enrichmentQueue.enqueue(pendingJobIdsToEnqueue);
+      if (enqueued > 0) {
+        this.enrichmentWorker?.triggerSoon?.();
+      }
+    }
+
+    return { inserted, updated, droppedNonTechnical, skippedInFlight, enqueued };
+  }
+
+  private async classifyJobOnce(
+    job: Job,
+    deduplicationKey: string,
+    existingMatch?: ExistingDeduplicationMatch,
+  ) {
     if (!this.ambiguityResolver) {
       return this.classifier.classify(job);
+    }
+
+    if (
+      existingMatch &&
+      existingMatch.remoteScope !== 'UNKNOWN' &&
+      existingMatch.primarySpecialization
+    ) {
+      return {
+        primarySpecialization: existingMatch.primarySpecialization,
+        secondarySpecialization: existingMatch.secondarySpecialization,
+        remoteScope: existingMatch.remoteScope,
+        country: existingMatch.country,
+        experienceLevel: existingMatch.experienceLevel,
+        workType: existingMatch.workType,
+        confidence: 0.9,
+        classificationMethod: 'RULE_TITLE' as const,
+        isExcluded: false,
+      };
     }
 
     if (this.jobRepository && typeof this.jobRepository.findByDeduplicationKey === 'function') {
@@ -465,75 +602,22 @@ export class JobCollectionService {
       droppedDuplicates = dedupeResult.duplicateJobs.length;
     }
 
-    // 3. Deterministic Classify & 4. Upsert to Shared Pool
-    let inserted = 0;
-    let updated = 0;
-    let droppedNonTechnical = 0;
-
+    // 3. Deterministic Classify & 4. Upsert to Shared Pool (+ enqueue PENDING if needed)
     const fpService = this.fingerprintService ?? new FingerprintService();
-
-    if (this.jobRepository) {
-      for (const job of uniqueJobs) {
-        const deduplicationKey = fpService.generate(job);
-        const semanticKey = fpService.generateSemanticFingerprint(job);
-        const classification = await this.classifyJobOnce(job, deduplicationKey);
-
-        if (classification.isExcluded || !classification.primarySpecialization) {
-          logger.info(
-            `[JobCollectionService] Ingest dropping non-technical job: "${job.title}" (${classification.exclusionReason || 'Non-technical'})`,
-          );
-          droppedNonTechnical++;
-          continue;
-        }
-
-        const input: NormalizedJobInput = {
-          deduplicationKey,
-          semanticKey,
-          title: job.title,
-          company: job.company,
-          source: job.source || JobSourceType.LINKEDIN,
-          url: job.url,
-          applicationUrl: job.applicationUrl || null,
-          location: job.location || null,
-          country: classification.country ?? job.country ?? null,
-          remoteScope: classification.remoteScope,
-          primarySpecialization: classification.primarySpecialization,
-          secondarySpecialization: classification.secondarySpecialization,
-          experienceLevel: classification.experienceLevel,
-          workType: classification.workType,
-          description: job.description || '',
-          skills: job.skills || [],
-          salaryMin: job.salaryMin ?? null,
-          salaryMax: job.salaryMax ?? null,
-          currency: job.currency ?? null,
-          publishedAt: job.publishedAt || job.publicationDate || new Date(),
-          scrapedAt: job.scrapedAt || new Date(),
-          lastSeenAt: new Date(),
-          status: 'ACTIVE',
-        };
-
-        if (typeof this.jobRepository.upsertJobWithResult === 'function') {
-          const res = await this.jobRepository.upsertJobWithResult(input);
-          if (res.isNew) {
-            inserted++;
-          } else {
-            updated++;
-          }
-        } else {
-          await this.jobRepository.upsertJob(input);
-          inserted++;
-        }
-      }
-    }
+    const persistStats = await this.persistAndEnqueueBatch(
+      uniqueJobs,
+      fpService,
+      JobSourceType.LINKEDIN,
+    );
 
     const result: IngestJobsResult = {
       received: rawJobs.length,
       valid: validCount,
       unique: uniqueJobs.length,
-      inserted,
-      updated,
-      droppedNonTechnical,
-      droppedDuplicates,
+      inserted: persistStats.inserted,
+      updated: persistStats.updated,
+      droppedNonTechnical: persistStats.droppedNonTechnical,
+      droppedDuplicates: droppedDuplicates + persistStats.skippedInFlight,
     };
 
     logger.info(`[JobCollectionService] Ingestion completed: ${JSON.stringify(result)}`);

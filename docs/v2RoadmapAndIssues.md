@@ -1299,3 +1299,31 @@
   - Keep the Internship feature deferred to a later phase.
 - **Test Specifications:**
   - Verify each new source adapter (`For9a`, `Akhtaboot`, `GulfTalent`, `JobMatch Palestine`, and direct Greenhouse/Lever ATS portals) returns normalized job records in integration tests without paid aggregator dependencies.
+
+---
+
+### TASK-62: Background Job Description Enrichment & Classification Queue
+
+- **Labels:** `architecture`, `database`, `sources`, `testing`
+- **Issue:** #279
+- **User Story:**
+  - _As a DeployMe user relying on accurate job matching and regional/work-mode filtering,_
+  - _I want raw jobs from snippet-based and fallback sources to be enriched with their full job description and re-classified asynchronously in a background queue before delivery,_
+  - _So that the classifier evaluates complete job requirements and geo-restrictions without slowing down or timing out the live harvest pipeline._
+- **Detailed Acceptance Criteria:**
+  - **Schema & Queue State (`prisma/schema.prisma`):**
+    - Add `JobAnalysisStatus` enum (`PENDING`, `PROCESSING`, `READY`, `FAILED`) and `analysisStatus`, `analysisAttempts`, `lastAnalysisError`, `enrichedAt`, and `createdAt` fields to `Job` with `@@index([analysisStatus, createdAt])`.
+    - Default `READY` for full-API sources (`greenhouse`, `lever`, `ashby`, `remotive`, `arbeitnow`, `we_work_remotely`, `mostaql`, `wuzzuf` JSON:API, `linkedin`) and `PENDING` for jobs needing enrichment; migrate existing rows safely to `READY`.
+  - **Harvest Decoupling & Deduplication (`src/modules/jobs/job.collection.service.ts`):**
+    - Run normalization and deduplication before enqueueing, including existing `PENDING` and `PROCESSING` jobs so repeated harvest cycles never re-enqueue in-flight jobs.
+    - Skip inline `JobDetailEnricher` HTTP fetches for `PENDING` jobs during harvest, persist raw jobs immediately, and enqueue newly discovered `PENDING` jobs into the background enrichment queue.
+  - **Background Enrichment & Classification Worker:**
+    - Run a background worker loop with bounded concurrency (`5`), small batch polling, per-domain pacing/rate-limiting, strict RAM hygiene (`300KB` response cap, discard raw HTML & `cheerio` DOM after each job), and `8s` timeout.
+    - Upgrade `JobDetailEnricher` to trigger on `< 650` chars for snippet/fallback sources, trailing `...` / `…`, or synthetic `"at ... in ..."` fallback; extract `JSON-LD JobPosting` first, then clean DOM selectors; reuse fetched HTML in `jooble.source.ts` `isJobLinkActive()`.
+    - Re-run `DeterministicJobClassifier` (`classifyWithFallback`), update classification fields, and transition `analysisStatus` to `READY` (or `FAILED` after max retry attempts with exponential backoff).
+  - **Delivery & Explorer Filtering:**
+    - Filter digest selection and `/jobs` explorer queries to `analysisStatus = READY`.
+    - Expose queue metrics (`pending`, `processing`, `ready`, `failed`) in `/health` telemetry.
+- **Test Specifications:**
+  - Unit tests for enrichment trigger rules and `300KB` `JSON-LD JobPosting` / DOM extraction.
+  - Integration tests for deduplication excluding `PENDING`/`PROCESSING` jobs, worker lifecycle (`PENDING` -> `PROCESSING` -> `READY` and retry -> `FAILED`), and `/jobs` + digest `READY`-only filtering.

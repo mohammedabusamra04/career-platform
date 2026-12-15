@@ -32,76 +32,34 @@ describe('DigestFeedbackHandler (TASK-43.3)', () => {
   });
 
   describe('buildDigestFeedbackKeyboard', () => {
-    it('should return empty keyboard when jobs array is empty or undefined', () => {
+    it('should return empty keyboard since feedback uses silent click tracking', () => {
       const emptyKbd = buildDigestFeedbackKeyboard([]);
       expect(emptyKbd.inline_keyboard).toEqual([[]]);
 
       const undefinedKbd = buildDigestFeedbackKeyboard(undefined as never);
       expect(undefinedKbd.inline_keyboard).toEqual([[]]);
-    });
 
-    it('should format 5-star rating buttons (⭐ 1 to ⭐ 5) on a single row', () => {
-      const keyboard = buildDigestFeedbackKeyboard([{ id: 'job-single-1' }]);
-      expect(keyboard.inline_keyboard).toHaveLength(1);
-      const row = keyboard.inline_keyboard[0];
-      expect(row).toHaveLength(5);
-      expect(row[0].text).toBe('⭐ 1');
-      expect(row[0].callback_data).toBe('feedback:rate:1');
-      expect(row[4].text).toBe('⭐ 5');
-      expect(row[4].callback_data).toBe('feedback:rate:5');
-    });
-
-    it('should format 5-star rating buttons regardless of candidate jobs count', () => {
-      const jobs = [
-        { id: 'job-1' },
-        { id: 'job-2' },
-        { id: 'job-3' },
-        { id: 'job-4' },
-        { id: 'job-5' },
-      ];
-      const keyboard = buildDigestFeedbackKeyboard(jobs);
-
-      expect(keyboard.inline_keyboard).toHaveLength(1);
-      const row = keyboard.inline_keyboard[0];
-      expect(row).toHaveLength(5);
-      expect(row[0].text).toBe('⭐ 1');
-      expect(row[1].text).toBe('⭐ 2');
-      expect(row[2].text).toBe('⭐ 3');
-      expect(row[3].text).toBe('⭐ 4');
-      expect(row[4].text).toBe('⭐ 5');
-    });
-
-    it('should support string ids and jobId property', () => {
-      const keyboard = buildDigestFeedbackKeyboard(['job-str-1', { jobId: 'job-obj-2' }]);
-      const row = keyboard.inline_keyboard[0];
-      expect(row).toHaveLength(5);
-      expect(row[0].callback_data).toBe('feedback:rate:1');
-      expect(row[4].callback_data).toBe('feedback:rate:5');
+      const withJobsKbd = buildDigestFeedbackKeyboard([{ id: 'job-single-1' }]);
+      expect(withJobsKbd.inline_keyboard).toEqual([[]]);
     });
   });
 
-  describe('buildDigestPaginationKeyboard with feedback buttons', () => {
-    it('should combine feedback rows and pagination controls', () => {
+  describe('buildDigestPaginationKeyboard without legacy rating buttons', () => {
+    it('should render only pagination controls when totalPages > 1', () => {
       const jobs = [{ id: 'job-a' }, { id: 'job-b' }];
       const keyboard = buildDigestPaginationKeyboard(1, 3, 'ar', jobs);
 
-      // Row 1: 5-star rating row (5 buttons)
-      // Row 2: pagination (📄 1/3, Next)
-      expect(keyboard.inline_keyboard).toHaveLength(2);
-      expect(keyboard.inline_keyboard[0]).toHaveLength(5);
-      expect(keyboard.inline_keyboard[1]).toHaveLength(2);
-      expect(keyboard.inline_keyboard[1][0].text).toBe('📄 1/3');
-      expect(keyboard.inline_keyboard[1][1].text).toBe('التالي ▶️');
+      expect(keyboard.inline_keyboard).toHaveLength(1);
+      expect(keyboard.inline_keyboard[0]).toHaveLength(2);
+      expect(keyboard.inline_keyboard[0][0].text).toBe('📄 1/3');
+      expect(keyboard.inline_keyboard[0][1].text).toBe('التالي ▶️');
     });
 
-    it('should include feedback buttons even if totalPages is 1', () => {
+    it('should render empty inline_keyboard when totalPages is 1', () => {
       const jobs = [{ id: 'job-only' }];
       const keyboard = buildDigestPaginationKeyboard(1, 1, 'ar', jobs);
 
-      expect(keyboard.inline_keyboard).toHaveLength(1);
-      expect(keyboard.inline_keyboard[0]).toHaveLength(5);
-      expect(keyboard.inline_keyboard[0][0].text).toBe('⭐ 1');
-      expect(keyboard.inline_keyboard[0][4].text).toBe('⭐ 5');
+      expect(keyboard.inline_keyboard).toEqual([[]]);
     });
   });
 
