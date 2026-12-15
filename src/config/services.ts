@@ -83,6 +83,8 @@ import {
 } from '../modules/delivery/chunkedCursor.dispatcher.js';
 
 import { equivalenceMatchingService } from '../modules/matching/equivalenceMatching.service.js';
+import { JobEnrichmentQueue } from '../modules/jobs/enrichment/jobEnrichmentQueue.js';
+import { JobEnrichmentWorker } from '../modules/jobs/enrichment/jobEnrichmentWorker.js';
 export const cache = new RedisAdapter(redisClient);
 
 export const activeJobSources: JobSource[] = [
@@ -128,6 +130,14 @@ export const sentJobRepository = new PrismaSentJobRepository();
 export const deliverySlotRepository = new PrismaDeliverySlotRepository();
 export const databaseHealth = databaseHealthService;
 
+export const jobEnrichmentQueue = new JobEnrichmentQueue(redisClient);
+export const jobEnrichmentWorker = new JobEnrichmentWorker({
+  jobRepository: prismaJobRepository,
+  enrichmentQueue: jobEnrichmentQueue,
+  classifier: deterministicJobClassifier,
+  ambiguityResolver: geminiAmbiguityResolver,
+});
+
 export const jobExplorerService = new JobExplorerService({
   jobRepository: prismaJobRepository,
   preferenceRepository: cachedUserPreferenceRepository,
@@ -145,6 +155,8 @@ export const jobCollectionService = new JobCollectionService(
   geminiAmbiguityResolver,
   undefined,
   pruningService,
+  jobEnrichmentQueue,
+  jobEnrichmentWorker,
 );
 
 const runOnDemandCollection = (query: { jobTitle: string; experienceLevel?: string }) =>
@@ -200,7 +212,9 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
     const sentSet = await sentJobRepository.getSentJobIdsForUser(userId);
     const activeJobs = await prismaJobRepository.findActiveJobsForSpecializations(specs, 250);
 
-    const unsentJobs = activeJobs.filter((j) => !sentSet.has(j.id));
+    const unsentJobs = activeJobs.filter(
+      (j) => !sentSet.has(j.id) && (!j.analysisStatus || j.analysisStatus === 'READY'),
+    );
     if (unsentJobs.length === 0) {
       return { success: true };
     }

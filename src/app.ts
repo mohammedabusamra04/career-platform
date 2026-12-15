@@ -52,6 +52,12 @@ export function buildHealthTelemetry(overrides?: {
   };
   lastDigestSlot?: Record<string, unknown> | null;
   subscribers?: Record<string, unknown> | null;
+  enrichmentQueue?: {
+    pending: number;
+    processing: number;
+    ready: number;
+    failed: number;
+  };
 }): Record<string, unknown> {
   const dbHealthAdapter = 'databaseHealth' in services ? services.databaseHealth : undefined;
   const dbHealth =
@@ -177,6 +183,12 @@ export function buildHealthTelemetry(overrides?: {
         }
       : null,
     lastCollectionStats: lastCollectionStats ?? null,
+    enrichmentQueue: overrides?.enrichmentQueue ?? {
+      pending: 0,
+      processing: 0,
+      ready: 0,
+      failed: 0,
+    },
     lastDigestSlot,
     subscribers: overrides?.subscribers ?? null,
     sources: sourceHealthMap,
@@ -265,6 +277,24 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
     );
   }
 
+  // Retrieve enrichment queue metrics via IJobRepository
+  let enrichmentQueue = {
+    pending: 0,
+    processing: 0,
+    ready: 0,
+    failed: 0,
+  };
+  const jobRepo = 'prismaJobRepository' in services ? services.prismaJobRepository : undefined;
+  try {
+    if (typeof jobRepo?.getAnalysisQueueMetrics === 'function') {
+      enrichmentQueue = await jobRepo.getAnalysisQueueMetrics();
+    }
+  } catch (err: unknown) {
+    logger.warn(
+      `[HealthCheck] Failed retrieving enrichment queue metrics: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
   return buildHealthTelemetry({
     database: {
       status: dbStatus,
@@ -272,6 +302,7 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
     },
     lastDigestSlot,
     subscribers: subscribersSummary,
+    enrichmentQueue,
   });
 }
 
