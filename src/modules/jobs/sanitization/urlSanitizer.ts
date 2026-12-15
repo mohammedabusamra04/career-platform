@@ -121,6 +121,7 @@ export const DIRECT_ATS_APPLY_DOMAINS = [
   'lever.co',
   'ashbyhq.com',
   'workable.com',
+  'teamtailor.com',
   'personio.de',
 ] as const;
 
