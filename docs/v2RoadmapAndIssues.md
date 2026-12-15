@@ -1327,3 +1327,27 @@
 - **Test Specifications:**
   - Unit tests for enrichment trigger rules and `300KB` `JSON-LD JobPosting` / DOM extraction.
   - Integration tests for deduplication excluding `PENDING`/`PROCESSING` jobs, worker lifecycle (`PENDING` -> `PROCESSING` -> `READY` and retry -> `FAILED`), and `/jobs` + digest `READY`-only filtering.
+
+---
+
+### TASK-63: Expand DeployMe Source Radar (+15 Sources) & Harden LinkedIn Gmail Ingest
+
+- **Labels:** `sources`, `architecture`, `bug`, `testing`
+- **Issue:** #281
+- **User Story:**
+  - _As a DeployMe user in Palestine and the MENA region looking for remote tech opportunities,_
+  - _I want the bot to aggregate jobs from 15 newly verified global-anywhere, MENA, and Palestinian remote tech sources and ingest LinkedIn/Google Alerts asynchronously without Apps Script timeouts,_
+  - _So that I receive higher-volume, fresher, and geographically eligible engineering matches reliably every day._
+- **Context & Problem:**
+  - Following the `sources/` folder reorganization (`core/`, `globalApi/`, `aggregators/`, `regionalMena/`, `atsBoards/`) and the `TASK-62` background enrichment queue, DeployMe is ready to integrate 15 newly verified, free-to-apply sources while preserving strict geo-eligibility filtering.
+  - Production Google Apps Script trigger logs (`2026-12-13` and `2026-12-14`) for `ingestLinkedInAlerts` failed with `Exceeded maximum execution time` (`6m01s`, hitting Apps Script's `360s` limit) and `Error code INTERNAL` (`6m20s`) because `POST /api/internal/jobs/ingest` blocks synchronously on `await jobCollectionService.ingestJobs(payload.jobs)`, `linkedinGmailIngestor.gs` sends all 15 threads in one request and only labels `Processed-DeployMe` at the end, and its HTML/Regex parser runs greedy `[\s\S]*?` patterns over large LinkedIn emails.
+- **Detailed Acceptance Criteria:**
+  - **Global API & RSS Sources (`src/modules/jobs/sources/globalApi/`):** Implement `himalayas.source.ts`, `jobicy.source.ts`, `remoteOk.source.ts`, `realWorkFromAnywhere.source.ts`, and `fourDayWeek.source.ts` extending `BaseJobSource`, wrapped with `CircuitBreaker` and `SourceHealthMonitor`, and register full-description sources in `ALWAYS_FULL_API_SOURCES`.
+  - **Global Aggregators (`src/modules/jobs/sources/aggregators/`):** Implement `workingNomads.source.ts`, `dailyRemote.source.ts`, and `jobgether.source.ts` with strict geo-filtering (`Anywhere`/`Worldwide`/`Palestine`/`EMEA` vs country-locked) and register snippet-based ones in `SNIPPET_FALLBACK_SOURCES`.
+  - **Palestine & Arab/MENA Sources (`src/modules/jobs/sources/regionalMena/`):** Implement `brightGaza.source.ts`, `ggateway.source.ts`, `tabby.source.ts`, and `yabnee.source.ts` and register snippet-based ones in `SNIPPET_FALLBACK_SOURCES`.
+  - **Shared ATS Board Adapters (`src/modules/jobs/sources/atsBoards/`):** Implement reusable configurable `workable.source.ts` (`['lucidya', 'foodics']`) and `teamtailor.source.ts` (`['foothill']`).
+  - **Async LinkedIn Gmail Ingest & Apps Script Hardening:** Update `POST /api/internal/jobs/ingest` (`src/modules/jobs/job.ingest.route.ts`) to return `202 Accepted` immediately while dispatching `jobCollectionService.ingestJobs` asynchronously with `.catch(...)` error logging, and harden `docs/scripts/linkedinGmailIngestor.gs` with `/health` warm-up ping, `MAX_EXECUTION_MS = 240000` guard, incremental batches (<= 25 jobs) with immediate per-batch labeling/marking, per-message `try/catch`, and bounded non-backtracking HTML matching.
+  - **Registry, Classification & Documentation:** Register all 15 sources (14 new adapter files) in `jobSource.registry.ts`, `sources/index.ts`, and `src/config/services.ts`, and update `README.md` (20 -> 35 sources) and `HANDOFF.md`.
+- **Test Specifications:**
+  - Unit tests for every new adapter using mocked HTTP/RSS/JSON fixtures verifying field mapping, strict geo-filtering, `enrichmentTrigger.ts` categorization, deduplication keys, and circuit-breaker handling.
+  - Route tests for `POST /api/internal/jobs/ingest` verifying immediate `202 Accepted`, async invocation, safe background error handling, and preserved `400`/`401` responses.

@@ -13,6 +13,11 @@ export const ALWAYS_FULL_API_SOURCES = new Set<string>([
   'we_work_remotely',
   'mostaql',
   'mostaqel',
+  'himalayas',
+  'jobicy',
+  'remote_ok',
+  'remoteok',
+  'real_work_from_anywhere',
 ]);
 
 export const HYBRID_API_OR_FALLBACK_SOURCES = new Set<string>(['wuzzuf', 'linkedin']);
@@ -34,6 +39,17 @@ export const SNIPPET_FALLBACK_SOURCES = new Set<string>([
   'jobmatch_palestine',
   'jobmatchpalestine',
   'firecrawllinkedin',
+  'four_day_week',
+  '4dayweek',
+  'working_nomads',
+  'daily_remote',
+  'jobgether',
+  'bright_gaza',
+  'ggateway',
+  'tabby',
+  'yabnee',
+  'workable',
+  'teamtailor',
 ]);
 
 const TRAILING_ELLIPSIS_RE = /(?:\.\.\.|…)\s*$/;

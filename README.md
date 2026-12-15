@@ -10,7 +10,7 @@
 [![Tests](https://img.shields.io/badge/Tests-Vitest_100%25_Passing-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
 [![Production Status](https://img.shields.io/badge/Status-Live_on_Render-2ea44f)](https://career-platform-6p7y.onrender.com/health)
 
-**DeployMe** is a backend-driven job aggregation, classification, and matching platform built in **TypeScript**. It collects tech and remote opportunities across **20 international and Arab job sources**, deduplicates and classifies them across 10 engineering specializations, filters out expired or blocked listings, and delivers personalized daily digests and on-demand search via **Telegram**.
+**DeployMe** is a backend-driven job aggregation, classification, and matching platform built in **TypeScript**. It collects tech and remote opportunities across **35 international and Arab job sources**, deduplicates and classifies them across 10 engineering specializations, filters out expired or blocked listings, and delivers personalized daily digests and on-demand search via **Telegram**.
 
 - **Live Telegram Bot:** [t.me/DeployMeRadarBot](https://t.me/DeployMeRadarBot)
 - **Production Health Check:** [career-platform-6p7y.onrender.com/health](https://career-platform-6p7y.onrender.com/health)
@@ -49,7 +49,7 @@ Job seekers spend hours each week checking fragmented boards, running into dupli
 
 DeployMe automates this workflow through a deterministic-first pipeline:
 
-1. **Collects** listings from 20 global and regional sources (plus a free Gmail Job Alerts ingestion webhook for LinkedIn).
+1. **Collects** listings from 35 global and regional sources (plus a free Gmail Job Alerts ingestion webhook for LinkedIn & Google Alerts).
 2. **Enriches & Verifies** short listings via a bounded 40KB streaming JSON-LD (`JobPosting`) reader and rejects dead links (`404`/`410`, soft-404s, WAF blocks, and postings older than 21 days).
 3. **Deduplicates** cross-board listings via SHA-256 fingerprinting and semantic keys.
 4. **Classifies** roles across 10 specializations, seniority levels, and remote scopes before matching and delivering an evening digest at `21:00` (`Asia/Gaza`).
@@ -70,7 +70,7 @@ DeployMe automates this workflow through a deterministic-first pipeline:
 │                                   DeployMe Core Services                                       │
 │                                                                                                │
 │  [1. Job Aggregators] ─────► [2. Enricher & Link Verifier] ──► [3. Deduplication & Classifier] │
-│   • 20 Sources + Gmail        • 40KB JSON-LD Streaming          • SHA-256 & Semantic Keys      │
+│   • 35 Sources + Gmail        • 300KB JSON-LD Streaming          • SHA-256 & Semantic Keys      │
 │   • Promise.allSettled        • 404/410 & Soft-404 Filter       • 4-Stage + Gemini Fallback    │
 │                                                                                                │
 │  [4. Delivery Scheduler] ◄─── [5. Hard-Filter Gatekeeper] ◄─── [6. Equivalence Scoring Engine] │
@@ -125,29 +125,43 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
 
 ## Supported Job Sources
 
-| Source                 | Region             | Type                    | Integration                                              |
-| ---------------------- | ------------------ | ----------------------- | -------------------------------------------------------- |
-| **LinkedIn**           | Global             | Full-time & Remote Tech | Free Gmail Alerts Ingestion + JSearch/Firecrawl fallback |
-| **We Work Remotely**   | Worldwide          | Remote Tech             | RSS Feed                                                 |
-| **Remotive**           | Worldwide          | Remote Tech             | REST API                                                 |
-| **Arbeitnow**          | Europe / Worldwide | Tech & Engineering      | REST API                                                 |
-| **Adzuna**             | Global / UK / US   | Broad Tech Listings     | Official API                                             |
-| **Jooble**             | Worldwide          | Aggregate Tech Index    | Official API                                             |
-| **Bayt**               | MENA / Gulf        | Enterprise Tech         | HTML Scraper                                             |
-| **Wuzzuf**             | Egypt / MENA       | Software & Tech         | HTML Scraper                                             |
-| **Forasna**            | Egypt / MENA       | Tech & General          | HTML Scraper                                             |
-| **Tanqeeb**            | MENA / Gulf        | Tech & Corporate        | HTML Scraper                                             |
-| **Naukrigulf**         | Gulf Region        | Tech & Engineering      | HTML Scraper                                             |
-| **Baeed**              | Arab World         | Remote Arabic Tech      | HTML Scraper                                             |
-| **Mostaql**            | Arab World         | Freelance Projects      | HTML Scraper                                             |
-| **Greenhouse**         | Global             | Startup & Tech ATS      | Public Job Board API                                     |
-| **Lever**              | Global             | Startup & Tech ATS      | Public Postings API                                      |
-| **Ashby**              | Global             | Modern Tech ATS         | Public Job Board API                                     |
-| **Google Boolean ATS** | Global             | Multi-ATS (Serper.dev)  | Serper.dev Boolean Search API                            |
-| **JobMatch Palestine** | Palestine          | Local & Tech            | HTML Scraper                                             |
-| **For9a**              | MENA               | Youth & Tech            | HTML Scraper                                             |
-| **Akhtaboot**          | Jordan / MENA      | Corporate & Tech        | HTML Scraper                                             |
-| **GulfTalent**         | Gulf / MENA        | Senior & Enterprise     | HTML Scraper                                             |
+| Source                      | Region             | Type                    | Integration                                                 |
+| --------------------------- | ------------------ | ----------------------- | ----------------------------------------------------------- |
+| **LinkedIn**                | Global             | Full-time & Remote Tech | Free Gmail Alerts Ingestion + JSearch/Firecrawl fallback    |
+| **We Work Remotely**        | Worldwide          | Remote Tech             | RSS Feed                                                    |
+| **Remotive**                | Worldwide          | Remote Tech             | REST API                                                    |
+| **Arbeitnow**               | Europe / Worldwide | Tech & Engineering      | REST API                                                    |
+| **Adzuna**                  | Global / UK / US   | Broad Tech Listings     | Official API                                                |
+| **Jooble**                  | Worldwide          | Aggregate Tech Index    | Official API                                                |
+| **Bayt**                    | MENA / Gulf        | Enterprise Tech         | HTML Scraper                                                |
+| **Wuzzuf**                  | Egypt / MENA       | Software & Tech         | HTML Scraper                                                |
+| **Forasna**                 | Egypt / MENA       | Tech & General          | HTML Scraper                                                |
+| **Tanqeeb**                 | MENA / Gulf        | Tech & Corporate        | HTML Scraper                                                |
+| **Naukrigulf**              | Gulf Region        | Tech & Engineering      | HTML Scraper                                                |
+| **Baeed**                   | Arab World         | Remote Arabic Tech      | HTML Scraper                                                |
+| **Mostaql**                 | Arab World         | Freelance Projects      | HTML Scraper                                                |
+| **Greenhouse**              | Global             | Startup & Tech ATS      | Public Job Board API                                        |
+| **Lever**                   | Global             | Startup & Tech ATS      | Public Postings API                                         |
+| **Ashby**                   | Global             | Modern Tech ATS         | Public Job Board API                                        |
+| **Workable**                | MENA / Global      | Startup & Tech ATS      | Shared Public API v3 + HTML Fallback (`lucidya`, `foodics`) |
+| **Teamtailor**              | Palestine / Global | Tech ATS                | Shared JSON-LD / HTML Adapter (`foothill`)                  |
+| **Himalayas**               | Worldwide          | Remote Tech             | Public JSON API + RSS Fallback                              |
+| **Jobicy**                  | Worldwide / EMEA   | Remote Tech             | Public JSON API v2 + RSS Fallback                           |
+| **Remote OK**               | Worldwide          | Remote Tech             | Public JSON API                                             |
+| **Real Work From Anywhere** | Worldwide          | Remote Tech             | 6 Category RSS Feeds                                        |
+| **4 Day Week**              | Worldwide          | 4-Day Remote Tech       | HTML / JSON-LD Scraper                                      |
+| **Working Nomads**          | Anywhere / EMEA    | Remote Tech             | Dual Geo-Filtered Feeds                                     |
+| **DailyRemote**             | Worldwide / PS     | Remote Software Dev     | Geo-Filtered HTML / JSON-LD Scraper                         |
+| **Jobgether**               | Anywhere / EMEA    | Remote Software Eng     | Geo-Filtered HTML / JSON-LD Scraper                         |
+| **BrightGaza**              | Palestine          | Remote Tech             | HTML / JSON-LD Scraper                                      |
+| **GGateway**                | Palestine          | Remote Tech             | HTML / JSON-LD Scraper                                      |
+| **Tabby**                   | MENA / UAE         | Remote Fintech & Data   | Careers HTML / JSON-LD Scraper                              |
+| **Yabnee**                  | Gulf / MENA        | Regional Tech           | HTML / JSON-LD Scraper + Company Pages                      |
+| **Google Boolean ATS**      | Global             | Multi-ATS (Serper.dev)  | Serper.dev Boolean Search API                               |
+| **JobMatch Palestine**      | Palestine          | Local & Tech            | HTML Scraper                                                |
+| **For9a**                   | MENA               | Youth & Tech            | HTML Scraper                                                |
+| **Akhtaboot**               | Jordan / MENA      | Corporate & Tech        | HTML Scraper                                                |
+| **GulfTalent**              | Gulf / MENA        | Senior & Enterprise     | HTML Scraper                                                |
 
 ---
 
@@ -201,7 +215,7 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
       🎯 Interactive Settings & /jobs              📄 Resume Matcher & Studio
 ```
 
-- **Phase 1 (Completed):** 20-source aggregation pipeline, PostgreSQL + optional Redis architecture, 4-stage classifier, Telegram bot, and CI/CD.
+- **Phase 1 (Completed):** 35-source aggregation pipeline, PostgreSQL + optional Redis architecture, background enrichment queue, 4-stage classifier, Telegram bot, and CI/CD.
 - **Phase 2 (Planned):** Web dashboard (Next.js) with saved-job tracking, CV skill matching, and Kanban application board.
 
 ---

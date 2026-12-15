@@ -50,6 +50,23 @@ export { JobMatchPalestineJobSource } from './regionalMena/jobmatchPalestine.sou
 export { GreenhouseJobSource, DEFAULT_GREENHOUSE_BOARDS } from './globalApi/greenhouse.source.js';
 export { LeverJobSource, DEFAULT_LEVER_BOARDS } from './globalApi/lever.source.js';
 export { AshbyJobSource, DEFAULT_ASHBY_BOARDS } from './globalApi/ashby.source.js';
+export { HimalayasJobSource } from './globalApi/himalayas.source.js';
+export { JobicyJobSource } from './globalApi/jobicy.source.js';
+export { RemoteOkJobSource } from './globalApi/remoteOk.source.js';
+export {
+  RealWorkFromAnywhereJobSource,
+  REAL_WORK_FROM_ANYWHERE_FEEDS,
+} from './globalApi/realWorkFromAnywhere.source.js';
+export { FourDayWeekJobSource } from './globalApi/fourDayWeek.source.js';
+export { WorkingNomadsJobSource } from './aggregators/workingNomads.source.js';
+export { DailyRemoteJobSource } from './aggregators/dailyRemote.source.js';
+export { JobgetherJobSource } from './aggregators/jobgether.source.js';
+export { BrightGazaJobSource } from './regionalMena/brightGaza.source.js';
+export { GGatewayJobSource } from './regionalMena/ggateway.source.js';
+export { TabbyJobSource } from './regionalMena/tabby.source.js';
+export { YabneeJobSource, DEFAULT_YABNEE_PAGES } from './regionalMena/yabnee.source.js';
+export { WorkableJobSource, DEFAULT_WORKABLE_BOARDS } from './atsBoards/workable.source.js';
+export { TeamtailorJobSource, DEFAULT_TEAMTAILOR_BOARDS } from './atsBoards/teamtailor.source.js';
 export { GoogleBooleanJobSource } from './aggregators/googleBoolean.source.js';
 export {
   SPECIALIZATION_SEARCH_QUERIES,

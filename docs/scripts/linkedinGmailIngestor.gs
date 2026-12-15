@@ -1,49 +1,23 @@
 /**
  * ============================================================================
- * LinkedIn Email Alerts Ingestor for DeployMe (Google Apps Script)
+ * LinkedIn & Google Alerts Ingestor for DeployMe (Google Apps Script)
  * ============================================================================
  *
  * PURPOSE:
  * Automates the collection of fresh job postings from official LinkedIn Job Alert
- * emails delivered to Gmail, parses and cleans the job details, and securely
- * pushes them into the DeployMe backend API (/api/internal/jobs/ingest).
+ * and Google Alerts emails delivered to Gmail, parses and cleans job details
+ * using bounded non-backtracking HTML matching, and pushes incremental batches
+ * to the async DeployMe ingestion endpoint (/api/internal/jobs/ingest -> 202).
  *
  * 100% Free - Eliminates the need for paid RapidAPI JSearch or Firecrawl scrapers.
  *
- * ----------------------------------------------------------------------------
  * SETUP INSTRUCTIONS:
- * ----------------------------------------------------------------------------
- * 1. Open Google Apps Script:
- *    Go to https://script.google.com and click "New project".
- *    Name the project: "DeployMe LinkedIn Ingestor".
- *
- * 2. Paste this Code:
- *    Replace everything in Code.gs with this entire script.
- *
- * 3. Configure Script Properties (Credentials):
- *    - Click on the gear icon (Project Settings ⚙️) on the left sidebar.
- *    - Scroll down to "Script Properties" and click "Edit script properties" -> "Add script property".
- *    - Add the following two properties:
- *      * API_URL          -> https://<your-render-app>.onrender.com/api/internal/jobs/ingest
- *      * API_BEARER_TOKEN -> <YOUR_PIPELINE_API_SECRET_OR_API_BEARER_TOKEN>
- *    - Click "Save script properties".
- *
- * 4. Test Ingestion:
- *    - In the editor toolbar, select "ingestLinkedInAlerts" from the function dropdown.
- *    - Click "Run".
- *    - Grant the required Gmail & UrlFetch permissions when prompted.
- *    - Check "Execution log" below the editor to verify processed jobs.
- *
- * 5. Configure Daily Trigger (20:30 Asia/Gaza):
- *    - Click the clock icon (Triggers ⏰) on the left sidebar.
- *    - Click "+ Add Trigger" in the bottom-right corner.
- *    - Choose which function to run: ingestLinkedInAlerts
- *    - Choose which runs should be handled: Head
- *    - Select event source: Time-driven
- *    - Select type of time based trigger: Day timer
- *    - Select time of day: 8pm to 9pm (or create a specific 20:30 trigger using createDailyTrigger())
- *    - Ensure your script timezone in Project Settings is set to "(GMT+02:00) Asia/Gaza" or your local timezone.
- *    - Click "Save".
+ * 1. Open https://script.google.com -> New project ("DeployMe LinkedIn Ingestor").
+ * 2. Paste this entire script into Code.gs.
+ * 3. Configure Script Properties:
+ *    - API_URL          -> https://<your-render-app>.onrender.com/api/internal/jobs/ingest
+ *    - API_BEARER_TOKEN -> <YOUR_PIPELINE_API_SECRET_OR_API_BEARER_TOKEN>
+ * 4. Run createDailyTrigger() or configure a daily 20:30 Asia/Gaza trigger.
  * ============================================================================
  */
 
@@ -53,6 +27,10 @@ var CONFIG = {
     '(from:(jobalerts-noreply@linkedin.com OR jobs-noreply@linkedin.com) OR from:googlealerts-noreply@google.com) newer_than:1d -label:Processed-DeployMe',
   LABEL_NAME: 'Processed-DeployMe',
   MAX_THREADS: 15,
+  BATCH_SIZE: 25,
+  MAX_EXECUTION_MS: 240000, // 4-minute hard guard (well below Google's 6-minute limit)
+  MAX_ANCHOR_TEXT_CHARS: 500,
+  MAX_ANCHORS_PER_EMAIL: 500,
   REQUEST_TIMEOUT_MS: 30000,
   PAYWALLED_DOMAINS: [
     'lensa.com',
@@ -66,10 +44,12 @@ var CONFIG = {
 };
 
 /**
- * Main entry point: Searches Gmail for LinkedIn alert emails, extracts jobs,
- * pushes them to the backend ingestion endpoint, and labels processed threads.
+ * Main entry point: Wakes Render via /health, processes Gmail alert threads
+ * incrementally within MAX_EXECUTION_MS, and labels each thread immediately
+ * after its batches are accepted (2xx).
  */
 function ingestLinkedInAlerts() {
+  var startTime = Date.now();
   var scriptProps = PropertiesService.getScriptProperties();
   var apiUrl = scriptProps.getProperty('API_URL');
   var apiToken = scriptProps.getProperty('API_BEARER_TOKEN');
@@ -81,112 +61,181 @@ function ingestLinkedInAlerts() {
     return;
   }
 
-  Logger.log('[DeployMe] Searching Gmail for LinkedIn job alert threads...');
+  Logger.log('[DeployMe] Searching Gmail for LinkedIn/Google job alert threads...');
   var threads = GmailApp.search(CONFIG.SEARCH_QUERY, 0, CONFIG.MAX_THREADS);
 
   if (!threads || threads.length === 0) {
-    Logger.log('[DeployMe] No unprocessed LinkedIn job alert emails found.');
+    Logger.log('[DeployMe] No unprocessed job alert emails found.');
     return;
   }
 
   Logger.log('[DeployMe] Found ' + threads.length + ' unprocessed email thread(s).');
 
-  // Ensure tracking label exists
-  var label = getOrCreateLabel(CONFIG.LABEL_NAME);
+  // Wake Render cold-start instance before posting batches
+  wakeBackendHealth(apiUrl);
 
-  var collectedJobs = [];
+  var label = getOrCreateLabel(CONFIG.LABEL_NAME);
   var seenUrls = {};
+  var totalAccepted = 0;
+  var threadsLabeled = 0;
 
   for (var i = 0; i < threads.length; i++) {
+    if (Date.now() - startTime >= CONFIG.MAX_EXECUTION_MS) {
+      Logger.log(
+        '[DeployMe] Time guard reached (' +
+          CONFIG.MAX_EXECUTION_MS +
+          'ms) after ' +
+          i +
+          ' thread(s). Stopping cleanly for next run.',
+      );
+      break;
+    }
+
     var thread = threads[i];
+    var threadJobs = [];
     var messages = thread.getMessages();
 
     for (var m = 0; m < messages.length; m++) {
-      var message = messages[m];
-      var fromHeader = (message.getFrom() || '').toLowerCase();
-      var htmlBody = message.getBody();
-      var messageDate = message.getDate();
+      try {
+        var message = messages[m];
+        var fromHeader = (message.getFrom() || '').toLowerCase();
+        var htmlBody = message.getBody();
+        var messageDate = message.getDate();
 
-      var parsedJobs =
-        fromHeader.indexOf('googlealerts-noreply@google.com') !== -1
-          ? extractGoogleAlertsFromHtml(htmlBody, messageDate)
-          : extractJobsFromHtml(htmlBody, messageDate);
+        var parsedJobs =
+          fromHeader.indexOf('googlealerts-noreply@google.com') !== -1
+            ? extractGoogleAlertsFromHtml(htmlBody, messageDate)
+            : extractJobsFromHtml(htmlBody, messageDate);
 
-      for (var j = 0; j < parsedJobs.length; j++) {
-        var job = parsedJobs[j];
-        if (job.url && !isPaywalledUrl(job.url) && !seenUrls[job.url]) {
-          seenUrls[job.url] = true;
-          collectedJobs.push(job);
+        for (var j = 0; j < parsedJobs.length; j++) {
+          var job = parsedJobs[j];
+          if (job.url && !isPaywalledUrl(job.url) && !seenUrls[job.url]) {
+            seenUrls[job.url] = true;
+            threadJobs.push(job);
+          }
         }
+      } catch (msgErr) {
+        Logger.log(
+          '[DeployMe] WARN: Failed parsing message #' +
+            m +
+            ' in thread #' +
+            i +
+            ': ' +
+            msgErr.toString(),
+        );
       }
     }
+
+    if (threadJobs.length === 0) {
+      thread.addLabel(label);
+      thread.markRead();
+      threadsLabeled++;
+      continue;
+    }
+
+    var allBatchesAccepted = sendThreadBatches(apiUrl, apiToken, threadJobs, startTime);
+    if (allBatchesAccepted) {
+      thread.addLabel(label);
+      thread.markRead();
+      threadsLabeled++;
+      totalAccepted += threadJobs.length;
+    } else {
+      Logger.log(
+        '[DeployMe] WARN: Thread #' + i + ' batch delivery incomplete; left unlabeled for retry.',
+      );
+    }
   }
 
-  Logger.log('[DeployMe] Total unique LinkedIn jobs extracted: ' + collectedJobs.length);
+  Logger.log(
+    '[DeployMe] Run finished in ' +
+      (Date.now() - startTime) +
+      'ms. Accepted jobs: ' +
+      totalAccepted +
+      ', Threads labeled: ' +
+      threadsLabeled +
+      '/' +
+      threads.length,
+  );
+}
 
-  if (collectedJobs.length === 0) {
-    Logger.log(
-      '[DeployMe] No valid job items could be extracted from messages. Marking threads as processed.',
-    );
-    for (var k = 0; k < threads.length; k++) {
-      threads[k].addLabel(label);
-      threads[k].markRead();
-    }
-    return;
-  }
+/**
+ * Pings /health on the backend origin to wake Render from cold start.
+ */
+function wakeBackendHealth(apiUrl) {
+  var originMatch = /^(https?:\/\/[^/]+)/i.exec(apiUrl || '');
+  if (!originMatch) return;
+  var healthUrl = originMatch[1] + '/health';
 
-  // Send jobs to DeployMe backend API
-  var success = sendJobsToBackend(apiUrl, apiToken, collectedJobs);
-
-  if (success) {
-    Logger.log(
-      '[DeployMe] Ingestion API call successful! Tagging threads with label "' +
-        CONFIG.LABEL_NAME +
-        '".',
-    );
-    for (var t = 0; t < threads.length; t++) {
-      threads[t].addLabel(label);
-      threads[t].markRead();
-    }
-  } else {
-    Logger.log('[DeployMe] Ingestion API call failed. Threads left unlabeled for next retry.');
+  try {
+    var response = UrlFetchApp.fetch(healthUrl, {
+      method: 'get',
+      muteHttpExceptions: true,
+    });
+    Logger.log('[DeployMe] /health warm-up status: ' + response.getResponseCode());
+  } catch (err) {
+    Logger.log('[DeployMe] WARN: /health warm-up ping failed (continuing): ' + err.toString());
   }
 }
 
 /**
- * Extracts job items from LinkedIn Job Alert HTML email body.
+ * Sends a thread's extracted jobs in incremental batches of CONFIG.BATCH_SIZE.
+ */
+function sendThreadBatches(apiUrl, apiToken, jobs, startTime) {
+  for (var offset = 0; offset < jobs.length; offset += CONFIG.BATCH_SIZE) {
+    if (Date.now() - startTime >= CONFIG.MAX_EXECUTION_MS) {
+      Logger.log('[DeployMe] Time guard hit mid-thread before sending remaining batch.');
+      return false;
+    }
+    var batch = jobs.slice(offset, offset + CONFIG.BATCH_SIZE);
+    if (!sendJobsToBackend(apiUrl, apiToken, batch)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Extracts bounded inner text between the end of an opening <a ...> tag and </a>
+ * without catastrophic regex backtracking.
+ */
+function extractBoundedAnchorInnerHtml(html, openingTagEndIndex) {
+  var windowEnd = Math.min(html.length, openingTagEndIndex + CONFIG.MAX_ANCHOR_TEXT_CHARS);
+  var slice = html.substring(openingTagEndIndex, windowEnd);
+  var closeIdx = slice.toLowerCase().indexOf('</a>');
+  if (closeIdx === -1) {
+    return '';
+  }
+  return slice.substring(0, closeIdx);
+}
+
+/**
+ * Extracts job items from LinkedIn Job Alert HTML email body using bounded non-backtracking matching.
  */
 function extractJobsFromHtml(html, messageDate) {
   var jobs = [];
   if (!html) return jobs;
 
-  // Pattern 1: Match <a> anchors linking to /jobs/view/ or containing currentJobId
-  // Examples:
-  // href="https://www.linkedin.com/comm/jobs/view/1234567890?..."
-  // href="https://www.linkedin.com/jobs/view/1234567890/..."
-  var linkRegex =
-    /<a[^>]+href=["'](https?:\/\/[^"']*(?:linkedin\.com\/(?:comm\/)?jobs\/view\/|currentJobId=)(\d+)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  var openTagRegex =
+    /<a\b[^>]{1,600}href=["'](https?:\/\/[^"']{1,500}(?:linkedin\.com\/(?:comm\/)?jobs\/view\/|currentJobId=)(\d+)[^"']{0,500})["'][^>]{0,300}>/gi;
 
   var match;
   var jobMap = {};
+  var matchesSeen = 0;
 
-  while ((match = linkRegex.exec(html)) !== null) {
-    var rawUrl = match[1];
+  while ((match = openTagRegex.exec(html)) !== null && matchesSeen < CONFIG.MAX_ANCHORS_PER_EMAIL) {
+    matchesSeen++;
     var jobId = match[2];
-    var anchorContent = match[3];
-
     var cleanUrl = 'https://www.linkedin.com/jobs/view/' + jobId;
     if (jobMap[cleanUrl]) {
       continue;
     }
 
-    var title = cleanHtmlText(anchorContent);
-    // Discard generic non-job anchor text
+    var anchorInner = extractBoundedAnchorInnerHtml(html, openTagRegex.lastIndex);
+    var title = cleanHtmlText(anchorInner);
     if (!title || title.length < 3 || isGenericText(title)) {
       continue;
     }
 
-    // Attempt to extract company and location near the matched anchor
     var surroundingContext = extractSurroundingContext(html, match.index, 1200);
     var metadata = extractCompanyAndLocation(surroundingContext, title);
 
@@ -204,7 +253,7 @@ function extractJobsFromHtml(html, messageDate) {
   }
 
   for (var key in jobMap) {
-    if (jobMap.hasOwnProperty(key)) {
+    if (Object.prototype.hasOwnProperty.call(jobMap, key)) {
       jobs.push(jobMap[key]);
     }
   }
@@ -213,22 +262,25 @@ function extractJobsFromHtml(html, messageDate) {
 }
 
 /**
- * Extracts Internship + Remote opportunities from Google Alerts HTML emails,
- * unwrapping Google redirect links and filtering out paywalled middleman domains.
+ * Extracts Internship + Remote opportunities from Google Alerts HTML emails
+ * using bounded non-backtracking matching and unwrapping Google redirect links.
  */
 function extractGoogleAlertsFromHtml(html, messageDate) {
   var jobs = [];
   if (!html) return jobs;
 
-  var alertLinkRegex =
-    /<a[^>]+href=["'](https?:\/\/(?:www\.)?google\.com\/url\?[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  var openTagRegex =
+    /<a\b[^>]{1,600}href=["'](https?:\/\/(?:www\.)?google\.com\/url\?[^"']{1,700})["'][^>]{0,300}>/gi;
   var match;
   var seen = {};
+  var matchesSeen = 0;
 
-  while ((match = alertLinkRegex.exec(html)) !== null) {
+  while ((match = openTagRegex.exec(html)) !== null && matchesSeen < CONFIG.MAX_ANCHORS_PER_EMAIL) {
+    matchesSeen++;
     var rawRedirect = match[1].replace(/&amp;/g, '&');
     var targetUrl = unwrapGoogleAlertUrl(rawRedirect);
-    var title = cleanHtmlText(match[2]);
+    var anchorInner = extractBoundedAnchorInnerHtml(html, openTagRegex.lastIndex);
+    var title = cleanHtmlText(anchorInner);
 
     if (!targetUrl || !title || title.length < 4 || isGenericText(title)) {
       continue;
@@ -308,14 +360,37 @@ function extractCompanyAndLocation(contextHtml, title) {
 }
 
 /**
+ * Strips `<tag>...</tag>` blocks linearly via indexOf (zero regex backtracking).
+ */
+function stripTagBlockLinear(html, tagName) {
+  var output = html;
+  var openNeedle = '<' + tagName;
+  var closeNeedle = '</' + tagName + '>';
+  var guard = 0;
+
+  while (guard < 50) {
+    guard++;
+    var lower = output.toLowerCase();
+    var startIdx = lower.indexOf(openNeedle);
+    if (startIdx === -1) break;
+    var endIdx = lower.indexOf(closeNeedle, startIdx);
+    if (endIdx === -1) {
+      output = output.substring(0, startIdx);
+      break;
+    }
+    output = output.substring(0, startIdx) + ' ' + output.substring(endIdx + closeNeedle.length);
+  }
+  return output;
+}
+
+/**
  * Strips HTML tags, decodes common entities, and normalizes whitespaces.
  */
 function cleanHtmlText(htmlSnippet) {
   if (!htmlSnippet) return '';
-  return htmlSnippet
-    .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<[^>]+>/g, ' ')
+  var withoutBlocks = stripTagBlockLinear(stripTagBlockLinear(htmlSnippet, 'style'), 'script');
+  return withoutBlocks
+    .replace(/<[^>]{0,400}>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&quot;/gi, '"')
@@ -375,7 +450,7 @@ function extractSurroundingContext(html, index, length) {
 }
 
 /**
- * Sends parsed jobs to the backend internal ingestion endpoint.
+ * Sends a batch of parsed jobs to the backend internal ingestion endpoint.
  */
 function sendJobsToBackend(apiUrl, apiToken, jobs) {
   var payload = {
@@ -397,15 +472,14 @@ function sendJobsToBackend(apiUrl, apiToken, jobs) {
     var statusCode = response.getResponseCode();
     var responseText = response.getContentText();
 
-    Logger.log('[DeployMe] Backend Response Code: ' + statusCode);
+    Logger.log('[DeployMe] Backend Response Code: ' + statusCode + ' (batch=' + jobs.length + ')');
     Logger.log('[DeployMe] Backend Response Body: ' + responseText);
 
     if (statusCode >= 200 && statusCode < 300) {
       return true;
-    } else {
-      Logger.log('[DeployMe] ERROR: Backend returned error status ' + statusCode);
-      return false;
     }
+    Logger.log('[DeployMe] ERROR: Backend returned error status ' + statusCode);
+    return false;
   } catch (err) {
     Logger.log('[DeployMe] ERROR: Exception occurred during UrlFetchApp: ' + err.toString());
     return false;
@@ -426,10 +500,8 @@ function getOrCreateLabel(labelName) {
 
 /**
  * Helper function to programmatically set up a daily trigger at 20:30 Asia/Gaza.
- * Run this function once from the Apps Script editor toolbar if preferred.
  */
 function createDailyTrigger() {
-  // Delete existing triggers for this function to prevent duplicate schedules
   var triggers = ScriptApp.getProjectTriggers();
   for (var i = 0; i < triggers.length; i++) {
     if (triggers[i].getHandlerFunction() === 'ingestLinkedInAlerts') {
@@ -437,7 +509,6 @@ function createDailyTrigger() {
     }
   }
 
-  // Create new daily trigger at 20:30
   ScriptApp.newTrigger('ingestLinkedInAlerts')
     .timeBased()
     .atHour(20)
