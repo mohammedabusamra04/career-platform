@@ -30,6 +30,7 @@ export class JobSourceRegistry {
     ['lever', { ar: 'ليفر (Lever)', en: 'Lever' }],
     ['ashby', { ar: 'أشبي (Ashby)', en: 'Ashby' }],
     ['google_alerts', { ar: 'تنبيهات جوجل (Google Alerts)', en: 'Google Alerts' }],
+    ['google_boolean', { ar: 'Google Boolean Search', en: 'Google Boolean Search' }],
   ]);
 
   /**

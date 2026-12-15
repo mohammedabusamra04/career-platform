@@ -9,7 +9,9 @@ import env from './config/env.js';
 import redisClient from './config/redis.js';
 import logger from './shared/utils/logger.js';
 import * as services from './config/services.js';
-
+import { getLastPruningStats } from './shared/database/pruning.service.js';
+import { getAiClassificationStats } from './modules/jobs/classifier/geminiAmbiguity.resolver.js';
+import { PrismaService, getDbLatencyStats } from './shared/database/prisma.service.js';
 const app = express();
 
 app.use(express.json());
@@ -295,16 +297,43 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
     );
   }
 
-  return buildHealthTelemetry({
-    database: {
-      status: dbStatus,
-      pool,
-    },
-    lastDigestSlot,
-    subscribers: subscribersSummary,
-    enrichmentQueue,
-  });
+  return {
+    ...buildHealthTelemetry({
+      database: {
+        status: dbStatus,
+        pool,
+      },
+      lastDigestSlot,
+      subscribers: subscribersSummary,
+      enrichmentQueue,
+    }),
+    pruning: getLastPruningStats(),
+    dbLatency: getDbLatencyStats(),
+    aiClassification: getAiClassificationStats(),
+  };
 }
+app.get('/go/:jobId', async (req, res) => {
+  try {
+    const { jobId } = req.params;
+    const userId = typeof req.query.u === 'string' ? req.query.u.trim() : '';
+    const prisma = PrismaService.getInstance();
+    const job = await prisma.job.findUnique({
+      where: { id: jobId },
+      select: { applicationUrl: true, url: true },
+    });
+    const target = (job?.applicationUrl || job?.url || '').trim();
+    if (!target || !/^https?:\/\//i.test(target)) {
+      res.status(404).send('Job link not found');
+      return;
+    }
+    if (userId) {
+      void services.sentJobRepository.recordFeedback(userId, jobId, 'LIKE').catch(() => {});
+    }
+    res.redirect(302, target);
+  } catch {
+    res.status(500).send('Unable to open job link');
+  }
+});
 
 app.get('/health', async (_req, res, next) => {
   try {

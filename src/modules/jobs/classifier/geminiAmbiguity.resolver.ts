@@ -23,6 +23,7 @@ export const AIAmbiguityResolutionSchema = z.object({
 
 export const AIRemoteScopeResolutionSchema = z.object({
   remoteScope: z.nativeEnum(RemoteScope),
+  workType: z.enum(['ON_SITE', 'HYBRID', 'REMOTE']).optional(),
   country: z.string().max(64).nullable().optional(),
   confidence: z.number().min(0).max(1),
   reasoning: z.string().max(200),
@@ -34,6 +35,30 @@ export type AIRemoteScopeResolution = z.infer<typeof AIRemoteScopeResolutionSche
 /** Minimal interface for text generation capability in AI providers. */
 export interface TextGenerator {
   generateText(prompt: string): Promise<string | undefined>;
+}
+
+export interface AiClassificationStats {
+  totalAiCalls: number;
+  specializationResolved: number;
+  remoteScopeResolved: number;
+  restrictedToCountry: number;
+  workTypeConflictsResolved: number;
+  aiFailures: number;
+  lastUpdatedAt: string | null;
+}
+
+const aiStats: AiClassificationStats = {
+  totalAiCalls: 0,
+  specializationResolved: 0,
+  remoteScopeResolved: 0,
+  restrictedToCountry: 0,
+  workTypeConflictsResolved: 0,
+  aiFailures: 0,
+  lastUpdatedAt: null,
+};
+
+export function getAiClassificationStats(): AiClassificationStats {
+  return { ...aiStats };
 }
 
 /**
@@ -88,13 +113,16 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
     const cleanDesc = (input.description || '').trim().slice(0, 500);
 
     const prompt = this.buildPrompt(cleanTitle, cleanDesc);
-
+    aiStats.totalAiCalls += 1;
+    aiStats.lastUpdatedAt = new Date().toISOString();
+    
     try {
       const provider = this.getProvider();
       const rawText = await this.executeWithTimeout(provider.generateText(prompt), this.timeoutMs);
 
       if (!rawText || !rawText.trim()) {
         logger.warn(`[GeminiAmbiguityResolver] Empty response received for title: "${cleanTitle}"`);
+        aiStats.aiFailures += 1;
         return {
           specialization: null,
           confidence: 0,
@@ -102,11 +130,18 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
         };
       }
 
-      return this.parseAndValidateResponse(rawText, cleanTitle);
+      const result = this.parseAndValidateResponse(rawText, cleanTitle);
+      if (result.specialization) {
+        aiStats.specializationResolved += 1;
+      } else {
+        aiStats.aiFailures += 1;
+      }
+      return result;
     } catch (err) {
       logger.warn(
         `[GeminiAmbiguityResolver] Outage or API error resolving title "${cleanTitle}": ${err instanceof Error ? err.message : String(err)}`,
       );
+      aiStats.aiFailures += 1;
       return {
         specialization: null,
         confidence: 0,
@@ -125,11 +160,14 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
     const cleanLocation = (input.location || '').trim();
     const cleanDesc = (input.description || '').trim().slice(0, 600);
     const prompt = this.buildRemoteScopePrompt(cleanTitle, cleanLocation, cleanDesc);
-
+    aiStats.totalAiCalls += 1;
+    aiStats.lastUpdatedAt = new Date().toISOString();
+    
     try {
       const provider = this.getProvider();
       const rawText = await this.executeWithTimeout(provider.generateText(prompt), this.timeoutMs);
       if (!rawText || !rawText.trim()) {
+        aiStats.aiFailures += 1;
         return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
       }
 
@@ -139,14 +177,25 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
         logger.warn(
           `[GeminiAmbiguityResolver] RemoteScope Zod validation failed for "${cleanTitle}": ${result.error.message}`,
         );
+        aiStats.aiFailures += 1;
         return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
       }
 
       const normCountry = result.data.country
         ? (normalizeTargetCountry(result.data.country) ?? null)
         : null;
+      if (result.data.remoteScope !== RemoteScope.UNKNOWN) {
+        aiStats.remoteScopeResolved += 1;
+      }
+      if (result.data.remoteScope === RemoteScope.COUNTRY) {
+        aiStats.restrictedToCountry += 1;
+      }
+      if (result.data.workType === 'ON_SITE' || result.data.workType === 'HYBRID' || result.data.workType === 'REMOTE') {
+        aiStats.workTypeConflictsResolved += 1;
+      }
       return {
         remoteScope: result.data.remoteScope,
+        ...(result.data.workType === 'ON_SITE' || result.data.workType === 'HYBRID' || result.data.workType === 'REMOTE' ? { workType: result.data.workType } : {}),
         country: normCountry,
         confidence: result.data.confidence,
         reasoning: result.data.reasoning,
@@ -155,12 +204,13 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
       logger.warn(
         `[GeminiAmbiguityResolver] RemoteScope resolution error for "${cleanTitle}": ${err instanceof Error ? err.message : String(err)}`,
       );
+      aiStats.aiFailures += 1;
       return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
     }
   }
 
   private buildRemoteScopePrompt(title: string, location: string, description: string): string {
-    return `SYSTEM: You classify remote work geographic eligibility into WORLDWIDE, REGION, COUNTRY, or UNKNOWN.
+    return `SYSTEM: You classify remote work geographic eligibility into WORLDWIDE, REGION, COUNTRY, or UNKNOWN. Also classify workType following strict priority: ON_SITE (if physical attendance at a country/city is required), HYBRID (if partial office + remote is mentioned), REMOTE (only if fully remote), and country as an ISO-2 code (e.g., US for US-based) if COUNTRY, otherwise null.
 
 Job Title: ${title}
 Location: ${location || 'Unspecified'}
@@ -170,6 +220,7 @@ ${description || 'No description provided.'}
 Respond strictly with valid JSON:
 {
   "remoteScope": "WORLDWIDE" | "REGION" | "COUNTRY" | "UNKNOWN",
+  "workType": "ON_SITE" | "HYBRID" | "REMOTE",
   "country": "<2-letter ISO code if COUNTRY, otherwise null>",
   "confidence": <number between 0.0 and 1.0>,
   "reasoning": "<short explanation, max 200 chars>"

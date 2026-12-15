@@ -1,4 +1,6 @@
+import logger from '../shared/utils/logger.js';
 import redisClient from './redis.js';
+import { PrismaService } from '../shared/database/prisma.service.js';
 
 import { RedisAdapter } from '../cache/redis.adapter.js';
 
@@ -29,6 +31,7 @@ import {
   GreenhouseJobSource,
   LeverJobSource,
   AshbyJobSource,
+  GoogleBooleanJobSource,
 } from '../modules/jobs/sources/index.js';
 import type { JobSource } from '../modules/jobs/sources/jobSource.interface.js';
 
@@ -109,6 +112,7 @@ export const activeJobSources: JobSource[] = [
     ? [new AdzunaJobSource(env.adzunaAppId, env.adzunaAppKey)]
     : []),
   ...(env.joobleApiKey ? [new JoobleJobSource(env.joobleApiKey, { maxAgeDays: 3 })] : []),
+  ...(env.serperApiKey || (env.googleCseApiKey && env.googleCseCx) ? [new GoogleBooleanJobSource()] : []),
 ];
 
 import { PrismaJobRepository } from '../modules/jobs/repositories/prismaJob.repository.js';
@@ -199,6 +203,32 @@ export const jobNotificationScheduler = new JobNotificationScheduler(
   subscriptionService,
   preferenceService,
 );
+const EMPTY_DIGEST_MESSAGES = {
+ar: [
+  '🌙 مساء الخير! فحصنا كل المصادر اليوم، وما ظهرت وظائف جديدة تطابق تخصصك ولم تصلك من قبل. الفرص الصح بتاخد وقتها، استمر في تطوير مشاريعك وبكرة بنفحص السوق من جديد. 💼 تقدر تراجع الفرص المتاحة بـ /jobs أو توسّع فلاترك من /settings.',
+  '✨ أهلاً بك! السوق اليوم هادي بالنسبة لتخصصك وما نزلت فرص جديدة مطابقة لإعداداتك. استغل هذا الهدوء لتحديث الـ CV أو إضافة لمسة على مشاريعك في GitHub للدفعة الجاية. 💡 تقدر تشوف الفرص السابقة بـ /jobs أو تعدل فلاترك من /settings.',
+  '🌟 مساء النور! عملنا جولة على كل المصادر اليوم، لكن ما في وظائف جديدة مطابقة لاهتماماتك غير اللي وصلك قبل. لا تشيل هم، هدوء السوق مؤقت وبكرة ممكن تلاقي الفرصة اللي بتستناها. 🔍 تقدر تتصفح الموجود بـ /jobs أو توسّع البحث من /settings.',
+  '🌱 يا هلا! اليوم كان هادي شوي في سوق الوظائف لتخصصك وما توفرت فرص جديدة لم تصلك سابقاً. خطوة صغيرة كل يوم في مهاراتك بتفرق وقت الجد، وبكرة بنرجع نفحصلك السوق بدفعة جديدة. 📋 راجع الفرص السابقة بـ /jobs أو عدل تفضيلاتك من /settings.',
+  '👋 مرحباً! فحصنا السوق اليوم وما لقينا وظائف جديدة تطابق فلاترك الحالية. أحياناً هدوء اليوم بيكون فرصة ذهبية ترتب فيها ملفاتك وتكون جاهز لأقوى إعلان بكرة. 💼 شوف الفرص المحفوظة بـ /jobs أو جرّب توسيع خياراتك من /settings.',
+  ],
+en: [
+  "🌙 Good evening! We checked all sources today, and no new jobs matched your specialization that you haven't already received. The right opportunities take time, so keep building your projects and we'll scan the market again tomorrow. 💼 You can review available roles with /jobs or widen your filters in /settings.",
+'✨ Hey there! The market is quiet for your stack today, with no new listings matching your preferences. Use this calm moment to polish your CV or add a touch to your GitHub projects for the next wave. 💡 Check past roles with /jobs or adjust your filters in /settings.',
+"🌟 Good evening! We ran a sweep across all sources today, but no new roles matched your interests beyond what you've already seen. Don't worry, a quiet market is temporary, and tomorrow could bring the opportunity you've been waiting for. 🔍 Browse existing listings with /jobs or broaden your search in /settings.",
+"🌱 Hi there! Today was a bit quiet in the job market for your specialization, with no new unseen roles coming through. A small step every day in your skills makes a difference when it counts, and we'll scan the market with a fresh batch tomorrow. 📋 Review past roles with /jobs or update your preferences in /settings.",
+"👋 Hello! We checked the market today and didn't find new roles matching your current filters. Sometimes a quiet day is a golden chance to organize your portfolio and be ready for tomorrow's strongest openings. 💼 View saved roles with /jobs or try expanding your options in /settings.",
+],
+} as const;
+
+async function sendEmptyDigestEncouragement(telegramId: string | number, language?: string): Promise<void> {
+const pool = language === 'en' ? EMPTY_DIGEST_MESSAGES.en : EMPTY_DIGEST_MESSAGES.ar;
+const msg = pool[Math.floor(Math.random() * pool.length)] ?? pool[0];
+try {
+await bot.api.sendMessage(telegramId, msg);
+} catch (err) {
+logger.warn(`[Digest] Failed sending empty-digest encouragement to ${telegramId}: ${(err as Error).message}`);
+}
+}
 
 const digestSendHandler: DigestSendHandler = async (userId: string) => {
   try {
@@ -216,6 +246,7 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
       (j) => !sentSet.has(j.id) && (!j.analysisStatus || j.analysisStatus === 'READY'),
     );
     if (unsentJobs.length === 0) {
+      await sendEmptyDigestEncouragement(user.telegramId, (user as { language?: string }).language);
       return { success: true };
     }
 
@@ -240,15 +271,59 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
           )
         : matched;
 
-    const jobsToSend = filtered.slice(0, 15).map((m) => ({
+    const prisma = PrismaService.getInstance();
+    const likedRows = await prisma.sentJob.findMany({
+      where: { userId, feedback: 'LIKE' },
+      orderBy: { sentAt: 'desc' },
+      take: 25,
+      select: { job: { select: { skills: true, workType: true } } },
+    });
+
+    const skillWeights = new Map<string, number>();
+    const workTypeWeights = new Map<string, number>();
+    for (const row of likedRows) {
+      for (const skill of row.job.skills ?? []) {
+        const key = skill.trim().toLowerCase();
+        if (key) skillWeights.set(key, (skillWeights.get(key) ?? 0) + 1);
+      }
+      if (row.job.workType) {
+        workTypeWeights.set(row.job.workType, (workTypeWeights.get(row.job.workType) ?? 0) + 1);
+      }
+    }
+
+    const ranked = [...filtered].sort((a, b) => {
+      const boostFor = (item: (typeof filtered)[number]): number => {
+        let boost = 0;
+        for (const s of ((item.job as { skills?: string[] }).skills ?? [])) {
+          boost += Math.min(3, skillWeights.get(s.trim().toLowerCase()) ?? 0) * 2;
+        }
+        if (item.job.workType && workTypeWeights.has(item.job.workType)) {
+          boost += 4;
+        }
+        return Math.min(20, boost);
+      };
+      return b.scoring.score + boostFor(b) - (a.scoring.score + boostFor(a));
+    });
+
+    const publicBaseUrl = (
+      process.env.RENDER_EXTERNAL_URL ||
+      process.env.APP_URL ||
+      'https://career-platform-6p7y.onrender.com'
+    ).replace(/\/+$/, '');
+
+    const jobsToSend = ranked.slice(0, 15).map((m) => ({
       ...m.job,
       id: m.job.id,
       title: m.job.title ?? 'Untitled Role',
       company: (m.job as { company?: string }).company ?? 'Company',
+      applicationUrl: m.job.id
+        ? `${publicBaseUrl}/go/${m.job.id}?u=${encodeURIComponent(userId)}`
+        : m.job.applicationUrl,
       score: m.scoring.score,
     }));
 
     if (jobsToSend.length === 0) {
+      await sendEmptyDigestEncouragement(user.telegramId, (user as { language?: string }).language);
       return { success: true };
     }
 

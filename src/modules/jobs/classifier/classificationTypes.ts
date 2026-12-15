@@ -59,6 +59,7 @@ export interface RemoteScopeResolutionInput {
 
 export interface RemoteScopeResolutionOutput {
   remoteScope: RemoteScope;
+  workType?: 'ON_SITE' | 'HYBRID' | 'REMOTE';
   country?: string | null;
   confidence: number;
   reasoning?: string;

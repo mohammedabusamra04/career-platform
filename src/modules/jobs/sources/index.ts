@@ -50,6 +50,7 @@ export { JobMatchPalestineJobSource } from './jobmatchPalestine.source.js';
 export { GreenhouseJobSource, DEFAULT_GREENHOUSE_BOARDS } from './greenhouse.source.js';
 export { LeverJobSource, DEFAULT_LEVER_BOARDS } from './lever.source.js';
 export { AshbyJobSource, DEFAULT_ASHBY_BOARDS } from './ashby.source.js';
+export { GoogleBooleanJobSource } from './googleBoolean.source.js';
 export {
   SPECIALIZATION_SEARCH_QUERIES,
   buildSpecializationQueries,

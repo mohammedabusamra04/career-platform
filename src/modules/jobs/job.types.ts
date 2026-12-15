@@ -26,6 +26,7 @@ export enum JobSourceType {
   ASHBY = 'ashby',
   LINKEDIN = 'linkedin',
   GOOGLE_ALERTS = 'google_alerts',
+  GOOGLE_BOOLEAN = 'google_boolean',
   OTHER = 'other',
 }
 

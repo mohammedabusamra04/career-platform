@@ -5,8 +5,6 @@ import { JobSourceType } from '../job.types.js';
 import { BaseJobSource } from './base.source.js';
 import { ExperienceLevel, WorkType } from '../../../shared/types/job.js';
 import {
-  DEFAULT_MAX_JOBS_PER_SOURCE,
-  DEFAULT_MAX_PAGES_PER_QUERY,
   collectPaginatedItems,
   extractHtmlListingDate,
   fetchHtmlPage,
@@ -24,8 +22,8 @@ export class TanqeebJobSource extends BaseJobSource {
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
     return collectPaginatedItems<Job>({
       query,
-      maxJobs: DEFAULT_MAX_JOBS_PER_SOURCE,
-      maxPages: DEFAULT_MAX_PAGES_PER_QUERY,
+      maxJobs: 40,
+      maxPages: 2,
       fetchPage: (searchQuery, page) => {
         const baseUrl = `https://www.tanqeeb.com/en/jobs/search?keywords=${encodeURIComponent(searchQuery.jobTitle.trim())}`;
         const url = page > 1 ? `${baseUrl}&page=${page}` : baseUrl;

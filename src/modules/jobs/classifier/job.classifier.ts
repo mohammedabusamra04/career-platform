@@ -370,9 +370,13 @@ export class DeterministicJobClassifier {
       (job.location && job.location.trim().length > 0) ||
       (job.description && job.description.trim().length > 0),
     );
-    if (
+const combinedText = `${job.title || ''} ${job.location || ''} ${job.description || ''}`.toLowerCase();
+    const hasRemoteCue = /\bremote\b/.test(combinedText);
+const hasOnsiteOrHybridCue = /\b(hybrid|on-?site|onsite|in-?office)\b/.test(combinedText);
+const hasWorkTypeConflict = hasRemoteCue && hasOnsiteOrHybridCue;
+    if(( (
       result.remoteScope === RemoteScope.UNKNOWN &&
-      hasGeoContext &&
+      hasGeoContext) || hasWorkTypeConflict) &&
       typeof resolver.resolveRemoteScope === 'function'
     ) {
       try {

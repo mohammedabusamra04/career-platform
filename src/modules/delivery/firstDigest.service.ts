@@ -136,10 +136,20 @@ export class FirstDigestService {
           logger.info(
             `[FirstDigestService] Database pool has 0 active jobs for [${preferences.specializations.join(', ')}]. Triggering immediate on-demand collection...`,
           );
-          await collector({
+          let timeoutId: ReturnType<typeof setTimeout> | undefined;
+          try {
+            await Promise.race([
+              collector({
             jobTitle: preferences.specializations[0] || '',
             experienceLevel: (preferences.experienceLevel as any) || undefined,
-          });
+          }),
+              new Promise<never>((_, reject) => {
+                timeoutId = setTimeout(() => reject(new Error('On-demand collection timed out after 15000ms')), 15000);
+                }),
+              ]);
+            } finally {
+            if (timeoutId !== undefined) { clearTimeout(timeoutId); }
+          }
 
           // Re-query via JobExplorerService after collection
           explorerResult = await this.getJobExplorer().getJobsForUser(userId, {
