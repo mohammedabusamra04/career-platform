@@ -421,5 +421,55 @@ describe('JoobleJobSource (Freshness & Link Verification)', () => {
       global.fetch = vi.fn().mockRejectedValue(new Error('Connection timed out'));
       expect(await isJobLinkActive('https://jooble.org/desc/timeout')).toBe(true);
     });
+
+    it('reuses HTML fetched during isJobLinkActive to enrich job description without a duplicate GET request', async () => {
+      vi.spyOn(Date, 'now').mockReturnValue(mockNow);
+
+      const freshItem = {
+        id: 'reuse-1',
+        title: 'Senior Backend Engineer',
+        location: 'Remote',
+        snippet: 'Short snippet...',
+        link: 'https://jooble.org/desc/reuse-1',
+        company: 'ReuseCorp',
+        updated: '2026-11-20T10:00:00.000Z',
+      };
+
+      const fetchMock = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          return {
+            ok: true,
+            json: async () => ({ totalCount: 1, jobs: [freshItem] }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () => `
+            <html>
+              <head>
+                <script type="application/ld+json">
+                  {
+                    "@type": "JobPosting",
+                    "description": "<p>Full Senior Backend Engineer role building scalable Node.js, TypeScript, and PostgreSQL APIs in a 100% remote engineering team.</p>"
+                  }
+                </script>
+              </head>
+              <body><a href="/apply">Apply</a></body>
+            </html>
+          `,
+        };
+      });
+      global.fetch = fetchMock;
+
+      const jobs = await source.fetchJobs({ jobTitle: 'Backend Engineer' });
+
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0].description).toContain(
+        'Full Senior Backend Engineer role building scalable Node.js',
+      );
+      // 1 POST search call + 1 GET verification/enrichment call (no duplicate GET)
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
   });
 });

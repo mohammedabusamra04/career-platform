@@ -7,6 +7,7 @@ import {
   RegionPreference,
   RemoteScope,
   JobStatus,
+  JobAnalysisStatus,
   DeliveryStatus,
   FeedbackType,
   ExperienceLevel,
@@ -57,6 +58,13 @@ describe('TASK-20.1: Prisma Schema Definition & Relational Entities', () => {
     expect(JobStatus.CLOSED).toBe('CLOSED');
   });
 
+  it('should export JobAnalysisStatus enum with PENDING, PROCESSING, READY, FAILED', () => {
+    expect(JobAnalysisStatus.PENDING).toBe('PENDING');
+    expect(JobAnalysisStatus.PROCESSING).toBe('PROCESSING');
+    expect(JobAnalysisStatus.READY).toBe('READY');
+    expect(JobAnalysisStatus.FAILED).toBe('FAILED');
+  });
+
   it('should export DeliveryStatus enum with PENDING, SENT, FAILED, BLOCKED', () => {
     expect(DeliveryStatus.PENDING).toBe('PENDING');
     expect(DeliveryStatus.SENT).toBe('SENT');
@@ -96,9 +104,9 @@ describe('TASK-20.1: Prisma Schema Definition & Relational Entities', () => {
     expect(schemaContent).toContain('onDelete: Cascade');
 
     // Unique constraints
-    expect(schemaContent).toContain('telegramId       BigInt            @unique');
-    expect(schemaContent).toContain('deduplicationKey        String          @unique');
-    expect(schemaContent).toContain('slotKey         String           @unique');
+    expect(schemaContent).toMatch(/telegramId\s+BigInt\s+@unique/);
+    expect(schemaContent).toMatch(/deduplicationKey\s+String\s+@unique/);
+    expect(schemaContent).toMatch(/slotKey\s+String\s+@unique/);
     expect(schemaContent).toContain('@@unique([userId, jobId])');
     expect(schemaContent).toContain('@@unique([slotId, userId])');
 
@@ -106,6 +114,11 @@ describe('TASK-20.1: Prisma Schema Definition & Relational Entities', () => {
     expect(schemaContent).toContain('@@index([preferenceHash])');
     expect(schemaContent).toContain('@@index([status, publishedAt(sort: Desc)])');
     expect(schemaContent).toContain('@@index([primarySpecialization, remoteScope, status])');
+    expect(schemaContent).toContain('@@index([analysisStatus, createdAt])');
+    expect(schemaContent).toContain('analysisStatus          JobAnalysisStatus @default(READY)');
+    expect(schemaContent).toContain('analysisAttempts        Int               @default(0)');
+    expect(schemaContent).toContain('lastAnalysisError       String?           @db.Text');
+    expect(schemaContent).toContain('enrichedAt              DateTime?');
   });
 
   it('should verify domain entity mapping isolation pattern', () => {

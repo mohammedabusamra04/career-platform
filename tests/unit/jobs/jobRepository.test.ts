@@ -394,6 +394,128 @@ describe('PrismaJobRepository - Job Storage & Active Lifecycle (TASK-22)', () =>
       expect(callArg.select).toBeDefined();
       expect(callArg.select.description).toBeUndefined();
       expect(callArg.select.skills).toBeUndefined();
+      expect(callArg.where.AND[0].analysisStatus).toBe('READY');
+    });
+  });
+
+  describe('TASK-62 Enrichment Queue Repository Methods', () => {
+    it('filters explorer and digest queries strictly to analysisStatus = READY', async () => {
+      mockPrisma.job.findMany.mockResolvedValue([sampleDbRecord]);
+
+      await repository.findActiveJobsForSpecializations(['BACKEND'], 100);
+      expect(mockPrisma.job.findMany.mock.calls[0][0].where.analysisStatus).toBe('READY');
+
+      await repository.findExplorerCandidates({ specializations: ['BACKEND'], limit: 100 });
+      const explorerWhere = mockPrisma.job.findMany.mock.calls[1][0].where;
+      expect(explorerWhere.AND[0].analysisStatus).toBe('READY');
+    });
+
+    it('finds existing jobs by deduplicationKey or active semanticKey including PENDING/PROCESSING', async () => {
+      mockPrisma.job.findMany.mockResolvedValue([
+        {
+          id: 'job-pending-1',
+          deduplicationKey: 'dedup-p1',
+          semanticKey: 'sem-p1',
+          analysisStatus: 'PENDING',
+          status: 'ACTIVE',
+          primarySpecialization: 'BACKEND',
+          secondarySpecialization: null,
+          remoteScope: 'UNKNOWN',
+          country: null,
+          experienceLevel: 'UNKNOWN',
+          workType: 'FULL_TIME',
+          enrichedAt: null,
+        },
+      ]);
+
+      const matches = await repository.findExistingByKeys(['dedup-p1'], ['sem-p1']);
+      expect(matches).toHaveLength(1);
+      expect(matches[0].analysisStatus).toBe('PENDING');
+      expect(mockPrisma.job.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [
+              { deduplicationKey: { in: ['dedup-p1'] } },
+              { semanticKey: { in: ['sem-p1'] }, status: 'ACTIVE' },
+            ],
+          },
+        }),
+      );
+    });
+
+    it('claims PENDING jobs atomically and transitions them to PROCESSING', async () => {
+      const pendingRow = { ...sampleDbRecord, id: 'job-p1', analysisStatus: 'PENDING' };
+      mockPrisma.job.findMany.mockResolvedValue([pendingRow]);
+      mockPrisma.job.updateMany.mockResolvedValue({ count: 1 });
+
+      const claimed = await repository.claimPendingJobsForEnrichment(5, { maxAttempts: 3 });
+
+      expect(claimed).toHaveLength(1);
+      expect(claimed[0].analysisStatus).toBe('PROCESSING');
+      expect(mockPrisma.job.updateMany).toHaveBeenCalledWith({
+        where: { id: 'job-p1', analysisStatus: 'PENDING' },
+        data: { analysisStatus: 'PROCESSING' },
+      });
+    });
+
+    it('transitions job from PROCESSING -> READY on enrichment completion and tracks retry -> FAILED', async () => {
+      mockPrisma.job.update.mockResolvedValueOnce({
+        ...sampleDbRecord,
+        analysisStatus: 'READY',
+        enrichedAt: new Date(),
+      });
+
+      const readyJob = await repository.markJobAnalysisReady('job-uuid-1', {
+        description: 'Enriched full description',
+        primarySpecialization: 'BACKEND',
+        secondarySpecialization: null,
+        remoteScope: 'WORLDWIDE',
+        country: null,
+        experienceLevel: 'SENIOR',
+        workType: 'FULL_TIME',
+      });
+      expect(readyJob.analysisStatus).toBe('READY');
+
+      // Attempt 1 (< 3) returns to PENDING
+      mockPrisma.job.update
+        .mockResolvedValueOnce({ ...sampleDbRecord, analysisAttempts: 1 })
+        .mockResolvedValueOnce({
+          ...sampleDbRecord,
+          analysisAttempts: 1,
+          analysisStatus: 'PENDING',
+        });
+
+      const retried = await repository.markJobAnalysisRetryOrFailed('job-uuid-1', 'Timeout', 3);
+      expect(retried.analysisStatus).toBe('PENDING');
+
+      // Attempt 3 (>= 3) transitions to FAILED
+      mockPrisma.job.update
+        .mockResolvedValueOnce({ ...sampleDbRecord, analysisAttempts: 3 })
+        .mockResolvedValueOnce({
+          ...sampleDbRecord,
+          analysisAttempts: 3,
+          analysisStatus: 'FAILED',
+        });
+
+      const failed = await repository.markJobAnalysisRetryOrFailed('job-uuid-1', 'HTTP 429', 3);
+      expect(failed.analysisStatus).toBe('FAILED');
+    });
+
+    it('aggregates queue metrics across PENDING, PROCESSING, READY, FAILED', async () => {
+      mockPrisma.job.groupBy = vi.fn().mockResolvedValue([
+        { analysisStatus: 'PENDING', _count: { _all: 5 } },
+        { analysisStatus: 'PROCESSING', _count: { _all: 2 } },
+        { analysisStatus: 'READY', _count: { _all: 40 } },
+        { analysisStatus: 'FAILED', _count: { _all: 1 } },
+      ]);
+
+      const metrics = await repository.getAnalysisQueueMetrics();
+      expect(metrics).toEqual({
+        pending: 5,
+        processing: 2,
+        ready: 40,
+        failed: 1,
+      });
     });
   });
 });

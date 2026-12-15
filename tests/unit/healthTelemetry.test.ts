@@ -1,5 +1,14 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { buildHealthTelemetry } from '../../src/app.js';
+import { buildHealthTelemetry, getHealthTelemetry } from '../../src/app.js';
+
+const { mockGetAnalysisQueueMetrics } = vi.hoisted(() => ({
+  mockGetAnalysisQueueMetrics: vi.fn().mockResolvedValue({
+    pending: 4,
+    processing: 2,
+    ready: 120,
+    failed: 1,
+  }),
+}));
 
 vi.mock('../../src/config/services.js', () => ({
   databaseHealth: {
@@ -7,6 +16,9 @@ vi.mock('../../src/config/services.js', () => ({
       status: 'connected',
       pool: { total: 1, active: 1, idle: 0, maxPoolSize: 20 },
     }),
+  },
+  prismaJobRepository: {
+    getAnalysisQueueMetrics: mockGetAnalysisQueueMetrics,
   },
   scheduledDigestRunner: {
     getStatus: vi.fn().mockReturnValue(null),
@@ -60,6 +72,27 @@ describe('TASK-56: buildHealthTelemetry Memory Telemetry', () => {
     expect(telemetry.memory).toEqual({
       rssMb: 256,
       heapUsedMb: 92.35,
+    });
+  });
+
+  it('exposes enrichmentQueue metrics (pending, processing, ready, failed) in /health telemetry', async () => {
+    const syncTelemetry = buildHealthTelemetry({
+      enrichmentQueue: { pending: 3, processing: 1, ready: 50, failed: 2 },
+    });
+    expect(syncTelemetry.enrichmentQueue).toEqual({
+      pending: 3,
+      processing: 1,
+      ready: 50,
+      failed: 2,
+    });
+
+    const liveTelemetry = await getHealthTelemetry();
+    expect(mockGetAnalysisQueueMetrics).toHaveBeenCalledTimes(1);
+    expect(liveTelemetry.enrichmentQueue).toEqual({
+      pending: 4,
+      processing: 2,
+      ready: 120,
+      failed: 1,
     });
   });
 });
