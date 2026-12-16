@@ -12,6 +12,7 @@ import {
 import logger from '../../../../shared/utils/logger.js';
 
 export const DEFAULT_SOURCE_TIMEOUT_MS = ms('45s');
+export const DEFAULT_SOURCE_CONCURRENCY = 6;
 
 export interface SourceTelemetry {
   source: string;
@@ -94,7 +95,10 @@ export class JobSourceCoordinator {
     this.lastFailedSources = [];
     this.lastTelemetry = [];
 
-    const invocations = this.sources.map(async (source) => {
+    const results: Job[][] = Array.from({ length: this.sources.length }, () => []);
+    let nextIndex = 0;
+
+    const runSource = async (source: JobSource, index: number): Promise<void> => {
       const breaker = this.circuitBreakers.get(source.type);
 
       // 1. Circuit breaker guard: Immediately skip source if breaker is OPEN
@@ -126,7 +130,8 @@ export class JobSourceCoordinator {
           nextAttemptAt: breaker.getNextAttemptAt(),
         });
 
-        return [];
+        results[index] = [];
+        return;
       }
 
       const startTime = Date.now();
@@ -163,7 +168,7 @@ export class JobSourceCoordinator {
           durationMs,
         });
 
-        return jobs;
+        results[index] = jobs;
       } catch (err: unknown) {
         const durationMs = Date.now() - startTime;
         const isTimeout = err instanceof JobSourceError && err.message.includes('timed out');
@@ -188,43 +193,50 @@ export class JobSourceCoordinator {
           error: errorMessage,
         });
 
-        throw err;
+        if (!this.lastFailedSources.includes(source.type)) {
+          this.lastFailedSources.push(source.type);
+        }
+
+        const error =
+          err instanceof JobSourceError
+            ? err
+            : new JobSourceError(
+                `[Source: ${source.type}] Request failed: ${errorMessage}`,
+                source.type,
+                err,
+              );
+
+        logger.error(error.message);
+
+        results[index] = [];
       } finally {
         if (timer) {
           clearTimeout(timer);
         }
       }
-    });
+    };
 
-    const results = await Promise.allSettled(invocations);
-
-    return results.flatMap((result, index) => {
-      const source = this.sources[index];
-
-      if (result.status === 'fulfilled') {
-        return result.value;
+    const worker = async (): Promise<void> => {
+      while (nextIndex < this.sources.length) {
+        const index = nextIndex++;
+        const source = this.sources[index];
+        try {
+          await runSource(source, index);
+        } catch (err: unknown) {
+          const errorMessage = err instanceof Error ? err.message : String(err);
+          if (!this.lastFailedSources.includes(source.type)) {
+            this.lastFailedSources.push(source.type);
+          }
+          logger.error(`[Source: ${source.type}] Unexpected worker error: ${errorMessage}`);
+          results[index] = [];
+        }
       }
+    };
 
-      if (!this.lastFailedSources.includes(source.type)) {
-        this.lastFailedSources.push(source.type);
-      }
+    const concurrency = Math.min(DEFAULT_SOURCE_CONCURRENCY, this.sources.length);
+    await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
-      const errorMessage =
-        result.reason instanceof Error ? result.reason.message : String(result.reason);
-
-      const error =
-        result.reason instanceof JobSourceError
-          ? result.reason
-          : new JobSourceError(
-              `[Source: ${source.type}] Request failed: ${errorMessage}`,
-              source.type,
-              result.reason,
-            );
-
-      logger.error(error.message);
-
-      return [];
-    });
+    return results.flat();
   }
 
   async fetchJobsDetailed(
