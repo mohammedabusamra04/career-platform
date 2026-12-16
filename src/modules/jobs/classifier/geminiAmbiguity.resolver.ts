@@ -45,6 +45,8 @@ export interface AiClassificationStats {
   workTypeConflictsResolved: number;
   aiFailures: number;
   lastUpdatedAt: string | null;
+lastError: string | null;
+failureReasons: Record<string, number>;
 }
 
 const aiStats: AiClassificationStats = {
@@ -55,10 +57,33 @@ const aiStats: AiClassificationStats = {
   workTypeConflictsResolved: 0,
   aiFailures: 0,
   lastUpdatedAt: null,
+  lastError: null,
+  failureReasons: {},
 };
 
 export function getAiClassificationStats(): AiClassificationStats {
-  return { ...aiStats };
+  return { ...aiStats, failureReasons: { ...aiStats.failureReasons } };
+}
+
+function recordAiFailure(reason: string): void {
+  aiStats.aiFailures += 1;
+  aiStats.lastError = reason.slice(0, 200);
+  const lower = reason.toLowerCase();
+  let category = 'other';
+  if (lower.includes('404') || lower.includes('not found')) {
+    category = '404_model_not_found';
+  } else if (lower.includes('429') || lower.includes('quota')) {
+    category = '429_quota';
+  } else if (lower.includes('timed out') || lower.includes('timeout')) {
+    category = 'timeout';
+  } else if (lower.includes('empty llm response')) {
+    category = 'empty_response';
+  } else if (lower.includes('zod')) {
+    category = 'zod_validation';
+  } else if (lower.includes('malformed json')) {
+    category = 'malformed_json';
+  }
+  aiStats.failureReasons[category] = (aiStats.failureReasons[category] ?? 0) + 1;
 }
 
 /**
@@ -122,7 +147,7 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
 
       if (!rawText || !rawText.trim()) {
         logger.warn(`[GeminiAmbiguityResolver] Empty response received for title: "${cleanTitle}"`);
-        aiStats.aiFailures += 1;
+        recordAiFailure('Empty LLM response');
         return {
           specialization: null,
           confidence: 0,
@@ -134,14 +159,14 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
       if (result.specialization) {
         aiStats.specializationResolved += 1;
       } else {
-        aiStats.aiFailures += 1;
+        recordAiFailure(result.reasoning || 'Validation failed');
       }
       return result;
     } catch (err) {
       logger.warn(
         `[GeminiAmbiguityResolver] Outage or API error resolving title "${cleanTitle}": ${err instanceof Error ? err.message : String(err)}`,
       );
-      aiStats.aiFailures += 1;
+      recordAiFailure(err instanceof Error ? err.message : String(err));
       return {
         specialization: null,
         confidence: 0,
@@ -167,7 +192,7 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
       const provider = this.getProvider();
       const rawText = await this.executeWithTimeout(provider.generateText(prompt), this.timeoutMs);
       if (!rawText || !rawText.trim()) {
-        aiStats.aiFailures += 1;
+        recordAiFailure('Empty LLM response');
         return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
       }
 
@@ -177,7 +202,7 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
         logger.warn(
           `[GeminiAmbiguityResolver] RemoteScope Zod validation failed for "${cleanTitle}": ${result.error.message}`,
         );
-        aiStats.aiFailures += 1;
+        recordAiFailure(`Zod validation failed: ${result.error.message}`);
         return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
       }
 
@@ -212,7 +237,7 @@ export class GeminiAmbiguityResolver implements AmbiguityResolver {
       logger.warn(
         `[GeminiAmbiguityResolver] RemoteScope resolution error for "${cleanTitle}": ${err instanceof Error ? err.message : String(err)}`,
       );
-      aiStats.aiFailures += 1;
+      recordAiFailure(err instanceof Error ? err.message : String(err));
       return { remoteScope: RemoteScope.UNKNOWN, country: null, confidence: 0 };
     }
   }
