@@ -11,7 +11,7 @@ export abstract class BaseJobSource implements JobSource {
   public abstract readonly type: JobSourceType;
   public abstract readonly displayName?: SourceDisplayName;
 
-  protected readonly defaultTimeoutMs: number = ms('8s');
+  protected readonly defaultTimeoutMs: number = ms('20s');
 
   protected get defaultHeaders(): Record<string, string> {
     return {
