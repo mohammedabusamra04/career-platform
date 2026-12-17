@@ -372,9 +372,9 @@ app.get('/health', (_req, res) => {
       status: 'ok',
       uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
-      },
-    });
+    },
   });
+});
 
 app.get('/health/deep', async (_req, res, next) => {
   try {
