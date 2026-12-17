@@ -13,6 +13,8 @@ import {
   buildNormalizedScrapedJob,
   formatSlugDisplayName,
   isPaywalledOrMiddlemanUrl,
+  isAllowedTechCategory,
+  isInvalidScrapedTitle,
   matchesSearchQuery,
   resolveAbsoluteUrl,
 } from '../core/regionalJobSupport.js';
@@ -106,6 +108,7 @@ export class YabneeJobSource extends BaseJobSource {
       const title = sanitizeSingleLine(titleEl.text() || card.find('h2, h3').first().text());
       const link = resolveAbsoluteUrl(titleEl.attr('href'), this.baseUrl);
       if (!title || !link || isPaywalledOrMiddlemanUrl(link)) continue;
+      if (isInvalidScrapedTitle(title) || !isAllowedTechCategory([title])) continue;
 
       const company =
         sanitizeSingleLine(

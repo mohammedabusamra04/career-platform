@@ -152,3 +152,35 @@ export function mergeUniqueJobsByUrl(primary: Job[], supplemental: Job[]): Job[]
   }
   return merged;
 }
+
+const INVALID_SCRAPED_TITLE_RE =
+  /^(?:apply(?:\s+on\s+site)?(?:\s*apply)?|apply\s+now|view\s+job|view\s+details|read\s+more|learn\s+more|details|see\s+more|more\s+info|submit)$/i;
+
+const NON_TECH_CATEGORY_RE =
+  /\b(?:finance|accounting|accountant|financial|legal|compliance|dpo|data\s+protection\s+officer|human\s+resources|hr|sales|marketing|procurement|logistics|shipping|customer\s+support|recruiting|recruiter|audit|tax|payroll|treasury)\b/i;
+
+const TECH_CATEGORY_RE =
+  /\b(?:engineering|engineer|software|developer|development|backend|front[- ]?end|full[- ]?stack|mobile|devops|sre|cloud|platform|data|ai|ml|machine\s+learning|security|cybersecurity|qa|quality\s+assurance|testing|ui|ux|design|product|it|tech|technology|analytics)\b|(?:مطور|مبرمج|مهندس|برمجة|تطبيقات|تطوير|تقنية|بيانات|ذكاء\s*اصطناعي|أمن\s*سيبراني|اختبار|جودة|تصميم|واجهات|سحابة|شبكات|محلل\s*نظم)/i;
+
+/**
+ * Rejects scraped CTA/button labels (e.g. "Apply on siteApply") and overly short noise titles.
+ */
+export function isInvalidScrapedTitle(title: string): boolean {
+  const normalized = sanitizeSingleLine(title).trim();
+  if (normalized.length < 3) return true;
+  return INVALID_SCRAPED_TITLE_RE.test(normalized);
+}
+
+/**
+ * Structured allowlist/denylist check for API/ATS category, department, or tag fields.
+ * Returns true when no category metadata is supplied (handled downstream by the specialization gate).
+ */
+export function isAllowedTechCategory(values: string[]): boolean {
+  const cleaned = values.map((v) => sanitizeSingleLine(v).trim()).filter(Boolean);
+  if (cleaned.length === 0) return true;
+  const joined = cleaned.join(' ');
+  if (NON_TECH_CATEGORY_RE.test(joined) && !TECH_CATEGORY_RE.test(joined)) {
+    return false;
+  }
+  return TECH_CATEGORY_RE.test(joined);
+}

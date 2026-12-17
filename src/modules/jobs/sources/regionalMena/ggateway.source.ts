@@ -11,6 +11,8 @@ import { extractJsonLdJobPostings } from '../core/jsonLdJobExtractor.js';
 import {
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
+  isAllowedTechCategory,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
   resolveAbsoluteUrl,
@@ -89,6 +91,8 @@ export class GGatewayJobSource extends BaseJobSource {
       if (
         !title ||
         !link ||
+        isInvalidScrapedTitle(title) ||
+        !isAllowedTechCategory([title]) ||
         SKIP_HREF_RE.test(rawHref || '') ||
         seenUrls.has(link) ||
         isPaywalledOrMiddlemanUrl(link)

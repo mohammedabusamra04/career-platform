@@ -12,6 +12,8 @@ import {
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
   isPaywalledOrMiddlemanUrl,
+  isAllowedTechCategory,
+  isInvalidScrapedTitle,
   matchesSearchQuery,
   resolveAbsoluteUrl,
 } from '../core/regionalJobSupport.js';
@@ -86,6 +88,9 @@ export class BrightGazaJobSource extends BaseJobSource {
         seenUrls.has(link) ||
         isPaywalledOrMiddlemanUrl(link)
       ) {
+        continue;
+      }
+      if (isInvalidScrapedTitle(title) || !isAllowedTechCategory([title])) {
         continue;
       }
 

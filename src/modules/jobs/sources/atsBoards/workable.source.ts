@@ -10,6 +10,7 @@ import {
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
   formatSlugDisplayName,
+  isAllowedTechCategory,
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
   resolveAbsoluteUrl,
@@ -169,6 +170,7 @@ export class WorkableJobSource extends BaseJobSource {
       const locParts = [item.location?.city, item.location?.country].filter(Boolean);
       const rawLocation = locParts.join(', ') || (isRemote ? 'Remote' : '');
       const depts = Array.isArray(item.department) ? item.department.filter(Boolean) : [];
+      if (depts.length > 0 && !isAllowedTechCategory(depts)) continue;
       const searchable = `${title} ${companyName} ${rawLocation} ${depts.join(' ')} ${item.description || ''}`;
       if (!matchesSearchQuery(searchable, query)) continue;
 

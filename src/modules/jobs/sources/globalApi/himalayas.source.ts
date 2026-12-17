@@ -5,7 +5,11 @@ import { BaseJobSource } from '../core/base.source.js';
 import { tryParsePublicationDate } from '../../sanitization/dateNormalizer.js';
 import { extractDirectAtsUrl, isPaywalledOrMiddlemanUrl } from '../../sanitization/urlSanitizer.js';
 import { DEFAULT_MAX_JOBS_PER_SOURCE } from '../core/paginatedSourceCollector.js';
-import { buildNormalizedScrapedJob, matchesSearchQuery } from '../core/regionalJobSupport.js';
+import {
+  buildNormalizedScrapedJob,
+  isAllowedTechCategory,
+  matchesSearchQuery,
+} from '../core/regionalJobSupport.js';
 import { parseRssOrAtomFeed } from '../core/rssFeedParser.js';
 import { isGeoEligibleLocation, resolveGeoMetadata } from '../core/geoEligibilityFilter.js';
 
@@ -110,6 +114,9 @@ export class HimalayasJobSource extends BaseJobSource {
         ...(Array.isArray(item.categories) ? item.categories : []),
         ...(Array.isArray(item.parentCategories) ? item.parentCategories : []),
       ];
+      if (categories.length > 0 && !isAllowedTechCategory(categories)) {
+        continue;
+      }
       const searchable = `${title} ${item.companyName || ''} ${categories.join(' ')} ${description}`;
       if (!matchesSearchQuery(searchable, query)) continue;
 
