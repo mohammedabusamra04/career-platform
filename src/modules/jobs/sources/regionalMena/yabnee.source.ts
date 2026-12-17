@@ -13,8 +13,8 @@ import {
   buildNormalizedScrapedJob,
   formatSlugDisplayName,
   isPaywalledOrMiddlemanUrl,
-isAllowedTechCategory,
-isInvalidScrapedTitle,
+  isAllowedTechCategory,
+  isInvalidScrapedTitle,
   matchesSearchQuery,
   resolveAbsoluteUrl,
 } from '../core/regionalJobSupport.js';

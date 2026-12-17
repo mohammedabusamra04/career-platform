@@ -160,7 +160,7 @@ const NON_TECH_CATEGORY_RE =
   /\b(?:finance|accounting|accountant|financial|legal|compliance|dpo|data\s+protection\s+officer|human\s+resources|hr|sales|marketing|procurement|logistics|shipping|customer\s+support|recruiting|recruiter|audit|tax|payroll|treasury)\b/i;
 
 const TECH_CATEGORY_RE =
-  /\b(?:engineering|engineer|software|developer|development|backend|front[- ]?end|full[- ]?stack|mobile|devops|sre|cloud|platform|data|ai|ml|machine\s+learning|security|cybersecurity|qa|quality\s+assurance|testing|ui|ux|design|product|it|tech|technology|analytics)\b/i;
+  /\b(?:engineering|engineer|software|developer|development|backend|front[- ]?end|full[- ]?stack|mobile|devops|sre|cloud|platform|data|ai|ml|machine\s+learning|security|cybersecurity|qa|quality\s+assurance|testing|ui|ux|design|product|it|tech|technology|analytics)\b|(?:مطور|مبرمج|مهندس|برمجة|تطبيقات|تطوير|تقنية|بيانات|ذكاء\s*اصطناعي|أمن\s*سيبراني|اختبار|جودة|تصميم|واجهات|سحابة|شبكات|محلل\s*نظم)/i;
 
 /**
  * Rejects scraped CTA/button labels (e.g. "Apply on siteApply") and overly short noise titles.
