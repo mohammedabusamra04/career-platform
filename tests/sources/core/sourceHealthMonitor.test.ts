@@ -35,7 +35,9 @@ describe('TASK-29.2: Consecutive Failure Detection & Source Health Telemetry (#9
 
   const getHealthHandler = () => {
     const stack = (app as any).router?.stack || (app as any)._router?.stack || [];
-    const healthRoute = stack.find((layer: any) => layer.route && layer.route.path === '/health');
+    const healthRoute = stack.find(
+      (layer: any) => layer.route && layer.route.path === '/health/deep',
+    );
     if (!healthRoute || !healthRoute.route) {
       throw new Error('Route /health not found on app router');
     }

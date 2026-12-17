@@ -45,8 +45,8 @@ export interface AiClassificationStats {
   workTypeConflictsResolved: number;
   aiFailures: number;
   lastUpdatedAt: string | null;
-lastError: string | null;
-failureReasons: Record<string, number>;
+  lastError: string | null;
+  failureReasons: Record<string, number>;
 }
 
 const aiStats: AiClassificationStats = {

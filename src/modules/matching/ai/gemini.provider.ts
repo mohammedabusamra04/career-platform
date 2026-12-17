@@ -19,7 +19,11 @@ interface Slot {
  * Handles Gemini API transport, key/model fallback rotation, retries, and rate limiting.
  */
 export class GeminiProvider implements AIProvider {
-  private readonly modelNames: string[] = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+  private readonly modelNames: string[] = [
+    'gemini-4-hydrogen',
+    'gemini-3.8-flash',
+    'gemini-3.5-flash-lite',
+  ];
   private readonly slots: Slot[];
   private readonly rateLimiters: RateLimiter[];
   private readonly circuit: GeminiSlotCircuit;

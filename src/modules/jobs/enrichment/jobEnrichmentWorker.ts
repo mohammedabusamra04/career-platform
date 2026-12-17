@@ -79,7 +79,7 @@ export class JobEnrichmentWorker {
 
     this.concurrency = Math.max(1, options.concurrency ?? 5);
     this.batchSize = Math.max(1, options.batchSize ?? 10);
-    this.pollIntervalMs = options.pollIntervalMs ?? ms('5s');
+    this.pollIntervalMs = options.pollIntervalMs ?? ms('60m');
     this.maxAttempts = Math.max(1, options.maxAttempts ?? 3);
     this.baseBackoffMs = Math.max(0, options.baseBackoffMs ?? ms('5s'));
   }

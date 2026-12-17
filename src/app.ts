@@ -366,7 +366,17 @@ app.get('/go/:jobId', async (req, res) => {
   }
 });
 
-app.get('/health', async (_req, res, next) => {
+app.get('/health', (_req, res) => {
+  res.success({
+    data: {
+      status: 'ok',
+      uptimeSeconds: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+    },
+  });
+});
+
+app.get('/health/deep', async (_req, res, next) => {
   try {
     const data = await getHealthTelemetry();
     res.success({ data });

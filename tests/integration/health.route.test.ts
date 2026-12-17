@@ -243,7 +243,7 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
 
     const mockReq = {
       method: 'GET',
-      url: '/health',
+      url: '/health/deep',
       headers: {},
     } as unknown as Request;
 
