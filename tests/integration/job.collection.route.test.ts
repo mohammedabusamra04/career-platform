@@ -164,7 +164,9 @@ describe('Job Collection Route & Concurrency Guard (TASK-26.1 & TASK-26.2)', () 
       vi.mocked(jobCollectionService.getLastStats).mockReturnValue(mockStats);
 
       const stack = (app as any).router?.stack || (app as any)._router?.stack || [];
-      const healthRoute = stack.find((layer: any) => layer.route && layer.route.path === '/health/deep');
+      const healthRoute = stack.find(
+        (layer: any) => layer.route && layer.route.path === '/health/deep',
+      );
       expect(healthRoute).toBeDefined();
 
       const healthHandler = healthRoute.route.stack[0].handle;
