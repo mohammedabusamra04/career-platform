@@ -49,7 +49,7 @@ export interface WatchdogCheckResult {
   summaries?: SlotDispatchSummary[];
 }
 
-const DEFAULT_CHECK_INTERVAL_MS = ms('15m');
+const DEFAULT_CHECK_INTERVAL_MS = ms('6h');
 const DEFAULT_GRACE_PERIOD_MS = ms('2h');
 
 /**
