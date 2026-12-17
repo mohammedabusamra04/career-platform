@@ -4,7 +4,7 @@ import { BaseJobSource } from '../core/base.source.js';
 import { tryParsePublicationDate } from '../../sanitization/dateNormalizer.js';
 import { extractDirectAtsUrl, isPaywalledOrMiddlemanUrl } from '../../sanitization/urlSanitizer.js';
 import { DEFAULT_MAX_JOBS_PER_SOURCE } from '../core/paginatedSourceCollector.js';
-import { buildNormalizedScrapedJob, matchesSearchQuery } from '../core/regionalJobSupport.js';
+import { buildNormalizedScrapedJob, isAllowedTechCategory, matchesSearchQuery } from '../core/regionalJobSupport.js';
 import { parseRssOrAtomFeed } from '../core/rssFeedParser.js';
 import { resolveGeoMetadata } from '../core/geoEligibilityFilter.js';
 
@@ -33,7 +33,7 @@ interface JobicyApiResponse {
 export class JobicyJobSource extends BaseJobSource {
   public readonly type = JobSourceType.JOBICY;
   public readonly displayName = { ar: 'جوبيسي (Jobicy)', en: 'Jobicy' };
-  private readonly apiUrl = 'https://jobicy.com/api/v2/remote-jobs?count=50';
+  private readonly apiUrl = 'https://jobicy.com/api/v2/remote-jobs?count=50&industry=dev';
   private readonly rssUrl = 'https://jobicy.com/feed/newjobs';
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
@@ -76,6 +76,7 @@ export class JobicyJobSource extends BaseJobSource {
       if (isPaywalledOrMiddlemanUrl(applyUrl)) continue;
 
       const industries = Array.isArray(item.jobIndustry) ? item.jobIndustry.filter(Boolean) : [];
+if (industries.length > 0 && !isAllowedTechCategory(industries)) continue;
       const searchable = `${title} ${item.companyName || ''} ${industries.join(' ')} ${item.jobGeo || ''} ${rawDescription}`;
       if (!matchesSearchQuery(searchable, query)) continue;
 
