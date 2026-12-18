@@ -18,7 +18,7 @@ jobs:
           node -e '
           const fs = require("fs");
           const platformUrl = (process.env.PLATFORM_URL || "https://career-platform-6p7y.onrender.com").replace(/\/+$/, "");
-          const healthUrl = `${platformUrl}/health`;
+          const healthUrl = `${platformUrl}/health/deep`;
 
           async function generateSummary() {
             try {
