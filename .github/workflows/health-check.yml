@@ -1,0 +1,81 @@
+name: Health Check (DeployMe)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Endpoint to check"
+        required: true
+        default: "both"
+        type: choice
+        options:
+          - both
+          - health
+          - deep
+
+jobs:
+  check-health:
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: https://career-platform-6p7y.onrender.com
+
+    steps:
+      - name: Check /health
+        if: ${{ inputs.target == 'both' || inputs.target == 'health' }}
+        run: |
+          echo "## 1) /health (DB-free)" >> "$GITHUB_STEP_SUMMARY"
+          RESP=$(curl -sS -w "\n%{http_code}" --max-time 30 "$BASE_URL/health")
+          CODE=$(echo "$RESP" | tail -n1)
+          BODY=$(echo "$RESP" | sed '$d')
+
+          echo "- **HTTP Status:** \`$CODE\`" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "$BODY" | jq . 2>/dev/null || echo "$BODY" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$CODE" -ne 200 ]; then
+            echo "::error::/health returned HTTP $CODE"
+            exit 1
+          fi
+
+      - name: Check /health/deep
+        if: ${{ inputs.target == 'both' || inputs.target == 'deep' }}
+        run: |
+          echo "## 2) /health/deep (DB + Sources + Gemini)" >> "$GITHUB_STEP_SUMMARY"
+          RESP=$(curl -sS -w "\n%{http_code}" --max-time 60 "$BASE_URL/health/deep")
+          CODE=$(echo "$RESP" | tail -n1)
+          BODY=$(echo "$RESP" | sed '$d')
+
+          echo "- **HTTP Status:** \`$CODE\`" >> "$GITHUB_STEP_SUMMARY"
+
+          if echo "$BODY" | jq -e '.data' >/dev/null 2>&1; then
+            {
+              echo "| Metric | Value |"
+              echo "|---|---|"
+              echo "| Status | \`$(echo "$BODY" | jq -r '.data.status')\` |"
+              echo "| Database | \`$(echo "$BODY" | jq -r '.data.database.status')\` (pool: $(echo "$BODY" | jq -r '.data.database.pool.total')/$(echo "$BODY" | jq -r '.data.database.pool.maxPoolSize')) |"
+              echo "| Redis | \`$(echo "$BODY" | jq -r '.data.redis')\` |"
+              echo "| Subscribers | active \`$(echo "$BODY" | jq -r '.data.subscribers.active')\` / total \`$(echo "$BODY" | jq -r '.data.subscribers.total')\` |"
+              echo "| Queue | ready \`$(echo "$BODY" | jq -r '.data.enrichmentQueue.ready')\`, pending \`$(echo "$BODY" | jq -r '.data.enrichmentQueue.pending')\`, failed \`$(echo "$BODY" | jq -r '.data.enrichmentQueue.failed')\` |"
+              echo "| Sources | total \`$(echo "$BODY" | jq -r '.data.sourcesSummary.totalCount')\`, failedLastRun: \`$(echo "$BODY" | jq -c '.data.sourcesSummary.failedLastRun')\` |"
+              echo "| DB Latency | avg \`$(echo "$BODY" | jq -r '.data.dbLatency.avgMs')ms\`, p95 \`$(echo "$BODY" | jq -r '.data.dbLatency.p95Ms')ms\`, max \`$(echo "$BODY" | jq -r '.data.dbLatency.maxMs')ms\` |"
+              echo "| AI Calls | total \`$(echo "$BODY" | jq -r '.data.aiClassification.totalAiCalls')\`, failures \`$(echo "$BODY" | jq -r '.data.aiClassification.aiFailures')\` |"
+              echo "| AI Last Error | \`$(echo "$BODY" | jq -r '.data.aiClassification.lastError // "none"')\` |"
+              echo ""
+              echo "<details><summary>Full JSON</summary>"
+              echo ""
+              echo '```json'
+              echo "$BODY" | jq .
+              echo '```'
+              echo "</details>"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            echo "$BODY" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "$CODE" -ne 200 ]; then
+            echo "::error::/health/deep returned HTTP $CODE"
+            exit 1
+          fi
