@@ -63,11 +63,13 @@ DeployMe strictly targets **10 technical specializations**:
 Every source **must** preserve and accurately map these three core dimensions instead of dropping them or hardcoding inaccurate defaults:
 
 ### A. Work Type & Geo-Eligibility (`workType` / `location`)
+
 - Explicitly detect **`REMOTE`**, **`HYBRID`**, or **`ONSITE`** from structured fields (`employmentType`, `jobLocationType: "TELECOMMUTE"`, `remote: true`, `workplaceType`) or location badges/text (`Remote`, `Work from anywhere`, `عن بُعد`, `هجين`, `حضوري`).
 - **Palestine & MENA Geo-Eligibility:** On international boards, reject country-locked roles (`US Only`, `EU Residents Only`, `UK Only`) using `isGeoEligibleLocation(..., { allowPalestine: true, allowMena: true, allowEmea: true })` or timezone restrictions (`UTC+0` to `UTC+4`).
 - Never hardcode `'Remote (MENA)'` if the scraped card explicitly states an on-site city (`Makkah, Saudi Arabia`, `Riyadh - Onsite`) without remote confirmation.
 
 ### B. Experience Level (`experienceLevel`)
+
 - Map native seniority fields or title/badge signals into DeployMe's `ExperienceLevel` enum:
   - `INTERN`: `Intern`, `Internship`, `Student`, `Trainee`, `Graduate`, `تدريب`, `متدرب`
   - `JUNIOR`: `Junior`, `Entry`, `Associate`, `0-2 years`, `مبتدئ`, `حديث تخرج`
@@ -77,6 +79,7 @@ Every source **must** preserve and accurately map these three core dimensions in
 - If the site provides a native level field (e.g., Wuzzuf `career_level`, Himalayas `seniority`, Workable `experience`), map it directly before falling back to title/description inference.
 
 ### C. Work / Employment Arrangement (`employmentType` / `jobType`)
+
 - Preserve the native engagement type whenever exposed by the site (`FULL_TIME`, `PART_TIME`, `CONTRACT`, `FREELANCE`, `INTERNSHIP`, `دوام كامل`, `دوام جزئي`, `عقد`, `مستقل`) so downstream matching and digest cards reflect the real contract structure.
 
 ---
@@ -92,6 +95,7 @@ Every source **must** preserve and accurately map these three core dimensions in
 ## 7. Mandatory Unit Tests (`tests/sources/**/*.source.test.ts`)
 
 Every new or modified source **must** include unit tests covering all 6 cases:
+
 1. **Valid English tech job** (maps title, company, URL, `workType`, `experienceLevel`, and employment arrangement accurately).
 2. **Valid Arabic tech job** (for MENA/bilingual sources — confirms Arabic tech keywords pass).
 3. **Non-tech role rejection** (e.g., `Senior Accountant`, `Product Manager`, `CEO`, `HR Specialist`) on **both** primary (`API`/`JSON-LD`) and fallback (`HTML`/`RSS`) paths.
@@ -100,6 +104,7 @@ Every new or modified source **must** include unit tests covering all 6 cases:
 6. **Geo / Work-Type guard** (rejects `US Only` / paywalled middleman URLs; preserves `REMOTE` vs `ONSITE` and `INTERN`/`JUNIOR`/`SENIOR` accurately).
 
 Before opening a PR, run:
+
 ```bash
 npm run format:check
 npm test

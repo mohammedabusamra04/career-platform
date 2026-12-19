@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Endpoint to check"
+        description: 'Endpoint to check'
         required: true
-        default: "both"
+        default: 'both'
         type: choice
         options:
           - both

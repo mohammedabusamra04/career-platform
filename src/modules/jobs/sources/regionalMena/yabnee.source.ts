@@ -112,7 +112,8 @@ export class YabneeJobSource extends BaseJobSource {
       const card = $(el);
       const titleEl = card.is('a') ? card : card.find('h2 a, h3 a, a[href*="/jobs/"]').first();
       const headingText = card.find('h2, h3, .job-title').first().text();
-      const isolatedAnchorText = titleEl.find('h2, h3, .job-title').first().text() || titleEl.text();
+      const isolatedAnchorText =
+        titleEl.find('h2, h3, .job-title').first().text() || titleEl.text();
       const title = sanitizeSingleLine(headingText || isolatedAnchorText);
       const link = resolveAbsoluteUrl(titleEl.attr('href'), this.baseUrl);
       if (!title || !link || isPaywalledOrMiddlemanUrl(link)) continue;
