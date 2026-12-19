@@ -153,21 +153,36 @@ export function mergeUniqueJobsByUrl(primary: Job[], supplemental: Job[]): Job[]
   return merged;
 }
 
+export const DEFAULT_SOURCE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
 const INVALID_SCRAPED_TITLE_RE =
   /^(?:apply(?:\s+on\s+site)?(?:\s*apply)?|apply\s+now|view\s+job|view\s+details|read\s+more|learn\s+more|details|see\s+more|more\s+info|submit)$/i;
 
+const CLOSED_OR_EXPIRED_RE =
+  /\b(?:closed(?:\s+(?:on|at|\d{1,2}\b|[a-z]{3,9}\s+\d{1,2}))?|filled|expired|no\s+longer\s+accepting(?:\s+applications)?|position\s+filled|applications?\s+closed)\b|(?:مغلق[ة]?|مكتمل[ة]?|منتهي[ة]?|انتهى\s+التقديم)/i;
+
 const NON_TECH_CATEGORY_RE =
-  /\b(?:finance|accounting|accountant|financial|legal|compliance|dpo|data\s+protection\s+officer|human\s+resources|hr|sales|marketing|procurement|logistics|shipping|customer\s+support|recruiting|recruiter|audit|tax|payroll|treasury)\b/i;
+  /\b(?:finance|accounting|accountant|financial|legal|compliance|dpo|data\s+protection\s+officer|human\s+resources|hr|sales|marketing|procurement|logistics|shipping|customer\s+support|recruiting|recruiter|audit|tax|payroll|treasury|product\s+manager|product\s+owner|project\s+manager|ceo|coo|cfo|chief\s+(?:executive|operating|financial|marketing|people)\s+officer|operations|business\s+development|admin(?:istrative|istration)?|executive\s+assistant)\b/i;
 
 const TECH_CATEGORY_RE =
-  /\b(?:engineering|engineer|software|developer|development|backend|front[- ]?end|full[- ]?stack|mobile|devops|sre|cloud|platform|data|ai|ml|machine\s+learning|security|cybersecurity|qa|quality\s+assurance|testing|ui|ux|design|product|it|tech|technology|analytics)\b|(?:مطور|مبرمج|مهندس|برمجة|تطبيقات|تطوير|تقنية|بيانات|ذكاء\s*اصطناعي|أمن\s*سيبراني|اختبار|جودة|تصميم|واجهات|سحابة|شبكات|محلل\s*نظم)/i;
+  /\b(?:engineering|engineer|software|developer|development|backend|front[- ]?end|full[- ]?stack|mobile|devops|sre|cloud|platform|data|ai|ml|machine\s+learning|security|cybersecurity|qa|quality\s+assurance|testing|ui|ux|design|designer|it|tech|technology|analytics)\b|(?:مطور|مبرمج|مهندس|برمجة|تطبيقات|تطوير|تقنية|بيانات|ذكاء\s*اصطناعي|أمن\s*سيبراني|اختبار|جودة|تصميم|واجهات|سحابة|شبكات|محلل\s*نظم)/i;
 
 /**
- * Rejects scraped CTA/button labels (e.g. "Apply on siteApply") and overly short noise titles.
+ * Detects closed or expired listing markers in English or Arabic card text/titles.
+ */
+export function isClosedOrExpiredListing(text: string): boolean {
+  const normalized = sanitizeSingleLine(text).trim();
+  if (!normalized) return false;
+  return CLOSED_OR_EXPIRED_RE.test(normalized);
+}
+
+/**
+ * Rejects scraped CTA/button labels (e.g. "Apply on siteApply"), closed listings, and overly short noise titles.
  */
 export function isInvalidScrapedTitle(title: string): boolean {
   const normalized = sanitizeSingleLine(title).trim();
   if (normalized.length < 3) return true;
+  if (isClosedOrExpiredListing(normalized)) return true;
   return INVALID_SCRAPED_TITLE_RE.test(normalized);
 }
 
