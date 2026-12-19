@@ -9,7 +9,11 @@ import {
 } from '../core/paginatedSourceCollector.js';
 import { extractJsonLdJobPostings } from '../core/jsonLdJobExtractor.js';
 import {
+  DEFAULT_SOURCE_MAX_AGE_MS,
   buildNormalizedScrapedJob,
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
   resolveAbsoluteUrl,
@@ -84,7 +88,7 @@ export class WorkingNomadsJobSource extends BaseJobSource {
       fallbackCompany: 'Working Nomads Employer',
       fallbackLocation: defaultLocation,
       defaultRemote: true,
-      maxAgeMs: Number.MAX_SAFE_INTEGER,
+      maxAgeMs: DEFAULT_SOURCE_MAX_AGE_MS,
       now,
     });
 
@@ -92,12 +96,16 @@ export class WorkingNomadsJobSource extends BaseJobSource {
       return jsonLd.items.filter((job) => {
         const loc = job.location || defaultLocation;
         return (
+          !isInvalidScrapedTitle(job.title) &&
+          !isClosedOrExpiredListing(`${job.title} ${job.description}`) &&
+          isAllowedTechCategory([job.title]) &&
           isGeoEligibleLocation(loc, {
             allowEmea: true,
             allowMena: true,
             allowPalestine: true,
             allowEmptyAsWorldwide: true,
-          }) && matchesSearchQuery(`${job.title} ${job.company} ${job.description}`, query)
+          }) &&
+          matchesSearchQuery(`${job.title} ${job.company} ${job.description}`, query)
         );
       });
     }
@@ -114,7 +122,16 @@ export class WorkingNomadsJobSource extends BaseJobSource {
         : card.find('h2 a, h3 a, h4 a, a[href*="/jobs/"]').first();
       const title = sanitizeSingleLine(titleEl.text());
       const link = resolveAbsoluteUrl(titleEl.attr('href'), this.baseUrl);
-      if (!title || !link || isPaywalledOrMiddlemanUrl(link)) continue;
+      if (
+        !title ||
+        !link ||
+        isPaywalledOrMiddlemanUrl(link) ||
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(card.text()) ||
+        !isAllowedTechCategory([title])
+      ) {
+        continue;
+      }
 
       const company =
         sanitizeSingleLine(

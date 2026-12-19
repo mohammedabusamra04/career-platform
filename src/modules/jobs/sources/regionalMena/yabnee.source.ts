@@ -9,9 +9,11 @@ import {
 } from '../core/paginatedSourceCollector.js';
 import { extractJsonLdJobPostings } from '../core/jsonLdJobExtractor.js';
 import {
+  DEFAULT_SOURCE_MAX_AGE_MS,
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
   formatSlugDisplayName,
+  isClosedOrExpiredListing,
   isPaywalledOrMiddlemanUrl,
   isAllowedTechCategory,
   isInvalidScrapedTitle,
@@ -87,13 +89,17 @@ export class YabneeJobSource extends BaseJobSource {
       baseUrl: this.baseUrl,
       fallbackCompany,
       fallbackLocation: 'Remote (MENA / Gulf)',
-      maxAgeMs: Number.MAX_SAFE_INTEGER,
+      maxAgeMs: DEFAULT_SOURCE_MAX_AGE_MS,
       now,
     });
 
     if (jsonLd.items.length > 0) {
-      return jsonLd.items.filter((job) =>
-        matchesSearchQuery(`${job.title} ${job.company} ${job.description}`, query),
+      return jsonLd.items.filter(
+        (job) =>
+          !isInvalidScrapedTitle(job.title) &&
+          !isClosedOrExpiredListing(`${job.title} ${job.description}`) &&
+          isAllowedTechCategory([job.title]) &&
+          matchesSearchQuery(`${job.title} ${job.company} ${job.description}`, query),
       );
     }
 
@@ -105,10 +111,19 @@ export class YabneeJobSource extends BaseJobSource {
     for (const el of nodes) {
       const card = $(el);
       const titleEl = card.is('a') ? card : card.find('h2 a, h3 a, a[href*="/jobs/"]').first();
-      const title = sanitizeSingleLine(titleEl.text() || card.find('h2, h3').first().text());
+      const headingText = card.find('h2, h3, .job-title').first().text();
+      const isolatedAnchorText =
+        titleEl.find('h2, h3, .job-title').first().text() || titleEl.text();
+      const title = sanitizeSingleLine(headingText || isolatedAnchorText);
       const link = resolveAbsoluteUrl(titleEl.attr('href'), this.baseUrl);
       if (!title || !link || isPaywalledOrMiddlemanUrl(link)) continue;
-      if (isInvalidScrapedTitle(title) || !isAllowedTechCategory([title])) continue;
+      if (
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(card.text()) ||
+        !isAllowedTechCategory([title])
+      ) {
+        continue;
+      }
 
       const company =
         sanitizeSingleLine(

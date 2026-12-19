@@ -9,9 +9,13 @@ import {
 } from '../core/paginatedSourceCollector.js';
 import { extractJsonLdJobPostings } from '../core/jsonLdJobExtractor.js';
 import {
+  DEFAULT_SOURCE_MAX_AGE_MS,
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
   formatSlugDisplayName,
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
   resolveAbsoluteUrl,
@@ -99,13 +103,20 @@ export class TeamtailorJobSource extends BaseJobSource {
       baseUrl: origin,
       fallbackCompany: companyName,
       fallbackLocation: 'Palestine / Remote',
-      maxAgeMs: Number.MAX_SAFE_INTEGER,
+      maxAgeMs: DEFAULT_SOURCE_MAX_AGE_MS,
       now,
     });
 
     if (jsonLd.items.length > 0) {
-      return jsonLd.items.filter((job) =>
-        matchesSearchQuery(`${job.title} ${job.company} ${job.location} ${job.description}`, query),
+      return jsonLd.items.filter(
+        (job) =>
+          !isInvalidScrapedTitle(job.title) &&
+          !isClosedOrExpiredListing(`${job.title} ${job.description}`) &&
+          isAllowedTechCategory([job.title]) &&
+          matchesSearchQuery(
+            `${job.title} ${job.company} ${job.location} ${job.description}`,
+            query,
+          ),
       );
     }
 
@@ -138,6 +149,14 @@ export class TeamtailorJobSource extends BaseJobSource {
       const department = sanitizeSingleLine(card.find('[class*="department"]').first().text());
       const rawLocation =
         sanitizeSingleLine(card.find('[class*="location"]').first().text()) || metaText;
+
+      if (
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(card.text()) ||
+        !isAllowedTechCategory(department ? [department] : [title])
+      ) {
+        continue;
+      }
 
       if (!matchesSearchQuery(`${title} ${companyName} ${department} ${rawLocation}`, query)) {
         continue;

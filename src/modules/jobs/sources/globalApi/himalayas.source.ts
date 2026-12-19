@@ -8,6 +8,8 @@ import { DEFAULT_MAX_JOBS_PER_SOURCE } from '../core/paginatedSourceCollector.js
 import {
   buildNormalizedScrapedJob,
   isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   matchesSearchQuery,
 } from '../core/regionalJobSupport.js';
 import { parseRssOrAtomFeed } from '../core/rssFeedParser.js';
@@ -114,7 +116,11 @@ export class HimalayasJobSource extends BaseJobSource {
         ...(Array.isArray(item.categories) ? item.categories : []),
         ...(Array.isArray(item.parentCategories) ? item.parentCategories : []),
       ];
-      if (categories.length > 0 && !isAllowedTechCategory(categories)) {
+      if (
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(`${title} ${description}`) ||
+        !isAllowedTechCategory(categories.length > 0 ? categories : [title])
+      ) {
         continue;
       }
       const searchable = `${title} ${item.companyName || ''} ${categories.join(' ')} ${description}`;
@@ -173,6 +179,14 @@ export class HimalayasJobSource extends BaseJobSource {
       const directAtsUrl = extractDirectAtsUrl(entry.description);
       const applyUrl = directAtsUrl || entry.link;
       if (isPaywalledOrMiddlemanUrl(applyUrl)) continue;
+
+      if (
+        isInvalidScrapedTitle(entry.title) ||
+        isClosedOrExpiredListing(`${entry.title} ${entry.description}`) ||
+        !isAllowedTechCategory(entry.categories.length > 0 ? entry.categories : [entry.title])
+      ) {
+        continue;
+      }
 
       const searchable = `${entry.title} ${entry.categories.join(' ')} ${entry.description}`;
       if (!matchesSearchQuery(searchable, query)) continue;

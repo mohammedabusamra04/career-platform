@@ -5,6 +5,7 @@ import { ExperienceLevel, WorkType } from '../../../../shared/types/job.js';
 import { RemoteScope } from '../../../../shared/types/domain.types.js';
 import { extractDirectAtsUrl, isPaywalledOrMiddlemanUrl } from '../../sanitization/urlSanitizer.js';
 import { normalizeLocation } from '../../sanitization/locationNormalizer.js';
+import { isAllowedTechCategory, isInvalidScrapedTitle } from '../core/regionalJobSupport.js';
 import logger from '../../../../shared/utils/logger.js';
 
 interface RemotiveJobItem {
@@ -31,7 +32,7 @@ export class RemotiveJobSource extends BaseJobSource {
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
     const effectiveQuery: JobSearchQuery = query ?? { jobTitle: 'Software' };
     const searchTerm = effectiveQuery.jobTitle.trim();
-    const url = `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(searchTerm)}`;
+    const url = `https://remotive.com/api/remote-jobs?category=software-dev&search=${encodeURIComponent(searchTerm)}`;
 
     try {
       const response = await fetch(url, {
@@ -62,6 +63,12 @@ export class RemotiveJobSource extends BaseJobSource {
   }
 
   private mapToJob(item: RemotiveJobItem, _query: JobSearchQuery): Job | null {
+    if (!item.title || isInvalidScrapedTitle(item.title)) {
+      return null;
+    }
+    if (item.category && !isAllowedTechCategory([item.category])) {
+      return null;
+    }
     const cleanDescription = (item.description || '')
       .replace(/<[^>]*>?/gm, ' ')
       .replace(/\s+/g, ' ')

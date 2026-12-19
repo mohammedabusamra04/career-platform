@@ -7,6 +7,8 @@ import { DEFAULT_MAX_JOBS_PER_SOURCE } from '../core/paginatedSourceCollector.js
 import {
   buildNormalizedScrapedJob,
   isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   matchesSearchQuery,
 } from '../core/regionalJobSupport.js';
 import { parseRssOrAtomFeed } from '../core/rssFeedParser.js';
@@ -80,7 +82,13 @@ export class JobicyJobSource extends BaseJobSource {
       if (isPaywalledOrMiddlemanUrl(applyUrl)) continue;
 
       const industries = Array.isArray(item.jobIndustry) ? item.jobIndustry.filter(Boolean) : [];
-      if (industries.length > 0 && !isAllowedTechCategory(industries)) continue;
+      if (
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(`${title} ${rawDescription}`) ||
+        !isAllowedTechCategory(industries.length > 0 ? industries : [title])
+      ) {
+        continue;
+      }
       const searchable = `${title} ${item.companyName || ''} ${industries.join(' ')} ${item.jobGeo || ''} ${rawDescription}`;
       if (!matchesSearchQuery(searchable, query)) continue;
 
@@ -120,6 +128,14 @@ export class JobicyJobSource extends BaseJobSource {
       const directAtsUrl = extractDirectAtsUrl(entry.description);
       const applyUrl = directAtsUrl || entry.link;
       if (isPaywalledOrMiddlemanUrl(applyUrl)) continue;
+
+      if (
+        isInvalidScrapedTitle(entry.title) ||
+        isClosedOrExpiredListing(`${entry.title} ${entry.description}`) ||
+        !isAllowedTechCategory(entry.categories.length > 0 ? entry.categories : [entry.title])
+      ) {
+        continue;
+      }
 
       const searchable = `${entry.title} ${entry.categories.join(' ')} ${entry.description}`;
       if (!matchesSearchQuery(searchable, query)) continue;

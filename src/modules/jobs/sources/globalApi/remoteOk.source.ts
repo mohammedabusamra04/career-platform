@@ -4,7 +4,12 @@ import { BaseJobSource } from '../core/base.source.js';
 import { tryParsePublicationDate } from '../../sanitization/dateNormalizer.js';
 import { extractDirectAtsUrl, isPaywalledOrMiddlemanUrl } from '../../sanitization/urlSanitizer.js';
 import { DEFAULT_MAX_JOBS_PER_SOURCE } from '../core/paginatedSourceCollector.js';
-import { buildNormalizedScrapedJob, matchesSearchQuery } from '../core/regionalJobSupport.js';
+import {
+  buildNormalizedScrapedJob,
+  isAllowedTechCategory,
+  isInvalidScrapedTitle,
+  matchesSearchQuery,
+} from '../core/regionalJobSupport.js';
 import { resolveGeoMetadata } from '../core/geoEligibilityFilter.js';
 
 interface RemoteOkJobItem {
@@ -65,6 +70,8 @@ export class RemoteOkJobSource extends BaseJobSource {
       if (isPaywalledOrMiddlemanUrl(applyUrl)) continue;
 
       const tags = Array.isArray(item.tags) ? item.tags.filter(Boolean) : [];
+      if (isInvalidScrapedTitle(title)) continue;
+      if (!isAllowedTechCategory(tags.length > 0 ? [title, ...tags] : [title])) continue;
       const rawLocation = (item.location || '').trim();
       const searchable = `${title} ${item.company || ''} ${tags.join(' ')} ${rawLocation} ${rawDescription}`;
       if (!matchesSearchQuery(searchable, query)) continue;

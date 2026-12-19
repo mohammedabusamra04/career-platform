@@ -10,7 +10,11 @@ import {
 } from '../core/paginatedSourceCollector.js';
 import { extractJsonLdJobPostings } from '../core/jsonLdJobExtractor.js';
 import {
+  DEFAULT_SOURCE_MAX_AGE_MS,
   buildNormalizedScrapedJob,
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
   resolveAbsoluteUrl,
@@ -65,15 +69,19 @@ export class FourDayWeekJobSource extends BaseJobSource {
       fallbackCompany: '4 Day Week Employer',
       fallbackLocation: 'Worldwide (4-Day Week)',
       defaultRemote: true,
-      maxAgeMs: Number.MAX_SAFE_INTEGER,
+      maxAgeMs: DEFAULT_SOURCE_MAX_AGE_MS,
       now,
     });
 
     if (jsonLd.items.length > 0) {
       return jsonLd.items
         .filter((job) => !hasLocationOrTimezoneLock(job.location))
-        .filter((job) =>
-          matchesSearchQuery(`${job.title} ${job.company} ${job.description}`, query),
+        .filter(
+          (job) =>
+            !isInvalidScrapedTitle(job.title) &&
+            !isClosedOrExpiredListing(`${job.title} ${job.description}`) &&
+            isAllowedTechCategory([job.title]) &&
+            matchesSearchQuery(`${job.title} ${job.company} ${job.description}`, query),
         )
         .slice(0, DEFAULT_MAX_JOBS_PER_SOURCE);
     }
@@ -113,7 +121,14 @@ export class FourDayWeekJobSource extends BaseJobSource {
         card.find('.category, [class*="category"], .tag').first().text(),
       );
 
-      if (hasLocationOrTimezoneLock(locationText)) continue;
+      if (
+        hasLocationOrTimezoneLock(locationText) ||
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(card.text()) ||
+        !isAllowedTechCategory(category ? [category] : [title])
+      ) {
+        continue;
+      }
 
       const searchable = `${title} ${company} ${seniority} ${category} ${locationText}`;
       if (!matchesSearchQuery(searchable, query)) continue;
