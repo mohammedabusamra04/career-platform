@@ -67,6 +67,12 @@ export class NegativeExclusionMatcher {
         /\b(?:driver|waiter|waitress|crane operator|food production|real estate|safety and health|media buyer|soft services|structural design|banking\s*&\s*investment|electrical engineer|architect engineer|videographer|video editor)\b/i,
       label: 'non_technical_roles',
     },
+    // 11. Management, Product & Executive Roles (non-IC roles)
+    {
+      pattern:
+        /\b(?:manager|product\s+lead|product\s+owner|program\s+lead|delivery\s+lead|scrum\s+master|head\s+of|director|vp|vice\s+president|chief\s+(?:executive|operating|financial|technology|product|marketing|people)\s+officer|ceo|coo|cfo|cpo|cto)\b|(?:مدير\s+(?:هندسة|تقني|برمجيات|منتج|مشروع|مشاريع|عمليات|فريق)|مديرة\s+(?:منتج|مشروع|مشاريع|عمليات))/i,
+      label: 'management_executive',
+    },
   ];
 
   /**
