@@ -11,6 +11,8 @@ import {
   buildNormalizedScrapedJob,
   formatSlugDisplayName,
   isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
   resolveAbsoluteUrl,
@@ -170,7 +172,13 @@ export class WorkableJobSource extends BaseJobSource {
       const locParts = [item.location?.city, item.location?.country].filter(Boolean);
       const rawLocation = locParts.join(', ') || (isRemote ? 'Remote' : '');
       const depts = Array.isArray(item.department) ? item.department.filter(Boolean) : [];
-      if (depts.length > 0 && !isAllowedTechCategory(depts)) continue;
+      if (
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(`${title} ${item.description || ''}`) ||
+        !isAllowedTechCategory(depts.length > 0 ? depts : [title])
+      ) {
+        continue;
+      }
       const searchable = `${title} ${companyName} ${rawLocation} ${depts.join(' ')} ${item.description || ''}`;
       if (!matchesSearchQuery(searchable, query)) continue;
 
@@ -230,7 +238,22 @@ export class WorkableJobSource extends BaseJobSource {
       const rawLocation = sanitizeSingleLine(
         card.find('[data-ui="job-location"], .location').first().text(),
       );
-      if (!matchesSearchQuery(`${title} ${companyName} ${rawLocation} ${workplace}`, query)) {
+      const department = sanitizeSingleLine(
+        card.find('[data-ui="job-department"], .department').first().text(),
+      );
+      if (
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(card.text()) ||
+        !isAllowedTechCategory(department ? [department] : [title])
+      ) {
+        continue;
+      }
+      if (
+        !matchesSearchQuery(
+          `${title} ${companyName} ${department} ${rawLocation} ${workplace}`,
+          query,
+        )
+      ) {
         continue;
       }
 
