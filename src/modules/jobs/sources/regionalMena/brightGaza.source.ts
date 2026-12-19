@@ -9,8 +9,10 @@ import {
 } from '../core/paginatedSourceCollector.js';
 import { extractJsonLdJobPostings } from '../core/jsonLdJobExtractor.js';
 import {
+  DEFAULT_SOURCE_MAX_AGE_MS,
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
+  isClosedOrExpiredListing,
   isPaywalledOrMiddlemanUrl,
   isAllowedTechCategory,
   isInvalidScrapedTitle,
@@ -50,15 +52,19 @@ export class BrightGazaJobSource extends BaseJobSource {
       fallbackCompany: 'BrightGaza Employer',
       fallbackLocation: 'Gaza, Palestine',
       defaultRemote: true,
-      maxAgeMs: Number.MAX_SAFE_INTEGER,
+      maxAgeMs: DEFAULT_SOURCE_MAX_AGE_MS,
       now,
     });
 
     if (jsonLd.items.length > 0) {
       return jsonLd.items
         .map((job) => ({ ...job, country: job.country || 'PS' }))
-        .filter((job) =>
-          matchesSearchQuery(`${job.title} ${job.company} ${job.description}`, query),
+        .filter(
+          (job) =>
+            !isInvalidScrapedTitle(job.title) &&
+            !isClosedOrExpiredListing(`${job.title} ${job.description}`) &&
+            isAllowedTechCategory([job.title]) &&
+            matchesSearchQuery(`${job.title} ${job.company} ${job.description}`, query),
         )
         .slice(0, DEFAULT_MAX_JOBS_PER_SOURCE);
     }
@@ -90,7 +96,11 @@ export class BrightGazaJobSource extends BaseJobSource {
       ) {
         continue;
       }
-      if (isInvalidScrapedTitle(title) || !isAllowedTechCategory([title])) {
+      if (
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(card.text()) ||
+        !isAllowedTechCategory([title])
+      ) {
         continue;
       }
 
