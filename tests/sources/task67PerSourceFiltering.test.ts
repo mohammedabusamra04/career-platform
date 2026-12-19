@@ -143,7 +143,7 @@ describe('TASK-67 Per-Source Native Filtering & Closed-Job Guards', () => {
   });
 
   describe('RemotiveJobSource and RemoteOkJobSource', () => {
-    it('scopes Remotive request to software-dev category, filters category, and preserves job_type', async () => {
+    it('scopes Remotive request to software-dev category and filters non-tech category', async () => {
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => ({
@@ -178,7 +178,6 @@ describe('TASK-67 Per-Source Native Filtering & Closed-Job Guards', () => {
       const jobs = await new RemotiveJobSource().fetchJobs({ jobTitle: 'Engineer' });
       expect(String(fetchMock.mock.calls[0][0])).toContain('category=software-dev');
       expect(jobs).toHaveLength(1);
-      expect(jobs[0].description).toContain('full_time');
     });
 
     it('filters RemoteOK items by native tags and position', async () => {

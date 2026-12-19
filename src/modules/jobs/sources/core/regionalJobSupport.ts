@@ -161,6 +161,8 @@ const INVALID_SCRAPED_TITLE_RE =
 const CLOSED_OR_EXPIRED_RE =
   /\b(?:closed(?:\s+(?:on|at|\d{1,2}\b|[a-z]{3,9}\s+\d{1,2}))?|filled|expired|no\s+longer\s+accepting(?:\s+applications)?|position\s+filled|applications?\s+closed)\b|(?:مغلق[ة]?|مكتمل[ة]?|منتهي[ة]?|انتهى\s+التقديم)/i;
 
+const CONCATENATED_CLOSED_RE = /(?<=[a-z])Closed\b/;
+
 const NON_TECH_CATEGORY_RE =
   /\b(?:finance|accounting|accountant|financial|legal|compliance|dpo|data\s+protection\s+officer|human\s+resources|hr|sales|marketing|procurement|logistics|shipping|customer\s+support|recruiting|recruiter|audit|tax|payroll|treasury|product\s+manager|product\s+owner|project\s+manager|ceo|coo|cfo|chief\s+(?:executive|operating|financial|marketing|people)\s+officer|operations|business\s+development|admin(?:istrative|istration)?|executive\s+assistant)\b/i;
 
@@ -173,7 +175,7 @@ const TECH_CATEGORY_RE =
 export function isClosedOrExpiredListing(text: string): boolean {
   const normalized = sanitizeSingleLine(text).trim();
   if (!normalized) return false;
-  return CLOSED_OR_EXPIRED_RE.test(normalized);
+  return CLOSED_OR_EXPIRED_RE.test(normalized) || CONCATENATED_CLOSED_RE.test(normalized);
 }
 
 /**
@@ -194,8 +196,9 @@ export function isAllowedTechCategory(values: string[]): boolean {
   const cleaned = values.map((v) => sanitizeSingleLine(v).trim()).filter(Boolean);
   if (cleaned.length === 0) return true;
   const joined = cleaned.join(' ');
-  if (NON_TECH_CATEGORY_RE.test(joined) && !TECH_CATEGORY_RE.test(joined)) {
+  const techCheckText = joined.replace(/\bbusiness\s+development\b/gi, ' ');
+  if (NON_TECH_CATEGORY_RE.test(joined) && !TECH_CATEGORY_RE.test(techCheckText)) {
     return false;
   }
-  return TECH_CATEGORY_RE.test(joined);
+  return TECH_CATEGORY_RE.test(techCheckText);
 }
