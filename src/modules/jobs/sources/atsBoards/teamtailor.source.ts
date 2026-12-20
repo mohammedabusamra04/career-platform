@@ -22,7 +22,7 @@ import {
 } from '../core/regionalJobSupport.js';
 import { resolveGeoMetadata } from '../core/geoEligibilityFilter.js';
 
-export const DEFAULT_TEAMTAILOR_BOARDS: readonly string[] = ['foothill'];
+export const DEFAULT_TEAMTAILOR_BOARDS: readonly string[] = ['foothill', 'virtasant'];
 
 const TEAMTAILOR_HOST_OVERRIDES: Record<string, string> = {
   foothill: 'https://foothill.na.teamtailor.com',
@@ -41,7 +41,7 @@ function resolveTeamtailorOrigin(board: string): { slug: string; origin: string 
 }
 
 /**
- * Shared configurable Teamtailor HTML/JSON-LD adapter (configured initially with `['foothill']`).
+ * Shared configurable Teamtailor HTML/JSON-LD adapter (configured initially with `['foothill', 'virtasant']`).
  */
 export class TeamtailorJobSource extends BaseJobSource {
   public readonly type = JobSourceType.TEAMTAILOR;
@@ -102,7 +102,7 @@ export class TeamtailorJobSource extends BaseJobSource {
       source: JobSourceType.TEAMTAILOR,
       baseUrl: origin,
       fallbackCompany: companyName,
-      fallbackLocation: 'Palestine / Remote',
+      fallbackLocation: slug.toLowerCase() === 'foothill' ? 'Palestine / Remote' : 'Remote',
       maxAgeMs: DEFAULT_SOURCE_MAX_AGE_MS,
       now,
     });
@@ -149,11 +149,13 @@ export class TeamtailorJobSource extends BaseJobSource {
       const department = sanitizeSingleLine(card.find('[class*="department"]').first().text());
       const rawLocation =
         sanitizeSingleLine(card.find('[class*="location"]').first().text()) || metaText;
+      const hasValidDept = !department || isAllowedTechCategory([department]);
 
       if (
         isInvalidScrapedTitle(title) ||
         isClosedOrExpiredListing(card.text()) ||
-        !isAllowedTechCategory(department ? [department] : [title])
+        !hasValidDept ||
+        !isAllowedTechCategory([title])
       ) {
         continue;
       }
