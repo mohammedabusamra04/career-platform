@@ -19,7 +19,15 @@ import {
 } from '../core/regionalJobSupport.js';
 import { resolveGeoMetadata } from '../core/geoEligibilityFilter.js';
 
-export const DEFAULT_WORKABLE_BOARDS: readonly string[] = ['lucidya', 'foodics'];
+export const DEFAULT_WORKABLE_BOARDS: readonly string[] = [
+  'lucidya',
+  'foodics',
+  'squadio23',
+  'mozn-ai',
+  'open-252',
+  'remotebase',
+  'arabicai',
+];
 
 interface WorkableLocation {
   city?: string;
@@ -172,10 +180,12 @@ export class WorkableJobSource extends BaseJobSource {
       const locParts = [item.location?.city, item.location?.country].filter(Boolean);
       const rawLocation = locParts.join(', ') || (isRemote ? 'Remote' : '');
       const depts = Array.isArray(item.department) ? item.department.filter(Boolean) : [];
+      const hasValidDept = depts.length === 0 || isAllowedTechCategory(depts);
       if (
         isInvalidScrapedTitle(title) ||
         isClosedOrExpiredListing(`${title} ${item.description || ''}`) ||
-        !isAllowedTechCategory(depts.length > 0 ? depts : [title])
+        !hasValidDept ||
+        !isAllowedTechCategory([title])
       ) {
         continue;
       }
@@ -241,10 +251,12 @@ export class WorkableJobSource extends BaseJobSource {
       const department = sanitizeSingleLine(
         card.find('[data-ui="job-department"], .department').first().text(),
       );
+      const hasValidDept = !department || isAllowedTechCategory([department]);
       if (
         isInvalidScrapedTitle(title) ||
         isClosedOrExpiredListing(card.text()) ||
-        !isAllowedTechCategory(department ? [department] : [title])
+        !hasValidDept ||
+        !isAllowedTechCategory([title])
       ) {
         continue;
       }
