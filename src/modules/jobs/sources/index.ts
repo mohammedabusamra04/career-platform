@@ -65,8 +65,15 @@ export { BrightGazaJobSource } from './regionalMena/brightGaza.source.js';
 export { GGatewayJobSource } from './regionalMena/ggateway.source.js';
 export { TabbyJobSource } from './regionalMena/tabby.source.js';
 export { YabneeJobSource, DEFAULT_YABNEE_PAGES } from './regionalMena/yabnee.source.js';
+export { UnifonicJobSource, UNIFONIC_OFFERS_API_URL } from './regionalMena/unifonic.source.js';
 export { WorkableJobSource, DEFAULT_WORKABLE_BOARDS } from './atsBoards/workable.source.js';
 export { TeamtailorJobSource, DEFAULT_TEAMTAILOR_BOARDS } from './atsBoards/teamtailor.source.js';
+export {
+  RemoteFirstJobsJobSource,
+  REMOTE_FIRST_JOBS_FEEDS,
+} from './globalApi/remoteFirstJobs.source.js';
+export { DjinniJobSource, DJINNI_RSS_FEEDS } from './globalApi/djinni.source.js';
+export { RemoteYeahJobSource, REMOTE_YEAH_RSS_FEEDS } from './globalApi/remoteYeah.source.js';
 export { GoogleBooleanJobSource } from './aggregators/googleBoolean.source.js';
 export {
   SPECIALIZATION_SEARCH_QUERIES,

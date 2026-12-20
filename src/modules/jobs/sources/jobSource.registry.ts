@@ -46,6 +46,10 @@ export class JobSourceRegistry {
     ['yabnee', { ar: 'يبني (Yabnee)', en: 'Yabnee' }],
     ['workable', { ar: 'Workable (ووركابل)', en: 'Workable' }],
     ['teamtailor', { ar: 'تيم تايلور (Teamtailor ATS)', en: 'Teamtailor' }],
+    ['remote_first_jobs', { ar: 'ريموت فيرست جوبز (Remote First Jobs)', en: 'Remote First Jobs' }],
+    ['djinni', { ar: 'جيني (Djinni)', en: 'Djinni' }],
+    ['unifonic', { ar: 'يونيفونيك (Unifonic)', en: 'Unifonic' }],
+    ['remote_yeah', { ar: 'ريموت ياه (RemoteYeah)', en: 'RemoteYeah' }],
     ['google_alerts', { ar: 'تنبيهات جوجل (Google Alerts)', en: 'Google Alerts' }],
     ['google_boolean', { ar: 'Google Boolean Search', en: 'Google Boolean Search' }],
   ]);

@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { WorkableJobSource } from '../../../src/modules/jobs/sources/atsBoards/workable.source.js';
-import { TeamtailorJobSource } from '../../../src/modules/jobs/sources/atsBoards/teamtailor.source.js';
+import {
+  DEFAULT_WORKABLE_BOARDS,
+  WorkableJobSource,
+} from '../../../src/modules/jobs/sources/atsBoards/workable.source.js';
+import {
+  DEFAULT_TEAMTAILOR_BOARDS,
+  TeamtailorJobSource,
+} from '../../../src/modules/jobs/sources/atsBoards/teamtailor.source.js';
 import { JobSourceType } from '../../../src/modules/jobs/job.types.js';
 import { RemoteScope } from '../../../src/shared/types/domain.types.js';
 import { WorkType } from '../../../src/shared/types/job.js';
@@ -137,6 +143,79 @@ describe('TASK-63 Shared ATS Board Adapters (Workable & Teamtailor)', () => {
         country: 'PS',
         remote: true,
         url: 'https://foothill.na.teamtailor.com/jobs/5544-qa-automation',
+      });
+    });
+  });
+
+  describe('Expansion boards & hybrid-department filtering', () => {
+    it('includes all verified MENA/remote Workable and Teamtailor expansion boards by default', () => {
+      expect(DEFAULT_WORKABLE_BOARDS).toEqual(
+        expect.arrayContaining([
+          'lucidya',
+          'foodics',
+          'squadio23',
+          'mozn-ai',
+          'open-252',
+          'remotebase',
+          'arabicai',
+        ]),
+      );
+      expect(DEFAULT_TEAMTAILOR_BOARDS).toEqual(expect.arrayContaining(['foothill', 'virtasant']));
+    });
+
+    it('blocks non-tech roles inside hybrid Workable departments while keeping real tech roles', async () => {
+      const arabicAiPayload = {
+        results: [
+          {
+            shortcode: 'LEG1',
+            title: 'Head of Legal',
+            remote: true,
+            workplace: 'remote',
+            department: ['Technology, AI, Products & PMO'],
+            published: new Date().toISOString(),
+          },
+          {
+            shortcode: 'PM1',
+            title: 'Senior Product Manager',
+            remote: true,
+            workplace: 'remote',
+            department: ['Technology, AI, Products & PMO'],
+            published: new Date().toISOString(),
+          },
+          {
+            shortcode: 'SALE1',
+            title: 'Presales Representative, Focal',
+            remote: true,
+            workplace: 'remote',
+            department: ['Commercial'],
+            published: new Date().toISOString(),
+          },
+          {
+            shortcode: 'AI1',
+            title: 'Senior AI Engineer',
+            remote: true,
+            workplace: 'remote',
+            location: { city: '', country: 'Jordan', countryCode: 'JO' },
+            department: ['Technology, AI, Products & PMO'],
+            published: new Date().toISOString(),
+          },
+        ],
+      };
+
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => arabicAiPayload,
+      });
+
+      const source = new WorkableJobSource(['arabicai']);
+      const jobs = await source.fetchJobs();
+
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0]).toMatchObject({
+        title: 'Senior AI Engineer',
+        company: 'Arabicai',
+        remote: true,
+        workType: WorkType.REMOTE,
       });
     });
   });

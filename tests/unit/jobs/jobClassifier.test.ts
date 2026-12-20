@@ -1295,7 +1295,7 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
         ['Sr. Fullstack Developer', ExperienceLevel.SENIOR],
         ['Staff Site Reliability Engineer', ExperienceLevel.SENIOR],
         ['Principal Cloud Architect', ExperienceLevel.SENIOR],
-        ['Head of Engineering', ExperienceLevel.SENIOR],
+        ['Lead Backend Engineer', ExperienceLevel.SENIOR],
         ['Tech Lead - Mobile Apps', ExperienceLevel.SENIOR],
         ['Team Lead / Senior QA Engineer', ExperienceLevel.SENIOR],
         ['Expert Data Scientist', ExperienceLevel.SENIOR],

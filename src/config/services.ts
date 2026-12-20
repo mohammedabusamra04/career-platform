@@ -42,8 +42,12 @@ import {
   GGatewayJobSource,
   TabbyJobSource,
   YabneeJobSource,
+  UnifonicJobSource,
   WorkableJobSource,
   TeamtailorJobSource,
+  RemoteFirstJobsJobSource,
+  DjinniJobSource,
+  RemoteYeahJobSource,
   GoogleBooleanJobSource,
 } from '../modules/jobs/sources/index.js';
 import type { JobSource } from '../modules/jobs/sources/core/jobSource.interface.js';
@@ -133,8 +137,12 @@ export const activeJobSources: JobSource[] = [
   new GGatewayJobSource(),
   new TabbyJobSource(),
   new YabneeJobSource(),
+  new UnifonicJobSource(),
   new WorkableJobSource(env.workableBoards.length > 0 ? env.workableBoards : undefined),
   new TeamtailorJobSource(env.teamtailorBoards.length > 0 ? env.teamtailorBoards : undefined),
+  new RemoteFirstJobsJobSource(),
+  new DjinniJobSource(),
+  new RemoteYeahJobSource(),
   ...(env.adzunaAppId && env.adzunaAppKey
     ? [new AdzunaJobSource(env.adzunaAppId, env.adzunaAppKey)]
     : []),

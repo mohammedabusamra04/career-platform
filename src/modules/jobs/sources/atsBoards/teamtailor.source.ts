@@ -22,7 +22,7 @@ import {
 } from '../core/regionalJobSupport.js';
 import { resolveGeoMetadata } from '../core/geoEligibilityFilter.js';
 
-export const DEFAULT_TEAMTAILOR_BOARDS: readonly string[] = ['foothill'];
+export const DEFAULT_TEAMTAILOR_BOARDS: readonly string[] = ['foothill', 'virtasant'];
 
 const TEAMTAILOR_HOST_OVERRIDES: Record<string, string> = {
   foothill: 'https://foothill.na.teamtailor.com',
@@ -102,7 +102,7 @@ export class TeamtailorJobSource extends BaseJobSource {
       source: JobSourceType.TEAMTAILOR,
       baseUrl: origin,
       fallbackCompany: companyName,
-      fallbackLocation: 'Palestine / Remote',
+      fallbackLocation: slug.toLowerCase() === 'foothill' ? 'Palestine / Remote' : 'Remote',
       maxAgeMs: DEFAULT_SOURCE_MAX_AGE_MS,
       now,
     });
@@ -150,10 +150,12 @@ export class TeamtailorJobSource extends BaseJobSource {
       const rawLocation =
         sanitizeSingleLine(card.find('[class*="location"]').first().text()) || metaText;
 
+      const hasValidDept = !department || isAllowedTechCategory([department]);
       if (
         isInvalidScrapedTitle(title) ||
         isClosedOrExpiredListing(card.text()) ||
-        !isAllowedTechCategory(department ? [department] : [title])
+        !hasValidDept ||
+        !isAllowedTechCategory([title])
       ) {
         continue;
       }
