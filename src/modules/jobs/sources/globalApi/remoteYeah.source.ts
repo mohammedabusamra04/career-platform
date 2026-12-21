@@ -100,7 +100,9 @@ export class RemoteYeahJobSource extends BaseJobSource {
         ) {
           continue;
         }
-        if (/\b(?:remote\s+us|us\s+only|latin\s+america\s+only)\b/i.test(`${title} ${rawLocation}`)) {
+        if (
+          /\b(?:remote\s+us|us\s+only|latin\s+america\s+only)\b/i.test(`${title} ${rawLocation}`)
+        ) {
           continue;
         }
 

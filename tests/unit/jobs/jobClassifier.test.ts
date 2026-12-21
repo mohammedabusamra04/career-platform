@@ -386,6 +386,60 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       expect(backend.isExcluded).toBe(false);
       expect(backend.primarySpecialization).toBe(Specialization.BACKEND);
     });
+
+    it('rejects unambiguous non-tech root tokens anywhere in title (start, middle, end)', () => {
+      const rejectedTitles = [
+        'Sales Development Representative',
+        'Senior Sales Lead',
+        'DevOps Sales Manager',
+        'Chief Customer Officer',
+        'Chief Revenue Officer',
+        'Global Marketing Lead',
+        'Senior Accountant',
+        'Legal Counsel',
+        'HR Business Partner',
+        'Product Manager',
+        'Product Owner',
+        'Product Lead',
+      ];
+
+      for (const title of rejectedTitles) {
+        const direct = exclusionMatcher.evaluate(title);
+        expect(direct.isExcluded, `Expected "${title}" to be excluded by matcher`).toBe(true);
+
+        const classified = classifier.classify({ title });
+        expect(classified.isExcluded, `Expected "${title}" to be excluded by classifier`).toBe(
+          true,
+        );
+        expect(classified.classificationMethod).toBe('NEGATIVE_EXCLUSION');
+        expect(classified.primarySpecialization).toBeNull();
+      }
+    });
+
+    it('allows real tech roles without false positives and classifies SecOps / Infra / Data Analytics accurately', () => {
+      const allowedCases: Array<{ title: string; expectedSpec?: Specialization }> = [
+        { title: 'Solutions Engineer' },
+        { title: 'Product Designer', expectedSpec: Specialization.UIUX },
+        { title: 'Senior Node.js Backend Engineer', expectedSpec: Specialization.BACKEND },
+        { title: 'Senior SecOps Engineer', expectedSpec: Specialization.SECURITY },
+        { title: 'Senior Infra Engineer: Observability', expectedSpec: Specialization.DEVOPS },
+        {
+          title: 'Principal Data Analytics & Insights Architect',
+          expectedSpec: Specialization.DATA,
+        },
+      ];
+
+      for (const { title, expectedSpec } of allowedCases) {
+        const direct = exclusionMatcher.evaluate(title);
+        expect(direct.isExcluded, `Expected "${title}" NOT to be excluded`).toBe(false);
+
+        const classified = classifier.classify({ title });
+        expect(classified.isExcluded, `Expected "${title}" NOT to be excluded`).toBe(false);
+        if (expectedSpec) {
+          expect(classified.primarySpecialization).toBe(expectedSpec);
+        }
+      }
+    });
   });
 
   describe('TASK-30.3: Primary and Secondary Specialization Assignment (#93)', () => {

@@ -7,6 +7,10 @@ import {
   stripHtml,
 } from '../../sanitization/htmlSanitizer.js';
 import { cleanUrl, isPaywalledOrMiddlemanUrl } from '../../sanitization/urlSanitizer.js';
+import {
+  UNAMBIGUOUS_NON_TECH_RULES,
+  findMatchingExclusionRule,
+} from '../../classifier/negativeExclusion.matcher.js';
 
 export const REMOTE_HINT_RE = /\b(?:remote|telecommute|work from home|wfh|anywhere)\b|عن\s*بعد/i;
 const HYBRID_HINT_RE = /\bhybrid\b|\bdays?\s+(?:a\s+week\s+|per\s+week\s+)?in[- ]?office\b/i;
@@ -163,11 +167,14 @@ const CLOSED_OR_EXPIRED_RE =
 
 const CONCATENATED_CLOSED_RE = /(?<=[a-z])Closed\b/;
 
-const NON_TECH_CATEGORY_RE =
-  /\b(?:finance|accounting|accountant|financial|legal|compliance|dpo|data\s+protection\s+officer|human\s+resources|hr|sales|marketing|procurement|logistics|shipping|customer\s+support|recruiting|recruiter|audit|tax|payroll|treasury|product\s+manager|product\s+owner|project\s+manager|ceo|coo|cfo|chief\s+(?:executive|operating|financial|marketing|people)\s+officer|operations|business\s+development|admin(?:istrative|istration)?|executive\s+assistant)\b/i;
+const NON_TECH_CATEGORY_ONLY_RE =
+  /\b(?:finance|financial|procurement|logistics|shipping|customer\s+support|operations|admin(?:istrative|istration)?|executive\s+assistant)\b/i;
+
+const NON_IC_PRODUCT_OR_PROJECT_RE =
+  /\b(?:product\s+(?:manager|owner|lead)|project\s+manager|scrum\s+master)\b/i;
 
 const TECH_CATEGORY_RE =
-  /\b(?:engineering|engineer|software|developer|development|backend|front[- ]?end|full[- ]?stack|mobile|devops|sre|cloud|platform|data|ai|ml|machine\s+learning|security|cybersecurity|qa|quality\s+assurance|testing|ui|ux|design|designer|it|tech|technology|analytics)\b|(?:مطور|مبرمج|مهندس|برمجة|تطبيقات|تطوير|تقنية|بيانات|ذكاء\s*اصطناعي|أمن\s*سيبراني|اختبار|جودة|تصميم|واجهات|سحابة|شبكات|محلل\s*نظم)/i;
+  /\b(?:engineering|engineer|software|developer|development|back[- ]?end|front[- ]?end|full[- ]?stack|mobile|devops|sre|cloud|platform|data|ai|ml|machine\s+learning|security|cybersecurity|secops|infra|qa|quality\s+assurance|testing|ui|ux|design|designer|it|tech|technology|analytics)\b|(?:مطور|مبرمج|مهندس|برمجة|تطبيقات|تطوير|تقنية|بيانات|ذكاء\s*اصطناعي|أمن\s*سيبراني|اختبار|جودة|تصميم|واجهات|سحابة|شبكات|محلل\s*نظم)/i;
 
 /**
  * Detects closed or expired listing markers in English or Arabic card text/titles.
@@ -195,9 +202,17 @@ export function isInvalidScrapedTitle(title: string): boolean {
 export function isAllowedTechCategory(values: string[]): boolean {
   const cleaned = values.map((v) => sanitizeSingleLine(v).trim()).filter(Boolean);
   if (cleaned.length === 0) return true;
+
   const joined = cleaned.join(' ');
+  if (
+    findMatchingExclusionRule(joined, UNAMBIGUOUS_NON_TECH_RULES) ||
+    NON_IC_PRODUCT_OR_PROJECT_RE.test(joined)
+  ) {
+    return false;
+  }
+
   const techCheckText = joined.replace(/\bbusiness\s+development\b/gi, ' ');
-  if (NON_TECH_CATEGORY_RE.test(joined) && !TECH_CATEGORY_RE.test(techCheckText)) {
+  if (NON_TECH_CATEGORY_ONLY_RE.test(joined) && !TECH_CATEGORY_RE.test(techCheckText)) {
     return false;
   }
   return TECH_CATEGORY_RE.test(techCheckText);
