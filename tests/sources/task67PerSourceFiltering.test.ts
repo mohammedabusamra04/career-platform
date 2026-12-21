@@ -41,7 +41,31 @@ describe('TASK-67 Per-Source Native Filtering & Closed-Job Guards', () => {
       expect(isAllowedTechCategory(['Backend Developer'])).toBe(true);
       expect(isAllowedTechCategory(['مهندس برمجيات عن بعد'])).toBe(true);
       expect(isAllowedTechCategory(['مطور تطبيقات Flutter'])).toBe(true);
+      expect(isAllowedTechCategory(['Solutions Engineer'])).toBe(true);
+      expect(isAllowedTechCategory(['Product Designer'])).toBe(true);
+      expect(isAllowedTechCategory(['Senior Node.js Backend Engineer'])).toBe(true);
+      expect(isAllowedTechCategory(['Senior SecOps Engineer'])).toBe(true);
+      expect(isAllowedTechCategory(['Senior Infra Engineer: Observability'])).toBe(true);
+      expect(isAllowedTechCategory(['Principal Data Analytics & Insights Architect'])).toBe(true);
       expect(isClosedOrExpiredListing('Senior Backend Engineer - Remote')).toBe(false);
+    });
+
+    it('rejects unambiguous non-tech root tokens even when combined with tech keywords', () => {
+      const nonTechTitles = [
+        'Sales Development Representative',
+        'Senior Sales Lead',
+        'DevOps Sales Manager',
+        'Chief Customer Officer',
+        'Chief Revenue Officer',
+        'Global Marketing Lead',
+        'Senior Accountant',
+        'Legal Counsel',
+        'HR Business Partner',
+      ];
+
+      for (const title of nonTechTitles) {
+        expect(isAllowedTechCategory([title]), `Expected "${title}" to be rejected`).toBe(false);
+      }
     });
   });
 
@@ -226,7 +250,7 @@ describe('TASK-67 Per-Source Native Filtering & Closed-Job Guards', () => {
       expect(jobs.map((j) => j.title)).toEqual(['Lead Engineer']);
     });
 
-    it('filters FourDayWeek HTML cards by category', async () => {
+    it('filters FourDayWeek HTML cards by both category and title even when category is missing or hybrid', async () => {
       const html = `
         <div class="job-card">
           <h3><a href="/remote-job/1">Node.js Engineer</a></h3>
@@ -236,10 +260,55 @@ describe('TASK-67 Per-Source Native Filtering & Closed-Job Guards', () => {
           <h3><a href="/remote-job/2">Sr. Product Manager</a></h3>
           <span class="category">Product Management</span>
         </div>
+        <div class="job-card">
+          <h3><a href="/remote-job/3">DevOps Sales Manager</a></h3>
+          <span class="category">Engineering</span>
+        </div>
+        <div class="job-card">
+          <h3><a href="/remote-job/4">Product Manager</a></h3>
+          <span class="category">Technology, AI, Products & PMO</span>
+        </div>
+        <div class="job-card">
+          <h3><a href="/remote-job/5">Global Marketing Lead</a></h3>
+        </div>
+        <div class="job-card">
+          <h3><a href="/remote-job/6">Product Designer</a></h3>
+          <span class="category">Design</span>
+        </div>
+        <div class="job-card">
+          <h3><a href="/remote-job/7">Solutions Engineer</a></h3>
+        </div>
       `;
       global.fetch = vi.fn().mockResolvedValue({ ok: true, text: async () => html });
       const jobs = await new FourDayWeekJobSource().fetchJobs();
-      expect(jobs.map((j) => j.title)).toEqual(['Node.js Engineer']);
+      expect(jobs.map((j) => j.title)).toEqual([
+        'Node.js Engineer',
+        'Product Designer',
+        'Solutions Engineer',
+      ]);
+    });
+
+    it('rejects non-tech roles on FourDayWeek JSON-LD path including root-token matches', async () => {
+      const today = new Date().toISOString();
+      const html = `
+        <script type="application/ld+json">
+        [
+          { "@type": "JobPosting", "title": "Senior Node.js Backend Engineer", "url": "/remote-job/1", "datePosted": "${today}" },
+          { "@type": "JobPosting", "title": "Sales Development Representative", "url": "/remote-job/2", "datePosted": "${today}" },
+          { "@type": "JobPosting", "title": "Chief Customer Officer", "url": "/remote-job/3", "datePosted": "${today}" },
+          { "@type": "JobPosting", "title": "DevOps Sales Manager", "url": "/remote-job/4", "datePosted": "${today}" },
+          { "@type": "JobPosting", "title": "Legal Counsel", "url": "/remote-job/5", "datePosted": "${today}" },
+          { "@type": "JobPosting", "title": "HR Business Partner", "url": "/remote-job/6", "datePosted": "${today}" },
+          { "@type": "JobPosting", "title": "Product Designer", "url": "/remote-job/7", "datePosted": "${today}" }
+        ]
+        </script>
+      `;
+      global.fetch = vi.fn().mockResolvedValue({ ok: true, text: async () => html });
+      const jobs = await new FourDayWeekJobSource().fetchJobs();
+      expect(jobs.map((j) => j.title)).toEqual([
+        'Senior Node.js Backend Engineer',
+        'Product Designer',
+      ]);
     });
 
     it('filters WorkingNomads JSON-LD roles for non-tech and closed postings', async () => {

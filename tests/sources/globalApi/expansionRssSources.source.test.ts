@@ -121,6 +121,73 @@ describe('Expansion RSS Sources (RemoteFirstJobs & Djinni)', () => {
         url: 'https://djinni.co/jobs/101-node-backend/',
       });
     });
+
+    it('accepts language/framework category tags (Node.js, Python, Flutter, Fullstack, .NET) when title is technical', async () => {
+      const nowIso = new Date().toUTCString();
+      const rssXml = `<?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0"><channel><title>Djinni</title>
+          <item>
+            <title>Node.js Tech Lead</title>
+            <link>https://djinni.co/jobs/201-node/</link>
+            <description>Full Remote Worldwide.</description>
+            <pubDate>${nowIso}</pubDate>
+            <category>Node.js</category>
+          </item>
+          <item>
+            <title>Python Developer</title>
+            <link>https://djinni.co/jobs/202-python/</link>
+            <description>Full Remote Worldwide.</description>
+            <pubDate>${nowIso}</pubDate>
+            <category>Python</category>
+          </item>
+          <item>
+            <title>Flutter Mobile Engineer</title>
+            <link>https://djinni.co/jobs/203-flutter/</link>
+            <description>Full Remote Worldwide.</description>
+            <pubDate>${nowIso}</pubDate>
+            <category>Flutter</category>
+          </item>
+          <item>
+            <title>Fullstack Engineer</title>
+            <link>https://djinni.co/jobs/204-fullstack/</link>
+            <description>Full Remote Worldwide.</description>
+            <pubDate>${nowIso}</pubDate>
+            <category>Fullstack</category>
+          </item>
+          <item>
+            <title>Senior .NET Engineer</title>
+            <link>https://djinni.co/jobs/205-dotnet/</link>
+            <description>Full Remote Worldwide.</description>
+            <pubDate>${nowIso}</pubDate>
+            <category>.NET</category>
+          </item>
+          <item>
+            <title>Node.js Sales Manager</title>
+            <link>https://djinni.co/jobs/206-sales/</link>
+            <description>Full Remote Worldwide.</description>
+            <pubDate>${nowIso}</pubDate>
+            <category>Node.js</category>
+          </item>
+        </channel></rss>`;
+
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () => rssXml,
+      });
+
+      const source = new DjinniJobSource([
+        'https://djinni.co/jobs/rss/?region=europe&primary_keyword=Node.js',
+      ]);
+      const jobs = await source.fetchJobs();
+
+      expect(jobs.map((j) => j.title)).toEqual([
+        'Node.js Tech Lead',
+        'Python Developer',
+        'Flutter Mobile Engineer',
+        'Fullstack Engineer',
+        'Senior .NET Engineer',
+      ]);
+    });
   });
 
   describe('RemoteYeahJobSource', () => {
