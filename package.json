@@ -8,7 +8,7 @@
     "build": "tsc -p .",
     "watch": "tsc -w --preserveWatchOutput",
     "dev": "tsx watch src/server.ts",
-    "start": "DATABASE_URL_UNPOOLED=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" npx prisma db push --skip-generate && node dist/server.js",
+    "start": "node -e \"const {execSync}=require('child_process');const u=(process.env.DATABASE_URL||'').trim();const d=(process.env.DATABASE_URL_UNPOOLED||'').trim()||u;if(!d){console.error('ERROR: DATABASE_URL is missing or empty at runtime (len='+u.length+', unpooledLen='+(process.env.DATABASE_URL_UNPOOLED||'').trim().length+')');process.exit(1);}execSync('npx prisma db push --skip-generate',{stdio:'inherit',env:{...process.env,DATABASE_URL:u,DATABASE_URL_UNPOOLED:d}});\" && node dist/server.js",
     "pipeline:run": "tsx src/scripts/runPipeline.ts",
     "test:sources:live": "tsx src/scripts/testAllSources.ts",
     "db:prune": "tsx src/scripts/dbPrune.ts",
