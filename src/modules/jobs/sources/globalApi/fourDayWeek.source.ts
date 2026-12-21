@@ -75,13 +75,11 @@ export class FourDayWeekJobSource extends BaseJobSource {
 
     if (jsonLd.items.length > 0) {
       return jsonLd.items
-        .filter((job) => !hasLocationOrTimezoneLock(job.location))
-        .filter(
-          (job) =>
-            !isInvalidScrapedTitle(job.title) &&
-            !isClosedOrExpiredListing(`${job.title} ${job.description}`) &&
-            isAllowedTechCategory([job.title]) &&
-            matchesSearchQuery(`${job.title} ${job.company} ${job.description}`, query),
+        .filter((job) =>
+          this.isEligibleListing(job.title, job.location, `${job.title} ${job.description}`),
+        )
+        .filter((job) =>
+          matchesSearchQuery(`${job.title} ${job.company} ${job.description}`, query),
         )
         .slice(0, DEFAULT_MAX_JOBS_PER_SOURCE);
     }
@@ -121,12 +119,7 @@ export class FourDayWeekJobSource extends BaseJobSource {
         card.find('.category, [class*="category"], .tag').first().text(),
       );
 
-      if (
-        hasLocationOrTimezoneLock(locationText) ||
-        isInvalidScrapedTitle(title) ||
-        isClosedOrExpiredListing(card.text()) ||
-        !isAllowedTechCategory(category ? [category] : [title])
-      ) {
+      if (!this.isEligibleListing(title, locationText, card.text(), category)) {
         continue;
       }
 
@@ -165,5 +158,21 @@ export class FourDayWeekJobSource extends BaseJobSource {
     }
 
     return collected;
+  }
+
+  private isEligibleListing(
+    title: string,
+    locationText: string | undefined,
+    statusText: string,
+    category?: string,
+  ): boolean {
+    const hasValidCategory = !category || isAllowedTechCategory([category]);
+    return (
+      !hasLocationOrTimezoneLock(locationText) &&
+      !isInvalidScrapedTitle(title) &&
+      !isClosedOrExpiredListing(statusText) &&
+      hasValidCategory &&
+      isAllowedTechCategory([title])
+    );
   }
 }

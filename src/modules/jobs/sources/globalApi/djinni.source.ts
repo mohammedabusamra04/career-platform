@@ -12,6 +12,10 @@ import {
 } from '../core/regionalJobSupport.js';
 import { parseRssOrAtomFeed } from '../core/rssFeedParser.js';
 import { resolveGeoMetadata } from '../core/geoEligibilityFilter.js';
+import {
+  UNAMBIGUOUS_NON_TECH_RULES,
+  findMatchingExclusionRule,
+} from '../../classifier/negativeExclusion.matcher.js';
 
 export const DJINNI_RSS_FEEDS: readonly string[] = [
   'https://djinni.co/jobs/rss/?region=europe&primary_keyword=Fullstack',
@@ -28,7 +32,7 @@ const DJINNI_UKRAINE_ONLY_RE =
   /\b(?:remote\s+from\s+ukraine(?:\s+(?:or|and)\s+poland)?|only\s+(?:in\s+)?(?:ukraine|poland|eu))\b/i;
 
 const DJINNI_TECH_CATEGORY_RE =
-  /\b(?:node\.?js|python|javascript|typescript|react|angular|vue|fullstack|full[- ]?stack|backend|frontend|devops|qa|data\s*science|machine\s*learning|ml|ai|flutter|ios|android|golang|java|php|ruby|c\+\+|\.net|rust|security|sysadmin|ui\/?ux|design)\b/i;
+  /(?:\b(?:node\.?js|python|javascript|typescript|react|angular|vue|fullstack|full[- ]?stack|backend|frontend|devops|qa|data\s*science|machine\s*learning|ml|ai|flutter|ios|android|golang|java|php|ruby|rust|security|sysadmin|ui\/?ux|design)\b|(?<!\w)(?:\.net|c\+\+|c#)(?!\w))/i;
 
 /**
  * Collects remote tech jobs from Djinni's public category-filtered RSS feeds.
@@ -77,15 +81,8 @@ export class DjinniJobSource extends BaseJobSource {
         if (
           isInvalidScrapedTitle(title) ||
           isClosedOrExpiredListing(`${title} ${entry.description}`) ||
-          !isAllowedTechCategory([title])
+          !this.isEligibleTitleAndCategories(title, entry.categories)
         ) {
-          continue;
-        }
-          const hasTechCategory =
-          entry.categories.length === 0 ||
-          isAllowedTechCategory(entry.categories) ||
-          DJINNI_TECH_CATEGORY_RE.test(entry.categories.join(' '));
-        if (!hasTechCategory) {
           continue;
         }
 
@@ -122,5 +119,25 @@ export class DjinniJobSource extends BaseJobSource {
     }
 
     return collected;
+  }
+
+  private isEligibleTitleAndCategories(title: string, categories: string[]): boolean {
+    const isTechTitle =
+      isAllowedTechCategory([title]) ||
+      (!findMatchingExclusionRule(title, UNAMBIGUOUS_NON_TECH_RULES) &&
+        DJINNI_TECH_CATEGORY_RE.test(title));
+    if (!isTechTitle) {
+      return false;
+    }
+
+    if (categories.length === 0) {
+      return true;
+    }
+
+    const joinedCategories = categories.join(' ');
+    return (
+      !findMatchingExclusionRule(joinedCategories, UNAMBIGUOUS_NON_TECH_RULES) &&
+      (isAllowedTechCategory(categories) || DJINNI_TECH_CATEGORY_RE.test(joinedCategories))
+    );
   }
 }
