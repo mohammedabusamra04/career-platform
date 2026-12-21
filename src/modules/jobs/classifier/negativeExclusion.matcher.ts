@@ -4,76 +4,116 @@ export interface ExclusionResult {
   matchedPattern?: string;
 }
 
+export interface ExclusionRule {
+  readonly label: string;
+  readonly pattern: RegExp;
+}
+
+/**
+ * Single source of truth for unambiguous non-technical domain root tokens.
+ * Shared across NegativeExclusionMatcher and source category/title guards.
+ */
+export const UNAMBIGUOUS_NON_TECH_RULES: readonly ExclusionRule[] = [
+  {
+    label: 'recruiter',
+    pattern:
+      /\b(?:recruiter|recruiting|recruitment|talent\s+acquisition|headhunter|human\s+resources|hr)\b/i,
+  },
+  {
+    label: 'sales',
+    pattern:
+      /\b(?:sales|presales|pre-sales|sdr|bdr|account\s+executive|account\s+manager|business\s+development)\b/i,
+  },
+  {
+    label: 'marketing/writing',
+    pattern: /\b(?:marketing|copywriter|content\s+writer|social\s+media|media\s+buyer)\b/i,
+  },
+  {
+    label: 'finance/accounting',
+    pattern:
+      /\b(?:accountant|accounting|bookkeeper|payroll|treasury|audit|tax|financial\s+planning|banking\s*&\s*investment)\b/i,
+  },
+  {
+    label: 'legal/compliance',
+    pattern: /\b(?:legal|compliance|dpo|data\s+protection\s+officer|paralegal)\b/i,
+  },
+  {
+    label: 'c_suite',
+    pattern: /\b(?:chief\s+[a-z]+\s+officer|ceo|coo|cfo|cpo|cmo|cco|cro|chro|clo|cso|cto)\b/i,
+  },
+];
+
+const CONTEXTUAL_EXCLUSION_RULES: readonly ExclusionRule[] = [
+  {
+    label: 'support/admin',
+    pattern:
+      /\b(?:customer\s+support|customer\s+service|executive\s+assistant|office\s+manager|service\s+desk|help\s+desk|desktop\s+support|it\s+support(?:\s+(?:technician|engineer|specialist))?)\b/i,
+  },
+  {
+    label: 'arabic_non_technical',
+    pattern:
+      /(?:مسؤول توظيف|اخصائي توظيف|استقطاب مواهب|مدير مبيعات|مندوب مبيعات|اخصائي تسويق|خدمة عملاء|كاتب محتوى|كتابة محتوى|صانع محتوى|صناعة محتوى|كاتب مقال|كتابة مقال|كتابة مقالات|كتابة نصوص|اعادة صياغة|مساعد تنفيذي|ترجمة|مترجم|مترجمة|تفريغ صوتي|تعليق صوتي|معلق صوتي|معلقة صوتية|تسجيل صوتي|شرح صوتي|صوتي|تفريغ نصوص|ادخال بيانات|تصميم شعار|تصميم لوجو|هوية بصرية|مصمم جرافيك|تصميم جرافيك|جرافيك ديزاين|مونتاج|مونتير|تعديل فيديو|انميشن|انيميشن|رسوم متحركة|محاسبة|محاسب|تسويق الكتروني|تسويق رقمي|ادارة حسابات|ادارة صفحات|نشر محتوى|باحث|باحثة|مقابلات هاتفية|اجراء مقابلات|استبيان|استبيانات|محركات البحث|تحسين محركات البحث|سيو|تدريس|معلم|معلمة|منهج دراسي|شرح منهج)/i,
+  },
+  {
+    label: 'trainee_placement',
+    pattern:
+      /\b(?:trainee\s+(?:data\s+analyst|software|developer|engineer|programmer|qa|web|it|analyst)|(?:data\s+analyst|software|developer|engineer|programmer|qa|web|it)\s+trainee|placement\s+programme|training\s+programme|job\s+guarantee\s+programme)\b/i,
+  },
+  {
+    label: 'hospitality/trades',
+    pattern: /\b(?:restaurant\s+manager|hospitality|chef|formwork|poultry)\b/i,
+  },
+  {
+    label: 'non_technical_supervisor',
+    pattern:
+      /^(?!.*\b(?:it|tech|technical|software|data|network|security|cloud|devops|qa|system|systems|engineering|engineer|developer|database|infrastructure|cyber|ai|ml)\b).*\bsupervisor\b/i,
+  },
+  {
+    label: 'non_technical_roles',
+    pattern:
+      /\b(?:driver|waiter|waitress|crane\s+operator|food\s+production|real\s+estate|safety\s+and\s+health|soft\s+services|structural\s+design|electrical\s+engineer|architect\s+engineer|videographer|video\s+editor)\b/i,
+  },
+  {
+    label: 'management_executive',
+    pattern:
+      /\b(?:manager|product\s+lead|product\s+owner|program\s+lead|delivery\s+lead|scrum\s+master|head\s+of|director|vp|vice\s+president)\b|(?:مدير\s+(?:هندسة|تقني|برمجيات|منتج|مشروع|مشاريع|عمليات|فريق)|مديرة\s+(?:منتج|مشروع|مشاريع|عمليات))/i,
+  },
+];
+
+/**
+ * Finds the first matching exclusion rule for a text string.
+ */
+export function findMatchingExclusionRule(
+  text: string,
+  rules: readonly ExclusionRule[] = UNAMBIGUOUS_NON_TECH_RULES,
+  normalizedText?: string,
+): ExclusionRule | null {
+  for (const rule of rules) {
+    if (
+      rule.pattern.test(text) ||
+      (normalizedText !== undefined && rule.pattern.test(normalizedText))
+    ) {
+      return rule;
+    }
+  }
+  return null;
+}
+
 /**
  * TASK-30.2: Explicit Exclusion Negative Matcher.
  * Evaluates job titles against non-technical / recruiter / sales patterns prior to positive classification.
  */
 export class NegativeExclusionMatcher {
-  private static readonly EXCLUSION_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
-    // 1. Recruiter & Talent Acquisition (e.g. "Technical Recruiter", "QA Recruitment Consultant")
-    {
-      pattern: /\b(?:recruiter|recruitment|talent acquisition|headhunter)\b/i,
-      label: 'recruiter',
-    },
-    // 2. Sales & Account Executives (e.g. "DevOps Sales Manager", "Software Sales Account Executive")
-    {
-      pattern:
-        /\b(?:sales manager|account manager|account executive|software sales|sales representative|business development representative|bdr|sdr)\b/i,
-      label: 'sales',
-    },
-    // 3. Marketing & Content (e.g. "Marketing Specialist", "Content Writer", "Copywriter")
-    {
-      pattern:
-        /\b(?:marketing specialist|marketing manager|digital marketing|content writer|copywriter)\b/i,
-      label: 'marketing/writing',
-    },
-    // 4. Support & Administration (e.g. "Customer Support Specialist", "Executive Assistant", "Tier III Service Desk Engineer")
-    {
-      pattern:
-        /\b(?:customer support|customer service|executive assistant|office manager|service desk|help desk|desktop support|it support(?: technician| engineer| specialist)?)\b/i,
-      label: 'support/admin',
-    },
-    // 5. Native Arabic non-technical patterns
-    {
-      pattern:
-        /(?:مسؤول توظيف|اخصائي توظيف|استقطاب مواهب|مدير مبيعات|مندوب مبيعات|اخصائي تسويق|خدمة عملاء|كاتب محتوى|كتابة محتوى|صانع محتوى|صناعة محتوى|كاتب مقال|كتابة مقال|كتابة مقالات|كتابة نصوص|اعادة صياغة|مساعد تنفيذي|ترجمة|مترجم|مترجمة|تفريغ صوتي|تعليق صوتي|معلق صوتي|معلقة صوتية|تسجيل صوتي|شرح صوتي|صوتي|تفريغ نصوص|ادخال بيانات|تصميم شعار|تصميم لوجو|هوية بصرية|مصمم جرافيك|تصميم جرافيك|جرافيك ديزاين|مونتاج|مونتير|تعديل فيديو|انميشن|انيميشن|رسوم متحركة|محاسبة|محاسب|تسويق الكتروني|تسويق رقمي|ادارة حسابات|ادارة صفحات|نشر محتوى|باحث|باحثة|مقابلات هاتفية|اجراء مقابلات|استبيان|استبيانات|محركات البحث|تحسين محركات البحث|سيو|تدريس|معلم|معلمة|منهج دراسي|شرح منهج)/i,
-      label: 'arabic_non_technical',
-    },
-    // 6. Trainee & Course Placement Programmes (e.g. "Trainee Data Analyst", "Data Analyst Trainee")
-    {
-      pattern:
-        /\b(?:trainee\s+(?:data\s+analyst|software|developer|engineer|programmer|qa|web|it|analyst)|(?:data\s+analyst|software|developer|engineer|programmer|qa|web|it)\s+trainee|placement\s+programme|training\s+programme|job\s+guarantee\s+programme)\b/i,
-      label: 'trainee_placement',
-    },
-    // 7. Hospitality, Food Service & Trades
-    {
-      pattern: /\b(?:restaurant manager|hospitality|chef|formwork|poultry)\b/i,
-      label: 'hospitality/trades',
-    },
-    // 8. Finance, Business Development & General Management
-    {
-      pattern: /\b(?:financial planning|business development|assistant manager)\b/i,
-      label: 'finance/business',
-    },
-    // 9. Standalone or non-technical supervisor (excludes technical supervisors)
-    {
-      pattern:
-        /^(?!.*\b(?:it|tech|technical|software|data|network|security|cloud|devops|qa|system|systems|engineering|engineer|developer|database|infrastructure|cyber|ai|ml)\b).*\bsupervisor\b/i,
-      label: 'non_technical_supervisor',
-    },
-    // 10. Non-technical trades, services, media, finance & traditional engineering
-    {
-      pattern:
-        /\b(?:driver|waiter|waitress|crane operator|food production|real estate|safety and health|media buyer|soft services|structural design|banking\s*&\s*investment|electrical engineer|architect engineer|videographer|video editor)\b/i,
-      label: 'non_technical_roles',
-    },
-    // 11. Management, Product & Executive Roles (non-IC roles)
-    {
-      pattern:
-        /\b(?:manager|product\s+lead|product\s+owner|program\s+lead|delivery\s+lead|scrum\s+master|head\s+of|director|vp|vice\s+president|chief\s+(?:executive|operating|financial|technology|product|marketing|people)\s+officer|ceo|coo|cfo|cpo|cto)\b|(?:مدير\s+(?:هندسة|تقني|برمجيات|منتج|مشروع|مشاريع|عمليات|فريق)|مديرة\s+(?:منتج|مشروع|مشاريع|عمليات))/i,
-      label: 'management_executive',
-    },
+  private static readonly EXCLUSION_PATTERNS: readonly ExclusionRule[] = [
+    ...UNAMBIGUOUS_NON_TECH_RULES,
+    ...CONTEXTUAL_EXCLUSION_RULES,
   ];
+
+  private readonly rules: readonly ExclusionRule[];
+
+  constructor(rules: readonly ExclusionRule[] = NegativeExclusionMatcher.EXCLUSION_PATTERNS) {
+    this.rules = rules;
+  }
 
   /**
    * Normalizes Arabic text by removing diacritics/tashkeel, unifying alef, and removing separators.
@@ -102,15 +142,14 @@ export class NegativeExclusionMatcher {
 
     const clean = title.trim();
     const normalized = NegativeExclusionMatcher.normalizeArabic(clean);
+    const matched = findMatchingExclusionRule(clean, this.rules, normalized);
 
-    for (const entry of NegativeExclusionMatcher.EXCLUSION_PATTERNS) {
-      if (entry.pattern.test(clean) || entry.pattern.test(normalized)) {
-        return {
-          isExcluded: true,
-          reason: `Matched negative pattern: ${entry.label}`,
-          matchedPattern: entry.label,
-        };
-      }
+    if (matched) {
+      return {
+        isExcluded: true,
+        reason: `Matched negative pattern: ${matched.label}`,
+        matchedPattern: matched.label,
+      };
     }
 
     return { isExcluded: false };
