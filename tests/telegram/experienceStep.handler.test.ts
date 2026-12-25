@@ -48,14 +48,14 @@ describe('ExperienceStepHandler (Step 3: Experience Level)', () => {
   describe('Prompt Messages', () => {
     it('returns prompt in Arabic with green checkmark note', () => {
       const msg = getExperienceStepPromptMessage('ar');
-      expect(msg).toContain('الخطوة 3:');
+      expect(msg).toContain('الخطوة 4:');
       expect(msg).toContain('مستوى خبرتك');
       expect(msg).toContain('✅');
     });
 
     it('returns prompt in English with checkmark note', () => {
       const msg = getExperienceStepPromptMessage('en');
-      expect(msg).toContain('Step 3:');
+      expect(msg).toContain('Step 4:');
       expect(msg).toContain('experience level');
       expect(msg).toContain('✅');
     });
@@ -101,7 +101,7 @@ describe('ExperienceStepHandler (Step 3: Experience Level)', () => {
   });
 
   describe('Back Navigation (exp_step_back)', () => {
-    it('returns user to Step 2: Region', async () => {
+    it('returns user to Step 3: Region', async () => {
       const route = getHandlerFor('exp_step_back');
       expect(route).not.toBeNull();
 
@@ -122,7 +122,7 @@ describe('ExperienceStepHandler (Step 3: Experience Level)', () => {
 
       expect(mockCtx.session.step).toBe('region');
       expect(mockCtx.editMessageText).toHaveBeenCalledWith(
-        expect.stringContaining('الخطوة 2:'),
+        expect.stringContaining('الخطوة 3:'),
         expect.anything(),
       );
     });

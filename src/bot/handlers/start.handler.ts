@@ -6,7 +6,10 @@ import { PrismaUserRepository } from '../../modules/users/repositories/prismaUse
 import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
 import { UserStatus } from '../../modules/users/user.types.js';
 import { buildSpecializationKeyboard } from '../keyboards/specialization.keyboard.js';
-import { Specialization } from '../../modules/preferences/preference.taxonomy.js';
+import {
+  FrameworkFilterMode,
+  Specialization,
+} from '../../modules/preferences/preference.taxonomy.js';
 import type { SupportedLanguage } from '../session.js';
 import logger from '../../shared/utils/logger.js';
 
@@ -56,6 +59,8 @@ export function registerStartHandler(
 
     const language: SupportedLanguage = ctx.session?.language || 'ar';
     let selectedSpecializations: Specialization[] = [];
+    let selectedFrameworks: string[] = [];
+    let selectedFrameworkMode: FrameworkFilterMode = FrameworkFilterMode.BOOST;
 
     if (telegramId) {
       try {
@@ -75,6 +80,12 @@ export function registerStartHandler(
           if (existingPrefs?.specializations?.length) {
             selectedSpecializations = [...existingPrefs.specializations];
           }
+          if (existingPrefs?.frameworks?.length) {
+            selectedFrameworks = [...existingPrefs.frameworks];
+          }
+          if (existingPrefs?.frameworkFilterMode) {
+            selectedFrameworkMode = existingPrefs.frameworkFilterMode;
+          }
         }
       } catch (err: unknown) {
         logger.error(`[StartHandler] Database error handling /start: ${(err as Error).message}`);
@@ -86,6 +97,7 @@ export function registerStartHandler(
       step: 'specializations',
       language,
       selectedSpecializations,
+      ...(selectedFrameworks.length > 0 ? { selectedFrameworks, selectedFrameworkMode } : {}),
       preferences: {},
     };
 

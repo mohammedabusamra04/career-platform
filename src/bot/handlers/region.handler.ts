@@ -5,6 +5,7 @@ import { PrismaUserRepository } from '../../modules/users/repositories/prismaUse
 import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
 import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
 import {
+  FrameworkFilterMode,
   MarketScope,
   RegionPreference,
   Specialization,
@@ -13,9 +14,8 @@ import {
 } from '../../modules/preferences/preference.taxonomy.js';
 import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
 import { buildCountryKeyboard } from '../keyboards/country.keyboard.js';
+import { buildFrameworkKeyboard, formatFrameworkPrompt } from '../keyboards/framework.keyboard.js';
 import { getRegionPromptMessage, getCountryPromptMessage } from './onboardingPrompts.js';
-import { buildSpecializationKeyboard } from '../keyboards/specialization.keyboard.js';
-import { getWelcomeMessage } from './start.handler.js';
 import { finalizeMarketSelectionStep, registerCountryHandler } from './country.handler.js';
 import { renderSavedSettingsDashboard } from './settingsDashboard.formatter.js';
 import logger from '../../shared/utils/logger.js';
@@ -109,7 +109,7 @@ export function registerRegionHandler(
     }
   });
 
-  // 2. Back Navigation: region_back (Return to /settings dashboard or Step 1: Specializations)
+  // 2. Back Navigation: region_back (Return to /settings dashboard or Step 2: Frameworks)
   bot.callbackQuery('region_back', async (ctx) => {
     if (ctx.session?.regionEditContext === 'settings') {
       await ctx.answerCallbackQuery();
@@ -119,25 +119,43 @@ export function registerRegionHandler(
 
     if (!ctx.session) {
       ctx.session = {
-        step: 'specializations',
+        step: 'frameworks',
         language: 'ar',
         selectedSpecializations: [],
+        selectedFrameworks: [],
+        selectedFrameworkMode: FrameworkFilterMode.BOOST,
+        fwEditContext: 'onboarding',
         preferences: {},
       };
     }
 
-    ctx.session.step = 'specializations';
+    ctx.session.step = 'frameworks';
+    ctx.session.fwEditContext = 'onboarding';
     const lang = ctx.session.language || 'ar';
     const selectedSpecs = ctx.session.selectedSpecializations || [];
-    const firstName = ctx.from?.first_name || null;
+    const selectedFrameworks = ctx.session.selectedFrameworks || [];
+    const mode = ctx.session.selectedFrameworkMode ?? FrameworkFilterMode.BOOST;
 
     await ctx.answerCallbackQuery();
 
-    const welcomeMsg = getWelcomeMessage(lang, firstName);
-    const keyboard = buildSpecializationKeyboard(selectedSpecs, lang);
+    const fwPrompt = formatFrameworkPrompt(
+      selectedSpecs,
+      selectedFrameworks,
+      mode,
+      lang,
+      'onboarding',
+    );
+    const keyboard = buildFrameworkKeyboard({
+      specializations: selectedSpecs,
+      selectedFrameworks,
+      mode,
+      lang,
+      page: ctx.session.fwPage ?? 1,
+      context: 'onboarding',
+    });
 
     try {
-      await ctx.editMessageText(welcomeMsg, {
+      await ctx.editMessageText(fwPrompt, {
         parse_mode: 'Markdown',
         reply_markup: keyboard,
       });
