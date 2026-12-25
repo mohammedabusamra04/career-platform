@@ -234,7 +234,7 @@ describe('TASK-34.2: Inline Button Multi-Selection with Toggle State (#102)', ()
       expect(mockCtx.reply).not.toHaveBeenCalled();
     });
 
-    it('advances to step "region" when 1 to 3 specializations are selected', async () => {
+    it('advances to step "frameworks" when 1 to 3 specializations are selected during onboarding', async () => {
       const route = getHandlerFor('spec_submit');
 
       const mockCtx = {
@@ -250,7 +250,7 @@ describe('TASK-34.2: Inline Button Multi-Selection with Toggle State (#102)', ()
 
       await route!.handler(mockCtx);
 
-      expect(mockCtx.session.step).toBe('region');
+      expect(mockCtx.session.step).toBe('frameworks');
       expect(mockCtx.answerCallbackQuery).toHaveBeenCalledWith({
         text: SPECIALIZATION_MESSAGES.stepConfirmed.ar,
       });

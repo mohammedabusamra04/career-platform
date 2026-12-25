@@ -6,8 +6,10 @@ import type { IUserPreferenceRepository } from '../../modules/preferences/reposi
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
 import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
 import {
+  FrameworkFilterMode,
   RegionPreference,
   Specialization,
+  formatFrameworksSummary,
   formatMarketScopeSummary,
   type MarketScope,
 } from '../../modules/preferences/preference.taxonomy.js';
@@ -64,7 +66,12 @@ export function formatSummaryCard(
   region: RegionPreference,
   lang: SupportedLanguage = 'ar',
   experienceLevel?: string | null,
-  marketOptions?: { targetMarkets?: MarketScope[]; targetCountry?: string | null },
+  marketOptions?: {
+    targetMarkets?: MarketScope[];
+    targetCountry?: string | null;
+    frameworks?: string[];
+    frameworkFilterMode?: FrameworkFilterMode | string | null;
+  },
 ): string {
   const specsList =
     specializations.length > 0
@@ -78,11 +85,32 @@ export function formatSummaryCard(
         : REGION_LABELS[RegionPreference.BOTH][lang];
   const regionLabel = escapeTelegramMarkdown(rawMarketText);
   const expLabel = escapeTelegramMarkdown(formatExperienceDisplay(experienceLevel, lang));
+  const hasFrameworks =
+    Array.isArray(marketOptions?.frameworks) && marketOptions.frameworks.length > 0;
+  const fwLineEn = hasFrameworks
+    ? `🧩 *Frameworks & Stack:*\n• ${escapeTelegramMarkdown(
+        formatFrameworksSummary(
+          marketOptions?.frameworks ?? [],
+          marketOptions?.frameworkFilterMode,
+          'en',
+        ),
+      )}\n\n`
+    : '';
+  const fwLineAr = hasFrameworks
+    ? `🧩 *الفريمورك والتقنيات:*\n• ${escapeTelegramMarkdown(
+        formatFrameworksSummary(
+          marketOptions?.frameworks ?? [],
+          marketOptions?.frameworkFilterMode,
+          'ar',
+        ),
+      )}\n\n`
+    : '';
 
   if (lang === 'en') {
     return (
       `📋 *Review Your DeployMe Pipeline Config*\n\n` +
       `🎯 *Tech Stack / Specializations:*\n• ${specsList}\n\n` +
+      fwLineEn +
       `📍 *Target Market:*\n• ${regionLabel}\n\n` +
       `📊 *Experience Level:*\n• ${expLabel}\n\n` +
       `⏰ *Delivery Schedule:*\n• You will receive a curated daily digest of matching tech roles every evening ⚡\n\n` +
@@ -93,6 +121,7 @@ export function formatSummaryCard(
   return (
     `📋 *ملخص إعدادات الـ Pipeline تبعك*\n\n` +
     `🎯 *التخصصات والـ Stack المختار:*\n• ${specsList}\n\n` +
+    fwLineAr +
     `📍 *نطاق السوق المستهدف:*\n• ${regionLabel}\n\n` +
     `📊 *مستوى الخبرة:*\n• ${expLabel}\n\n` +
     `⏰ *نظام الإرسال:*\n• رح توصلك تجميعة يومية بأفضل الفرص التقنية المطابقة لمجالك كل مساء ⚡\n\n` +
@@ -161,13 +190,18 @@ export function registerConfirmationHandler(
             }
           : {};
 
+      const sessionFrameworks = ctx.session?.selectedFrameworks;
+      const resolvedFrameworks =
+        sessionFrameworks && sessionFrameworks.length > 0
+          ? sessionFrameworks
+          : existingPrefs?.frameworks;
+      const resolvedFrameworkMode =
+        ctx.session?.selectedFrameworkMode ?? existingPrefs?.frameworkFilterMode;
       const frameworkPayload =
-        existingPrefs?.frameworks && existingPrefs.frameworks.length > 0
+        resolvedFrameworks && resolvedFrameworks.length > 0
           ? {
-              frameworks: existingPrefs.frameworks,
-              ...(existingPrefs.frameworkFilterMode
-                ? { frameworkFilterMode: existingPrefs.frameworkFilterMode }
-                : {}),
+              frameworks: resolvedFrameworks,
+              ...(resolvedFrameworkMode ? { frameworkFilterMode: resolvedFrameworkMode } : {}),
             }
           : {};
 

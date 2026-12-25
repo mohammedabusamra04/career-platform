@@ -14,9 +14,30 @@ export function formatFrameworkPrompt(
   selectedFrameworks: readonly string[],
   mode: FrameworkFilterMode | string,
   lang: SupportedLanguage = 'ar',
+  context: 'settings' | 'onboarding' = 'settings',
 ): string {
   const summary = formatFrameworksSummary(selectedFrameworks, mode, lang);
   const specCount = specializations.length;
+
+  if (context === 'onboarding') {
+    if (lang === 'en') {
+      return (
+        `🧩 *Step 2:* Pick your Frameworks & Tech Stack *(Optional)*:\n\n` +
+        `Selected: ${summary}\n\n` +
+        `• *⚡ Boost*: Prioritizes matching frameworks without hiding other roles in your specialization.\n` +
+        `• *🔒 Strict*: Shows ONLY jobs matching your selected frameworks.\n\n` +
+        `Select frameworks below or tap *Next / Skip*:`
+      );
+    }
+
+    return (
+      `🧩 *الخطوة 2:* اختار الفريمورك والتقنيات المفضلة *(اختياري)*:\n\n` +
+      `المحدد حالياً: ${summary}\n\n` +
+      `• *⚡ Boost*: يعطي أولوية وأعلى ترتيب للفرص المطابقة بدون إخفاء باقي وظائف تخصصك.\n` +
+      `• *🔒 Strict*: يعرض فقط الوظائف المطابقة للفريموركس المختارة.\n\n` +
+      `اختار تقنياتك أو اضغط *التالي / تخطي*:`
+    );
+  }
 
   if (lang === 'en') {
     return (
@@ -43,11 +64,12 @@ export interface BuildFrameworkKeyboardParams {
   mode?: FrameworkFilterMode | string | null;
   lang?: SupportedLanguage;
   page?: number;
+  context?: 'settings' | 'onboarding';
 }
 
 /**
  * Builds the inline keyboard for selecting frameworks/stacks scoped to the user's
- * selected specializations, toggling BOOST/STRICT mode, and returning to /settings.
+ * selected specializations, toggling BOOST/STRICT mode, and navigating or saving.
  * All callback_data values remain strictly <= 25 bytes (well under Telegram's 64-byte cap).
  */
 export function buildFrameworkKeyboard(params: BuildFrameworkKeyboardParams): InlineKeyboard {
@@ -57,6 +79,7 @@ export function buildFrameworkKeyboard(params: BuildFrameworkKeyboardParams): In
     mode = FrameworkFilterMode.BOOST,
     lang = 'ar',
     page = 1,
+    context = 'settings',
   } = params;
 
   const keyboard = new InlineKeyboard();
@@ -99,6 +122,23 @@ export function buildFrameworkKeyboard(params: BuildFrameworkKeyboardParams): In
   keyboard.text(boostLabel, 'fw:m:BOOST').text(strictLabel, 'fw:m:STRICT').row();
 
   const clearLabel = isAr ? '🗑️ مسح الكل' : '🗑️ Clear';
+  if (context === 'onboarding') {
+    if (selectedFrameworks.length > 0) {
+      keyboard.text(clearLabel, 'fw:clear').row();
+    }
+    const backLabel = isAr ? 'السابق ↩️' : 'Back ↩️';
+    const nextLabel =
+      selectedFrameworks.length > 0
+        ? isAr
+          ? 'التالي ⬅️'
+          : 'Next ➡️'
+        : isAr
+          ? 'تخطي (الكل) ⬅️'
+          : 'Skip (All) ➡️';
+    keyboard.text(backLabel, 'fw:back').text(nextLabel, 'fw:next');
+    return keyboard;
+  }
+
   const saveLabel = isAr ? '💾 حفظ' : '💾 Save';
   keyboard.text(clearLabel, 'fw:clear').text(saveLabel, 'fw:save').row();
 

@@ -5,15 +5,14 @@ import type { IUserPreferenceRepository } from '../../modules/preferences/reposi
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
 import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
 import {
+  FrameworkFilterMode,
   Specialization,
   isApprovedSpecialization,
   getFrameworksForSpecializations,
   RegionPreference,
-  deriveMarketsFromRegionPreference,
 } from '../../modules/preferences/preference.taxonomy.js';
 import { buildSpecializationKeyboard } from '../keyboards/specialization.keyboard.js';
-import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
-import { getRegionPromptMessage } from './region.handler.js';
+import { buildFrameworkKeyboard, formatFrameworkPrompt } from '../keyboards/framework.keyboard.js';
 import { getWelcomeMessage } from './start.handler.js';
 import { renderSavedSettingsDashboard } from './settingsDashboard.formatter.js';
 import type { SupportedLanguage } from '../session.js';
@@ -210,26 +209,36 @@ export function registerSpecializationHandler(
       return;
     }
 
-    // Progress to Step 2: Target Market Scope (TASK-35 / TASK-60)
-    ctx.session.step = 'region';
-    ctx.session.regionEditContext = 'onboarding';
-    if (!ctx.session.selectedRegion) {
-      ctx.session.selectedRegion = RegionPreference.BOTH;
-    }
-    if (!ctx.session.selectedMarkets || ctx.session.selectedMarkets.length === 0) {
-      ctx.session.selectedMarkets = deriveMarketsFromRegionPreference(ctx.session.selectedRegion);
-    }
+    // Progress to Step 2: Frameworks & Stack (Optional, TASK-68)
+    const allowedFrameworkIds = new Set(getFrameworksForSpecializations(selected).map((f) => f.id));
+    const prunedFrameworks = (ctx.session.selectedFrameworks ?? []).filter((f) =>
+      allowedFrameworkIds.has(f),
+    );
+    const mode = ctx.session.selectedFrameworkMode ?? FrameworkFilterMode.BOOST;
+
+    ctx.session.step = 'frameworks';
+    ctx.session.fwEditContext = 'onboarding';
+    ctx.session.fwPage = 1;
+    ctx.session.selectedFrameworks = prunedFrameworks;
+    ctx.session.selectedFrameworkMode = mode;
 
     await ctx.answerCallbackQuery({
       text: SPECIALIZATION_MESSAGES.stepConfirmed[lang],
     });
 
-    const regionPrompt = getRegionPromptMessage(lang);
-    const regionKeyboard = buildRegionKeyboard(ctx.session.selectedMarkets, lang);
+    const fwPrompt = formatFrameworkPrompt(selected, prunedFrameworks, mode, lang, 'onboarding');
+    const fwKeyboard = buildFrameworkKeyboard({
+      specializations: selected,
+      selectedFrameworks: prunedFrameworks,
+      mode,
+      lang,
+      page: 1,
+      context: 'onboarding',
+    });
 
-    await ctx.reply(regionPrompt, {
+    await ctx.reply(fwPrompt, {
       parse_mode: 'Markdown',
-      reply_markup: regionKeyboard,
+      reply_markup: fwKeyboard,
     });
   });
 }

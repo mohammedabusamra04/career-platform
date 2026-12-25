@@ -47,13 +47,13 @@ describe('TASK-35.1: Region Preference Selection (Arab, International, Both) (#1
   describe('Prompt Messages', () => {
     it('returns prompt in Arabic when language is ar', () => {
       const msg = getRegionPromptMessage('ar');
-      expect(msg).toContain('الخطوة 2:');
+      expect(msg).toContain('الخطوة 3:');
       expect(msg).toContain('نطاق السوق');
     });
 
     it('returns prompt in English when language is en', () => {
       const msg = getRegionPromptMessage('en');
-      expect(msg).toContain('Step 2:');
+      expect(msg).toContain('Step 3:');
       expect(msg).toContain('target market');
     });
   });
@@ -95,8 +95,8 @@ describe('TASK-35.1: Region Preference Selection (Arab, International, Both) (#1
     );
   });
 
-  describe('Navigation: Back to Specializations (region_back)', () => {
-    it('returns user to Step 1: Specializations and renders specialization keyboard', async () => {
+  describe('Navigation: Back to Frameworks (region_back)', () => {
+    it('returns user to Step 2: Frameworks during onboarding and renders framework keyboard', async () => {
       const route = getHandlerFor('region_back');
       expect(route).not.toBeNull();
 
@@ -115,10 +115,10 @@ describe('TASK-35.1: Region Preference Selection (Arab, International, Both) (#1
 
       await route!.handler(mockCtx);
 
-      expect(mockCtx.session.step).toBe('specializations');
+      expect(mockCtx.session.step).toBe('frameworks');
       expect(mockCtx.answerCallbackQuery).toHaveBeenCalled();
       expect(mockCtx.editMessageText).toHaveBeenCalledWith(
-        expect.stringContaining('DeployMe'),
+        expect.stringContaining('الخطوة 2:'),
         expect.objectContaining({
           parse_mode: 'Markdown',
           reply_markup: expect.anything(),
@@ -128,7 +128,7 @@ describe('TASK-35.1: Region Preference Selection (Arab, International, Both) (#1
   });
 
   describe('Navigation: Submit Region (region_submit)', () => {
-    it('advances user to Step 3: Experience Level and defaults to BOTH if unset', async () => {
+    it('advances user to Step 4: Experience Level and defaults to BOTH if unset', async () => {
       const route = getHandlerFor('region_submit');
       expect(route).not.toBeNull();
 
@@ -149,7 +149,7 @@ describe('TASK-35.1: Region Preference Selection (Arab, International, Both) (#1
       expect(mockCtx.session.selectedRegion).toBe(RegionPreference.BOTH);
       expect(mockCtx.answerCallbackQuery).toHaveBeenCalled();
       expect(mockCtx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('الخطوة 3:'),
+        expect.stringContaining('الخطوة 4:'),
         expect.objectContaining({
           parse_mode: 'Markdown',
           reply_markup: expect.anything(),
@@ -177,7 +177,7 @@ describe('TASK-35.1: Region Preference Selection (Arab, International, Both) (#1
       expect(mockCtx.session.step).toBe('experience-level');
       expect(mockCtx.session.selectedRegion).toBe(RegionPreference.INTERNATIONAL);
       expect(mockCtx.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Step 3:'),
+        expect.stringContaining('Step 4:'),
         expect.objectContaining({
           parse_mode: 'Markdown',
           reply_markup: expect.anything(),

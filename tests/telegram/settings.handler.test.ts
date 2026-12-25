@@ -211,7 +211,7 @@ describe('TASK-36.1: /settings Interactive Preference Editor (#105)', () => {
       expect(mockCtx.session.step).toBe('region');
       expect(mockCtx.answerCallbackQuery).toHaveBeenCalled();
       expect(mockCtx.editMessageText).toHaveBeenCalledWith(
-        expect.stringContaining('الخطوة 2:'),
+        expect.stringContaining('نطاق السوق'),
         expect.objectContaining({
           parse_mode: 'Markdown',
           reply_markup: expect.anything(),

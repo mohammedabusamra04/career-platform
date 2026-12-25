@@ -31,6 +31,8 @@ export const EXACT_CALLBACK_WHITELIST = new Set([
   'settings_toggle_lang',
   'fw:clear',
   'fw:save',
+  'fw:back',
+  'fw:next',
   'toggle_language',
   'spec_submit',
   'start_search',

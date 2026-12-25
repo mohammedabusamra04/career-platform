@@ -139,6 +139,8 @@ export function registerExperienceStepHandler(
     const summaryText = formatSummaryCard(specs, region, lang, exp, {
       targetMarkets: ctx.session.selectedMarkets,
       targetCountry: ctx.session.selectedCountry,
+      frameworks: ctx.session.selectedFrameworks,
+      frameworkFilterMode: ctx.session.selectedFrameworkMode,
     });
     const confirmationKeyboard = buildConfirmationKeyboard(lang);
 

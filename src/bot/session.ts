@@ -28,6 +28,7 @@ export interface PreferenceSession {
   specEditContext?: 'onboarding' | 'settings';
   selectedFrameworks?: string[];
   selectedFrameworkMode?: FrameworkFilterMode;
+  fwEditContext?: 'onboarding' | 'settings';
   fwPage?: number;
   selectedRegion?: RegionPreference;
   selectedMarkets?: MarketScope[];
