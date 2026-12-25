@@ -257,4 +257,3 @@ describe('TASK-68: Framework Step in /start Onboarding Flow', () => {
     expect(ctx.session.step).toBe('specializations');
   });
 });
-
