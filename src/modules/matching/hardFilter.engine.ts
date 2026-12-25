@@ -1,10 +1,15 @@
-import type { RemoteScope, WorkType } from '../../shared/types/domain.types.js';
+import type {
+  RemoteScope,
+  WorkType,
+  FrameworkFilterMode,
+} from '../../shared/types/domain.types.js';
 import {
   Specialization,
   RegionPreference,
   type MarketScope,
 } from '../preferences/preference.taxonomy.js';
 import { isMultiSelectMarketCompatible } from './marketFilter.evaluator.js';
+import { evaluateFrameworkMatch } from './frameworkFilter.evaluator.js';
 
 export const ARAB_COUNTRY_CODES = new Set<string>([
   'EG', // Egypt
@@ -58,6 +63,8 @@ const NON_ARAB_REGION_REGEX =
 export interface FilterableJob {
   id?: string;
   title?: string;
+  description?: string | null;
+  skills?: readonly string[] | null;
   primarySpecialization?: Specialization | null;
   secondarySpecialization?: Specialization | null;
   remoteScope?: RemoteScope | string | null;
@@ -74,6 +81,8 @@ export interface CandidatePreferences {
   regionPreference: RegionPreference;
   targetMarkets?: MarketScope[];
   targetCountry?: string | null;
+  frameworks?: string[];
+  frameworkFilterMode?: FrameworkFilterMode | string;
   experienceLevel?: string | null;
 }
 
@@ -81,6 +90,7 @@ export type ExclusionReason =
   | 'SPECIALIZATION_MISMATCH'
   | 'REGION_INCOMPATIBLE'
   | 'EXPERIENCE_INCOMPATIBLE'
+  | 'FRAMEWORK_MISMATCH'
   | 'HISTORICAL_DELIVERY';
 
 export interface HardFilterEvaluation {
@@ -306,6 +316,23 @@ export class HardFilterEngine {
   }
 
   /**
+   * Evaluates framework/stack compatibility when candidate selected frameworks in STRICT mode.
+   * Empty frameworks or BOOST mode always pass through.
+   */
+  public isFrameworkCompatible(job: FilterableJob, preferences: CandidatePreferences): boolean {
+    if (!preferences.frameworks || preferences.frameworks.length === 0) {
+      return true;
+    }
+
+    const mode = (preferences.frameworkFilterMode || 'BOOST').trim().toUpperCase();
+    if (mode !== 'STRICT') {
+      return true;
+    }
+
+    return evaluateFrameworkMatch(job, preferences).matched;
+  }
+
+  /**
    * Filters candidate array by excluding previously delivered jobs in O(1) lookup time.
    * (TASK-37.2: Historical Delivery Exclusion)
    */
@@ -359,6 +386,14 @@ export class HardFilterEngine {
       };
     }
 
+    if (!this.isFrameworkCompatible(job, preferences)) {
+      return {
+        passed: false,
+        exclusionReason: 'FRAMEWORK_MISMATCH',
+        details: `Job "${job.title || 'N/A'}" does not match STRICT frameworks [${preferences.frameworks?.join(', ')}].`,
+      };
+    }
+
     return { passed: true };
   }
 
@@ -380,7 +415,8 @@ export class HardFilterEngine {
       return (
         this.isSpecializationCompatible(job, userSpecsSet) &&
         this.isMarketCompatible(job, preferences) &&
-        this.isExperienceCompatible(job, preferences.experienceLevel)
+        this.isExperienceCompatible(job, preferences.experienceLevel) &&
+        this.isFrameworkCompatible(job, preferences)
       );
     });
   }

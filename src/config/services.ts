@@ -282,7 +282,12 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
     }
 
     const sentSet = await sentJobRepository.getSentJobIdsForUser(userId);
-    const activeJobs = await prismaJobRepository.findActiveJobsForSpecializations(specs, 250);
+    const hasFrameworks = Array.isArray(pref.frameworks) && pref.frameworks.length > 0;
+    const activeJobs = await prismaJobRepository.findActiveJobsForSpecializations(
+      specs,
+      250,
+      hasFrameworks ? { includeFrameworkFields: true } : undefined,
+    );
 
     const unsentJobs = activeJobs.filter(
       (j) => !sentSet.has(j.id) && (!j.analysisStatus || j.analysisStatus === 'READY'),
@@ -299,6 +304,9 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
         regionPreference: pref.regionPreference,
         targetMarkets: pref.targetMarkets,
         targetCountry: pref.targetCountry,
+        ...(hasFrameworks
+          ? { frameworks: pref.frameworks, frameworkFilterMode: pref.frameworkFilterMode }
+          : {}),
         experienceLevel: pref.experienceLevel,
         workType: pref.workType,
         userIds: [userId],

@@ -6,6 +6,7 @@ import {
   hardFilterEngine,
 } from '../../matching/hardFilter.engine.js';
 import type {
+  FrameworkFilterMode,
   MarketScope,
   RegionPreference,
   Specialization,
@@ -31,6 +32,8 @@ export interface RawDatabaseJob {
   experienceLevel?: string | null;
   workType?: string | null;
   publishedAt?: Date | null;
+  skills?: string[];
+  description?: string | null;
 }
 
 /**
@@ -54,6 +57,8 @@ export function mapToScorableJob(job: RawDatabaseJob): ScorableJob {
     experienceLevel: job.experienceLevel,
     publishedAt: job.publishedAt,
     publicationDate: job.publishedAt,
+    ...(Array.isArray(job.skills) ? { skills: job.skills } : {}),
+    ...(typeof job.description === 'string' ? { description: job.description } : {}),
   };
 }
 
@@ -96,6 +101,8 @@ export function filterAndScoreExplorerCandidates(
     regionPreference: RegionPreference;
     targetMarkets?: MarketScope[];
     targetCountry?: string | null;
+    frameworks?: string[];
+    frameworkFilterMode?: FrameworkFilterMode;
     preferenceHash: string;
     experienceLevel?: string | null;
     workType?: string | null;
@@ -107,6 +114,8 @@ export function filterAndScoreExplorerCandidates(
     regionPreference,
     targetMarkets,
     targetCountry,
+    frameworks,
+    frameworkFilterMode,
     preferenceHash,
     experienceLevel,
     workType,
@@ -176,6 +185,8 @@ export function filterAndScoreExplorerCandidates(
       regionPreference,
       targetMarkets,
       targetCountry,
+      ...(frameworks && frameworks.length > 0 ? { frameworks } : {}),
+      ...(frameworkFilterMode ? { frameworkFilterMode } : {}),
       experienceLevel: experienceLevel ?? null,
       workType: workType ?? null,
       userIds: [],

@@ -8,6 +8,7 @@ import type { ISentJobRepository } from '../notifications/repositories/sentJob.r
 import { PrismaSentJobRepository } from '../notifications/repositories/prismaSentJob.repository.js';
 import { computePreferenceHash } from '../preferences/preference.hasher.js';
 import type {
+  FrameworkFilterMode,
   MarketScope,
   RegionPreference,
   Specialization,
@@ -131,6 +132,9 @@ export class JobExplorerService implements IJobExplorerService {
     const regionPref = userPref.regionPreference as RegionPreference;
     const targetMarkets = userPref.targetMarkets as MarketScope[] | undefined;
     const targetCountry = userPref.targetCountry ?? null;
+    const frameworks = userPref.frameworks;
+    const frameworkFilterMode = userPref.frameworkFilterMode as FrameworkFilterMode | undefined;
+    const hasFrameworks = Array.isArray(frameworks) && frameworks.length > 0;
     const preferenceHash =
       userPref.preferenceHash ||
       computePreferenceHash({
@@ -138,6 +142,7 @@ export class JobExplorerService implements IJobExplorerService {
         regionPreference: regionPref,
         ...(targetMarkets && targetMarkets.length > 0 ? { targetMarkets } : {}),
         ...(targetCountry ? { targetCountry } : {}),
+        ...(hasFrameworks ? { frameworks, frameworkFilterMode } : {}),
         experienceLevel: userPref.experienceLevel ?? null,
         workType: userPref.workType ?? null,
       });
@@ -160,6 +165,7 @@ export class JobExplorerService implements IJobExplorerService {
         regionPreference: regionPref,
         ...(targetMarkets && targetMarkets.length > 0 ? { targetMarkets } : {}),
         ...(targetCountry ? { targetCountry } : {}),
+        ...(hasFrameworks ? { includeFrameworkFields: true } : {}),
         publishedSince: cutoffDate,
         limit: 250,
       });
@@ -169,6 +175,7 @@ export class JobExplorerService implements IJobExplorerService {
         regionPreference: regionPref,
         targetMarkets,
         targetCountry,
+        ...(hasFrameworks ? { frameworks, frameworkFilterMode } : {}),
         preferenceHash,
         experienceLevel: userPref.experienceLevel,
         workType: userPref.workType,

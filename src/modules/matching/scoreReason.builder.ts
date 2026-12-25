@@ -137,6 +137,11 @@ export class TransparentExplanationBuilder {
       reasons.push(`🏢 تقديم مباشر على موقع الشركة الرسمي بدون وسطاء`);
     }
 
+    // 6. Framework / Stack match explanation
+    if (breakdown.frameworkScore && breakdown.frameworkScore > 0) {
+      reasons.push(`🧩 يطابق الفريمورك والتقنيات المفضلة لديك`);
+    }
+
     return reasons;
   }
 
@@ -205,6 +210,11 @@ export class TransparentExplanationBuilder {
     // 5. Direct ATS source explanation
     if (breakdown.atsScore === 5) {
       reasons.push(`🏢 Direct company ATS link — no middlemen`);
+    }
+
+    // 6. Framework / Stack match explanation
+    if (breakdown.frameworkScore && breakdown.frameworkScore > 0) {
+      reasons.push(`🧩 Matches your selected framework/stack`);
     }
 
     return reasons;

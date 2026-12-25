@@ -2,9 +2,11 @@ import env from '../../config/env.js';
 import {
   Specialization,
   RegionPreference,
+  FrameworkFilterMode,
   type MarketScope,
 } from '../preferences/preference.taxonomy.js';
 import { hardFilterEngine, type FilterableJob } from './hardFilter.engine.js';
+import { evaluateFrameworkMatch } from './frameworkFilter.evaluator.js';
 
 export const MIN_DIGEST_SCORE_THRESHOLD = env.minDigestScoreThreshold ?? 65;
 
@@ -45,6 +47,8 @@ export interface ScoringCandidatePreferences {
   regionPreference: RegionPreference;
   targetMarkets?: MarketScope[];
   targetCountry?: string | null;
+  frameworks?: string[];
+  frameworkFilterMode?: FrameworkFilterMode | string;
   experienceLevel?: string | null;
   workType?: string | null;
 }
@@ -55,6 +59,7 @@ export interface ScoreBreakdown {
   regionScore: number;
   freshnessScore: number;
   atsScore: number;
+  frameworkScore?: number;
   rawTotal: number;
   totalScore: number;
 }
@@ -217,6 +222,25 @@ export class DeterministicScoringCalculator {
   }
 
   /**
+   * Computes deterministic framework priority boost when user selected frameworks.
+   * Empty frameworks returns 0 so legacy scoring stays unchanged.
+   */
+  public calculateFrameworkBoostScore(
+    job: ScorableJob,
+    frameworks?: readonly string[],
+    mode?: FrameworkFilterMode | string | null,
+  ): number {
+    if (!frameworks || frameworks.length === 0) {
+      return 0;
+    }
+    const result = evaluateFrameworkMatch(job, {
+      frameworks,
+      frameworkFilterMode: mode ?? FrameworkFilterMode.BOOST,
+    });
+    return result.matched ? result.scoreBoost : 0;
+  }
+
+  /**
    * Computes the complete score breakdown and digest eligibility for a job.
    */
   public calculateScore(
@@ -232,8 +256,14 @@ export class DeterministicScoringCalculator {
     });
     const freshnessScore = this.calculateFreshnessScore(job, referenceDate);
     const atsScore = this.calculateAtsScore(job);
+    const frameworkScore = this.calculateFrameworkBoostScore(
+      job,
+      preferences.frameworks,
+      preferences.frameworkFilterMode,
+    );
 
-    const rawTotal = specializationScore + levelScore + regionScore + freshnessScore + atsScore;
+    const rawTotal =
+      specializationScore + levelScore + regionScore + freshnessScore + atsScore + frameworkScore;
 
     // Clamped strictly between 0 and 100
     const totalScore = Math.min(100, Math.max(0, rawTotal));
@@ -248,6 +278,7 @@ export class DeterministicScoringCalculator {
         regionScore,
         freshnessScore,
         atsScore,
+        ...(frameworkScore > 0 ? { frameworkScore } : {}),
         rawTotal,
         totalScore,
       },

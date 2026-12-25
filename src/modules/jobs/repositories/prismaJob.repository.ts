@@ -49,7 +49,16 @@ const EXPLORER_JOB_SELECT = {
   analysisStatus: true,
 } satisfies Prisma.JobSelect;
 
-type ProjectedExplorerJobRow = Prisma.JobGetPayload<{ select: typeof EXPLORER_JOB_SELECT }>;
+const EXPLORER_WITH_FRAMEWORKS_SELECT = {
+  ...EXPLORER_JOB_SELECT,
+  skills: true,
+  description: true,
+} satisfies Prisma.JobSelect;
+
+type ProjectedExplorerJobRow = Prisma.JobGetPayload<{ select: typeof EXPLORER_JOB_SELECT }> & {
+  skills?: string[];
+  description?: string;
+};
 
 export class PrismaJobRepository implements IJobRepository {
   constructor(private readonly db: PrismaClient = defaultPrisma) {}
@@ -253,6 +262,7 @@ export class PrismaJobRepository implements IJobRepository {
   public async findActiveJobsForSpecializations(
     specializations: import('../../../shared/types/domain.types.js').Specialization[],
     limit: number = 250,
+    options?: { includeFrameworkFields?: boolean },
   ): Promise<JobEntity[]> {
     const records = await this.db.job.findMany({
       where: {
@@ -263,7 +273,9 @@ export class PrismaJobRepository implements IJobRepository {
           { secondarySpecialization: { in: specializations } },
         ],
       },
-      select: EXPLORER_JOB_SELECT,
+      select: options?.includeFrameworkFields
+        ? EXPLORER_WITH_FRAMEWORKS_SELECT
+        : EXPLORER_JOB_SELECT,
       orderBy: { publishedAt: 'desc' },
       take: limit,
     });
@@ -399,7 +411,7 @@ export class PrismaJobRepository implements IJobRepository {
       where: {
         AND: whereConditions,
       },
-      select: EXPLORER_JOB_SELECT,
+      select: query.includeFrameworkFields ? EXPLORER_WITH_FRAMEWORKS_SELECT : EXPLORER_JOB_SELECT,
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: query.limit ?? 250,
     });
@@ -635,8 +647,8 @@ export class PrismaJobRepository implements IJobRepository {
       secondarySpecialization: row.secondarySpecialization,
       experienceLevel: row.experienceLevel,
       workType: row.workType,
-      description: '',
-      skills: [],
+      description: row.description ?? '',
+      skills: Array.isArray(row.skills) ? row.skills : [],
       salaryMin: null,
       salaryMax: null,
       currency: null,
