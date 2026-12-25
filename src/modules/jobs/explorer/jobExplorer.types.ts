@@ -1,4 +1,5 @@
 import type {
+  FrameworkFilterMode,
   MarketScope,
   RegionPreference,
   Specialization,
@@ -27,6 +28,8 @@ export interface JobExplorerOptions {
     regionPreference: RegionPreference;
     targetMarkets?: MarketScope[];
     targetCountry?: string | null;
+    frameworks?: string[];
+    frameworkFilterMode?: FrameworkFilterMode;
     experienceLevel?: string | null;
     workType?: string | null;
     preferenceHash?: string;

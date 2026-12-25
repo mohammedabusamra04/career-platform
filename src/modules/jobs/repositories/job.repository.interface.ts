@@ -91,6 +91,7 @@ export interface ExplorerJobQuery {
   regionPreference?: RegionPreference;
   targetMarkets?: MarketScope[];
   targetCountry?: string | null;
+  includeFrameworkFields?: boolean;
   publishedSince?: Date;
   excludedTitles?: string[];
   limit?: number;
@@ -162,6 +163,7 @@ export interface IJobRepository {
   findActiveJobsForSpecializations?(
     specializations: Specialization[],
     limit?: number,
+    options?: { includeFrameworkFields?: boolean },
   ): Promise<JobEntity[]>;
   existsAny?(): Promise<boolean>;
   expireStaleJobs(retentionDays?: number, now?: Date): Promise<number>;

@@ -17,6 +17,7 @@ import { getRegionPromptMessage, getCountryPromptMessage } from './onboardingPro
 import { buildSpecializationKeyboard } from '../keyboards/specialization.keyboard.js';
 import { getWelcomeMessage } from './start.handler.js';
 import { finalizeMarketSelectionStep, registerCountryHandler } from './country.handler.js';
+import { renderSavedSettingsDashboard } from './settingsDashboard.formatter.js';
 import logger from '../../shared/utils/logger.js';
 
 export { getRegionPromptMessage };
@@ -108,8 +109,14 @@ export function registerRegionHandler(
     }
   });
 
-  // 2. Back Navigation: region_back (Return to Step 1: Specializations)
+  // 2. Back Navigation: region_back (Return to /settings dashboard or Step 1: Specializations)
   bot.callbackQuery('region_back', async (ctx) => {
+    if (ctx.session?.regionEditContext === 'settings') {
+      await ctx.answerCallbackQuery();
+      await renderSavedSettingsDashboard(ctx, userRepo, preferenceRepo, 'RegionHandler');
+      return;
+    }
+
     if (!ctx.session) {
       ctx.session = {
         step: 'specializations',

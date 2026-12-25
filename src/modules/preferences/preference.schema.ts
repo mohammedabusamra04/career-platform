@@ -3,9 +3,12 @@ import {
   Specialization,
   RegionPreference,
   MarketScope,
+  FrameworkFilterMode,
   ExperienceLevelPreference,
   WorkTypePreference,
   normalizeTargetCountry,
+  isApprovedFramework,
+  normalizeFrameworkAlias,
 } from './preference.taxonomy.js';
 
 export class PreferenceValidationError extends Error {
@@ -68,13 +71,32 @@ const PreprocessedWorkType = z.preprocess(
   }),
 );
 
+const PreprocessedFramework = z.preprocess(
+  (val) => {
+    if (typeof val !== 'string') return val;
+    return normalizeFrameworkAlias(val) ?? val.trim().toUpperCase();
+  },
+  z.string().refine(isApprovedFramework, {
+    message: 'Invalid framework identifier',
+  }),
+);
+
+const PreprocessedFrameworkFilterMode = z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim().toUpperCase() : val),
+  z.nativeEnum(FrameworkFilterMode, {
+    errorMap: () => ({
+      message: `Invalid framework filter mode. Must be one of: ${Object.values(FrameworkFilterMode).join(', ')}`,
+    }),
+  }),
+);
+
 /**
  * Zod schema enforcing US-0102b validation rules:
  * - 1 <= specializations.length <= 3
  * - Exactly 10 approved specializations
  * - No duplicates
  * - Region: ARAB | INTERNATIONAL | BOTH (default: BOTH)
- * - Optional: experienceLevel, workType
+ * - Optional: experienceLevel, workType, frameworks, frameworkFilterMode
  */
 export const UserPreferenceSchema = z.object({
   specializations: z
@@ -97,6 +119,11 @@ export const UserPreferenceSchema = z.object({
     )
     .optional(),
   targetCountry: PreprocessedTargetCountry,
+  frameworks: z
+    .array(PreprocessedFramework)
+    .refine((items) => new Set(items).size === items.length, 'Duplicate frameworks are not allowed')
+    .optional(),
+  frameworkFilterMode: PreprocessedFrameworkFilterMode.optional(),
   experienceLevel: PreprocessedExperienceLevel.optional().nullable(),
   workType: PreprocessedWorkType.optional().nullable(),
 });

@@ -55,6 +55,8 @@ export class EquivalenceMatchingService {
       regionPreference: group.regionPreference,
       targetMarkets: group.targetMarkets,
       targetCountry: group.targetCountry,
+      frameworks: group.frameworks,
+      frameworkFilterMode: group.frameworkFilterMode,
       experienceLevel: group.experienceLevel,
       workType: group.workType,
     };
@@ -65,6 +67,8 @@ export class EquivalenceMatchingService {
       regionPreference: group.regionPreference,
       targetMarkets: group.targetMarkets,
       targetCountry: group.targetCountry,
+      frameworks: group.frameworks,
+      frameworkFilterMode: group.frameworkFilterMode,
       experienceLevel: group.experienceLevel,
     });
 
@@ -82,10 +86,15 @@ export class EquivalenceMatchingService {
       }
     }
 
-    // 3. Sort candidates descending by score, breaking ties by primary specialization match
+    // 3. Sort candidates descending by score, breaking ties by framework match then primary specialization
     scoredCandidates.sort((a, b) => {
       if (b.scoring.score !== a.scoring.score) {
         return b.scoring.score - a.scoring.score;
+      }
+      const fwDiff =
+        (b.scoring.breakdown.frameworkScore ?? 0) - (a.scoring.breakdown.frameworkScore ?? 0);
+      if (fwDiff !== 0) {
+        return fwDiff;
       }
       return b.scoring.breakdown.specializationScore - a.scoring.breakdown.specializationScore;
     });

@@ -1,4 +1,9 @@
-import type { Specialization, RegionPreference, MarketScope } from '../preference.taxonomy.js';
+import type {
+  Specialization,
+  RegionPreference,
+  MarketScope,
+  FrameworkFilterMode,
+} from '../preference.taxonomy.js';
 import type { UserPreferenceInput } from '../preference.schema.js';
 
 export interface UserPreferenceEntity {
@@ -8,6 +13,8 @@ export interface UserPreferenceEntity {
   regionPreference: RegionPreference;
   targetMarkets?: MarketScope[];
   targetCountry?: string | null;
+  frameworks?: string[];
+  frameworkFilterMode?: FrameworkFilterMode;
   experienceLevel: string | null;
   workType: string | null;
   preferenceHash: string;
@@ -20,6 +27,8 @@ export interface UserPreferenceGroup {
   regionPreference: RegionPreference;
   targetMarkets?: MarketScope[];
   targetCountry?: string | null;
+  frameworks?: string[];
+  frameworkFilterMode?: FrameworkFilterMode;
   experienceLevel: string | null;
   workType: string | null;
   userIds: string[];

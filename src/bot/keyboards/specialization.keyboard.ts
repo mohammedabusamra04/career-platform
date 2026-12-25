@@ -27,6 +27,7 @@ export const SPECIALIZATION_OPTIONS: SpecializationOption[] = [
 export function buildSpecializationKeyboard(
   selected: Specialization[] = [],
   lang: SupportedLanguage = 'ar',
+  options?: { showBackButton?: boolean },
 ): InlineKeyboard {
   const keyboard = new InlineKeyboard();
 
@@ -52,7 +53,11 @@ export function buildSpecializationKeyboard(
     keyboard.row();
   }
 
-  // Bottom row: Submit action
+  // Bottom row: optional Back (when opened from /settings) + Submit action
+  if (options?.showBackButton) {
+    const backLabel = lang === 'ar' ? '↩️ رجوع' : '↩️ Back';
+    keyboard.text(backLabel, 'settings_back');
+  }
   const nextLabel = lang === 'ar' ? 'تأكيد الـ Stack ⬅️' : 'Confirm Stack ➡️';
   keyboard.text(nextLabel, 'spec_submit');
 

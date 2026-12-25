@@ -3,6 +3,7 @@ import ms from 'ms';
 import { transparentExplanationBuilder } from '../matching/scoreReason.builder.js';
 import type { ScorableJob, ScoringResult } from '../matching/scoring.calculator.js';
 import type {
+  FrameworkFilterMode,
   MarketScope,
   RegionPreference,
   Specialization,
@@ -107,6 +108,8 @@ export class FirstDigestService {
       regionPreference: RegionPreference;
       targetMarkets?: MarketScope[];
       targetCountry?: string | null;
+      frameworks?: string[];
+      frameworkFilterMode?: FrameworkFilterMode;
       experienceLevel?: string | null;
       workType?: string | null;
       preferenceHash?: string;

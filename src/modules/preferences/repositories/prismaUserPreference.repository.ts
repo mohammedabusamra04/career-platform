@@ -5,7 +5,12 @@ import type {
   UserPreferenceEntity,
   UserPreferenceGroup,
 } from './userPreference.repository.interface.js';
-import { Specialization, RegionPreference, type MarketScope } from '../preference.taxonomy.js';
+import {
+  Specialization,
+  RegionPreference,
+  type MarketScope,
+  type FrameworkFilterMode,
+} from '../preference.taxonomy.js';
 import { validateUserPreferences, type UserPreferenceInput } from '../preference.schema.js';
 import { computePreferenceHash } from '../preference.hasher.js';
 import { isUserEligibleForDigest } from '../../users/user.stateMachine.js';
@@ -35,6 +40,16 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
           }
         : {};
 
+    const frameworkFields =
+      data.frameworks !== undefined || data.frameworkFilterMode !== undefined
+        ? {
+            ...(data.frameworks !== undefined ? { frameworks: validated.frameworks ?? [] } : {}),
+            ...(data.frameworkFilterMode !== undefined
+              ? { frameworkFilterMode: validated.frameworkFilterMode ?? 'BOOST' }
+              : {}),
+          }
+        : {};
+
     const record = await this.db.userPreference.upsert({
       where: { userId },
       update: {
@@ -42,6 +57,7 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
         regionPreference:
           validated.regionPreference as PrismaUserPreferenceRecord['regionPreference'],
         ...marketFields,
+        ...frameworkFields,
         experienceLevel: validated.experienceLevel ?? null,
         workType: validated.workType ?? null,
         preferenceHash,
@@ -52,6 +68,7 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
         regionPreference:
           validated.regionPreference as PrismaUserPreferenceRecord['regionPreference'],
         ...marketFields,
+        ...frameworkFields,
         experienceLevel: validated.experienceLevel ?? null,
         workType: validated.workType ?? null,
         preferenceHash,
@@ -120,6 +137,12 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
             ? { targetMarkets: record.targetMarkets as MarketScope[] }
             : {}),
           ...(record.targetCountry ? { targetCountry: record.targetCountry } : {}),
+          ...(Array.isArray(record.frameworks) && record.frameworks.length > 0
+            ? { frameworks: record.frameworks }
+            : {}),
+          ...(record.frameworkFilterMode
+            ? { frameworkFilterMode: record.frameworkFilterMode as FrameworkFilterMode }
+            : {}),
           experienceLevel: record.experienceLevel,
           workType: record.workType,
           userIds: [record.userId],
@@ -155,6 +178,12 @@ export class PrismaUserPreferenceRepository implements IUserPreferenceRepository
         ? { targetMarkets: row.targetMarkets as MarketScope[] }
         : {}),
       ...(row.targetCountry ? { targetCountry: row.targetCountry } : {}),
+      ...(Array.isArray(row.frameworks) && row.frameworks.length > 0
+        ? { frameworks: row.frameworks }
+        : {}),
+      ...(row.frameworkFilterMode
+        ? { frameworkFilterMode: row.frameworkFilterMode as FrameworkFilterMode }
+        : {}),
       experienceLevel: row.experienceLevel,
       workType: row.workType,
       preferenceHash: row.preferenceHash,

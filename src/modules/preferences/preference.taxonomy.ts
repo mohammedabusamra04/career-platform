@@ -2,9 +2,27 @@
  * Approved technical specializations for SmartJobsBot V2.
  * Exactly 10 closed, curated domains.
  */
-import { Specialization, RegionPreference, MarketScope } from '../../shared/types/domain.types.js';
+import {
+  Specialization,
+  RegionPreference,
+  MarketScope,
+  FrameworkFilterMode,
+} from '../../shared/types/domain.types.js';
 
-export { Specialization, RegionPreference, MarketScope };
+export { Specialization, RegionPreference, MarketScope, FrameworkFilterMode };
+export {
+  FRAMEWORK_TAXONOMY,
+  ALL_FRAMEWORK_OPTIONS,
+  APPROVED_FRAMEWORK_IDS,
+  isApprovedFramework,
+  getFrameworkOption,
+  getFrameworksForSpecializations,
+  normalizeFrameworkAlias,
+  normalizeFrameworkList,
+  formatFrameworkLabel,
+  formatFrameworksSummary,
+  type FrameworkOption,
+} from './framework.taxonomy.js';
 export {
   APPROVED_MARKET_SCOPES,
   isApprovedMarketScope,
