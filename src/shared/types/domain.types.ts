@@ -42,6 +42,12 @@ export const MarketScope = {
 } as const;
 export type MarketScope = (typeof MarketScope)[keyof typeof MarketScope];
 
+export const FrameworkFilterMode = {
+  BOOST: 'BOOST',
+  STRICT: 'STRICT',
+} as const;
+export type FrameworkFilterMode = (typeof FrameworkFilterMode)[keyof typeof FrameworkFilterMode];
+
 export const RemoteScope = {
   WORLDWIDE: 'WORLDWIDE',
   REGION: 'REGION',

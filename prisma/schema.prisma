@@ -107,17 +107,19 @@ model User {
 }
 
 model UserPreference {
-  id               String            @id @default(uuid())
-  userId           String            @unique
-  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  specializations  Specialization[]
-  regionPreference RegionPreference  @default(BOTH)
-  targetMarkets    MarketScope[]     @default([])
-  targetCountry    String?
-  experienceLevel  String?
-  workType         String?
-  preferenceHash   String
-  updatedAt        DateTime          @updatedAt
+  id                  String            @id @default(uuid())
+  userId              String            @unique
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specializations     Specialization[]
+  regionPreference    RegionPreference  @default(BOTH)
+  targetMarkets       MarketScope[]     @default([])
+  targetCountry       String?
+  frameworks          String[]          @default([])
+  frameworkFilterMode String            @default("BOOST")
+  experienceLevel     String?
+  workType            String?
+  preferenceHash      String
+  updatedAt           DateTime          @updatedAt
 
   @@index([preferenceHash])
 }

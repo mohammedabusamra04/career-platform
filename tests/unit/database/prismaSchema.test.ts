@@ -119,6 +119,8 @@ describe('TASK-20.1: Prisma Schema Definition & Relational Entities', () => {
     expect(schemaContent).toContain('analysisAttempts        Int               @default(0)');
     expect(schemaContent).toContain('lastAnalysisError       String?           @db.Text');
     expect(schemaContent).toContain('enrichedAt              DateTime?');
+    expect(schemaContent).toContain('frameworks          String[]          @default([])');
+    expect(schemaContent).toContain('frameworkFilterMode String            @default("BOOST")');
   });
 
   it('should verify domain entity mapping isolation pattern', () => {
