@@ -15,6 +15,10 @@ const FRAMEWORK_BY_ID = new Map<string, FrameworkOption>(
   ALL_FRAMEWORK_OPTIONS.map((item) => [item.id, item]),
 );
 
+const TAXONOMY_BY_SPEC = new Map<Specialization, readonly FrameworkOption[]>(
+  Object.entries(FRAMEWORK_TAXONOMY) as Array<[Specialization, readonly FrameworkOption[]]>,
+);
+
 function normalizeArabicText(value: string): string {
   return value
     .replace(/[\u064B-\u065F\u0670]/g, '')
@@ -55,7 +59,7 @@ export function getFrameworksForSpecializations(
   const result: FrameworkOption[] = [];
 
   for (const spec of specializations) {
-    const items = FRAMEWORK_TAXONOMY[spec] ?? [];
+    const items = TAXONOMY_BY_SPEC.get(spec) ?? [];
     for (const item of items) {
       if (!seen.has(item.id)) {
         seen.add(item.id);
@@ -110,7 +114,7 @@ export function formatFrameworksSummary(
   mode: FrameworkFilterMode | string | null | undefined = FrameworkFilterMode.BOOST,
   lang: 'ar' | 'en' = 'ar',
 ): string {
-  if (!frameworks || frameworks.length === 0) {
+  if (frameworks.length === 0) {
     return lang === 'en' ? 'All Frameworks (No filter)' : 'كل الفريموركس (بدون تقييد)';
   }
 

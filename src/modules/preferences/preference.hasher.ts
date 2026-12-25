@@ -38,28 +38,31 @@ export function buildPreferenceVectorString(input: PreferenceVectorInput): strin
   const workType = input.workType ? input.workType.trim().toUpperCase() : 'ANY';
 
   const base = `${sortedSpecs.join(',')}|${region}|${level}|${workType}`;
-  const hasMarkets = Array.isArray(input.targetMarkets) && input.targetMarkets.length > 0;
-  const hasCountry = Boolean(input.targetCountry && input.targetCountry.trim().length > 0);
-  const hasFrameworks = Array.isArray(input.frameworks) && input.frameworks.length > 0;
+  const rawMarkets = Array.isArray(input.targetMarkets) ? input.targetMarkets : [];
+  const hasMarkets = rawMarkets.length > 0;
+  const rawCountry = input.targetCountry ? input.targetCountry.trim() : '';
+  const hasCountry = rawCountry.length > 0;
+  const rawFrameworks = Array.isArray(input.frameworks) ? input.frameworks : [];
+  const hasFrameworks = rawFrameworks.length > 0;
 
   if (!hasMarkets && !hasCountry && !hasFrameworks) {
     return base;
   }
 
   const sortedMarkets = hasMarkets
-    ? [...input.targetMarkets!]
+    ? [...rawMarkets]
         .map((m) => m.trim().toUpperCase())
         .sort()
         .join(',')
     : 'NONE';
-  const country = hasCountry ? input.targetCountry!.trim().toUpperCase() : 'NONE';
+  const country = hasCountry ? rawCountry.toUpperCase() : 'NONE';
   const marketVector = `${base}|${sortedMarkets}|${country}`;
 
   if (!hasFrameworks) {
     return marketVector;
   }
 
-  const sortedFrameworks = [...input.frameworks!]
+  const sortedFrameworks = [...rawFrameworks]
     .map((f) => f.trim().toUpperCase())
     .sort()
     .join(',');

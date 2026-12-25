@@ -74,19 +74,12 @@ export function buildFrameworkKeyboard(params: BuildFrameworkKeyboardParams): In
     : options;
 
   for (let i = 0; i < visible.length; i += 2) {
-    const left = visible[i];
-    const right = visible[i + 1];
-
-    const leftSelected = selectedSet.has(left.id);
-    const leftText = `${leftSelected ? '✅' : '▫️'} ${left.labelEn}`;
-    keyboard.text(leftText, `fw:t:${left.id}`);
-
-    if (right) {
-      const rightSelected = selectedSet.has(right.id);
-      const rightText = `${rightSelected ? '✅' : '▫️'} ${right.labelEn}`;
-      keyboard.text(rightText, `fw:t:${right.id}`);
+    const pair = visible.slice(i, i + 2);
+    for (const item of pair) {
+      const isSelected = selectedSet.has(item.id);
+      const label = `${isSelected ? '✅' : '▫️'} ${item.labelEn}`;
+      keyboard.text(label, `fw:t:${item.id}`);
     }
-
     keyboard.row();
   }
 
@@ -114,4 +107,3 @@ export function buildFrameworkKeyboard(params: BuildFrameworkKeyboardParams): In
 
   return keyboard;
 }
-

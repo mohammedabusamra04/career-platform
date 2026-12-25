@@ -21,23 +21,19 @@ export interface FrameworkMatchResult {
   scoreBoost: number;
 }
 
-const STRENGTH_SCORE: Record<FrameworkMatchStrength, number> = {
-  NONE: 0,
-  DESCRIPTION: 8,
-  SKILLS: 12,
-  TITLE: 15,
-};
+const STRENGTH_SCORE = new Map<FrameworkMatchStrength, number>([
+  ['NONE', 0],
+  ['DESCRIPTION', 8],
+  ['SKILLS', 12],
+  ['TITLE', 15],
+]);
 
-const STRENGTH_RANK: Record<FrameworkMatchStrength, number> = {
-  NONE: 0,
-  DESCRIPTION: 1,
-  SKILLS: 2,
-  TITLE: 3,
-};
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+const STRENGTH_RANK = new Map<FrameworkMatchStrength, number>([
+  ['NONE', 0],
+  ['DESCRIPTION', 1],
+  ['SKILLS', 2],
+  ['TITLE', 3],
+]);
 
 function normalizeArabicText(value: string): string {
   return value
@@ -45,6 +41,51 @@ function normalizeArabicText(value: string): string {
     .replace(/[أإآ]/g, 'ا')
     .replace(/ة/g, 'ه')
     .replace(/ى/g, 'ي');
+}
+
+function isBoundaryWordChar(ch: string): boolean {
+  if (!ch) return false;
+  const code = ch.charCodeAt(0);
+  const isDigit = code >= 48 && code <= 57;
+  const isUpper = code >= 65 && code <= 90;
+  const isLower = code >= 97 && code <= 122;
+  return isDigit || isUpper || isLower || ch === '_';
+}
+
+function containsBoundedToken(haystack: string, needle: string): boolean {
+  let start = 0;
+  while (start <= haystack.length - needle.length) {
+    const idx = haystack.indexOf(needle, start);
+    if (idx === -1) {
+      return false;
+    }
+    const prev = idx > 0 ? haystack.charAt(idx - 1) : '';
+    const next = idx + needle.length < haystack.length ? haystack.charAt(idx + needle.length) : '';
+    if (!isBoundaryWordChar(prev) && !isBoundaryWordChar(next)) {
+      return true;
+    }
+    start = idx + 1;
+  }
+  return false;
+}
+
+function matchesGoToken(rawText: string): boolean {
+  const lower = rawText.toLowerCase();
+  if (containsBoundedToken(lower, 'golang')) {
+    return true;
+  }
+  const goRoles = [
+    'go developer',
+    'go engineer',
+    'go backend',
+    'go programmer',
+    'go lang',
+    'go microservices',
+  ];
+  if (goRoles.some((role) => containsBoundedToken(lower, role))) {
+    return true;
+  }
+  return containsBoundedToken(rawText, 'Go');
 }
 
 function matchesTokenInText(rawText: string, token: string): boolean {
@@ -57,30 +98,16 @@ function matchesTokenInText(rawText: string, token: string): boolean {
     return false;
   }
 
-  // Special guard for short ambiguous "go" token
   if (normToken === 'go') {
-    return (
-      /\bgolang\b/i.test(rawText) ||
-      /\bgo\s+(?:developer|engineer|backend|programmer|lang|microservices)\b/i.test(rawText) ||
-      /(?:^|[\s(/,])Go(?:[\s/),]|$)/.test(rawText)
-    );
+    return matchesGoToken(rawText);
   }
 
-  // Special guard for "xd" short token
   if (normToken === 'xd') {
-    return /\badobe\s+xd\b/i.test(rawText);
+    return containsBoundedToken(rawText.toLowerCase(), 'adobe xd');
   }
 
   const normText = normalizeArabicText(rawText.toLowerCase());
-
-  // Tokens with punctuation (e.g., .net, c#, asp.net, next.js, ci/cd)
-  if (/[^a-z0-9\u0600-\u06ff\s]/i.test(normToken)) {
-    const pattern = new RegExp(`(^|[^a-z0-9_])${escapeRegExp(normToken)}($|[^a-z0-9_])`, 'i');
-    return pattern.test(normText);
-  }
-
-  const pattern = new RegExp(`(?:^|[^a-z0-9_])${escapeRegExp(normToken)}(?:$|[^a-z0-9_])`, 'i');
-  return pattern.test(normText);
+  return containsBoundedToken(normText, normToken);
 }
 
 function matchesFrameworkInSkills(
@@ -172,7 +199,9 @@ export function evaluateFrameworkMatch(
 
     if (fwStrength !== 'NONE') {
       matchedFrameworks.push(fwId);
-      if (STRENGTH_RANK[fwStrength] > STRENGTH_RANK[strongest]) {
+      const currentRank = STRENGTH_RANK.get(fwStrength) ?? 0;
+      const bestRank = STRENGTH_RANK.get(strongest) ?? 0;
+      if (currentRank > bestRank) {
         strongest = fwStrength;
       }
     }
@@ -183,7 +212,7 @@ export function evaluateFrameworkMatch(
     matched,
     matchedFrameworks,
     matchStrength: strongest,
-    scoreBoost: matched ? STRENGTH_SCORE[strongest] : 0,
+    scoreBoost: matched ? (STRENGTH_SCORE.get(strongest) ?? 0) : 0,
   };
 }
 

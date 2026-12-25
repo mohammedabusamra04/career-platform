@@ -12,7 +12,11 @@ import { EXPERIENCE_OPTIONS } from '../keyboards/experience.keyboard.js';
 import { buildSettingsKeyboard } from '../keyboards/settings.keyboard.js';
 import { escapeTelegramMarkdown } from '../../modules/notifications/telegram/digestCard.formatter.js';
 import type { IUserRepository } from '../../modules/users/repositories/user.repository.interface.js';
-import type { IUserPreferenceRepository } from '../../modules/preferences/repositories/userPreference.repository.interface.js';
+import type { User } from '../../modules/users/user.types.js';
+import type {
+  IUserPreferenceRepository,
+  UserPreferenceEntity,
+} from '../../modules/preferences/repositories/userPreference.repository.interface.js';
 import type { BotContext } from '../context.js';
 import type { SupportedLanguage } from '../session.js';
 import logger from '../../shared/utils/logger.js';
@@ -167,8 +171,8 @@ export async function renderSavedSettingsDashboard(
 ): Promise<void> {
   const lang: SupportedLanguage = ctx.session?.language || 'ar';
   const telegramId = ctx.from?.id;
-  let userRecord = null;
-  let prefs = null;
+  let userRecord: User | null = null;
+  let prefs: UserPreferenceEntity | null = null;
 
   if (telegramId) {
     try {
