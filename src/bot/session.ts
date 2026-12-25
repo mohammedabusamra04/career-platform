@@ -3,6 +3,7 @@ import type {
   Specialization,
   RegionPreference,
   MarketScope,
+  FrameworkFilterMode,
 } from '../modules/preferences/preference.taxonomy.js';
 
 export type SupportedLanguage = 'ar' | 'en';
@@ -10,6 +11,7 @@ export type SupportedLanguage = 'ar' | 'en';
 export type PreferenceStep =
   | 'language'
   | 'specializations'
+  | 'frameworks'
   | 'region'
   | 'country'
   | 'confirmation'
@@ -23,6 +25,10 @@ export interface PreferenceSession {
   step: PreferenceStep;
   language?: SupportedLanguage;
   selectedSpecializations?: Specialization[];
+  specEditContext?: 'onboarding' | 'settings';
+  selectedFrameworks?: string[];
+  selectedFrameworkMode?: FrameworkFilterMode;
+  fwPage?: number;
   selectedRegion?: RegionPreference;
   selectedMarkets?: MarketScope[];
   selectedCountry?: string | null;

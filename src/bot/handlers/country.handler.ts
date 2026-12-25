@@ -55,6 +55,12 @@ export async function finalizeMarketSelectionStep(
           regionPreference: derivedRegion,
           targetMarkets: markets,
           targetCountry: country,
+          ...(existing?.frameworks && existing.frameworks.length > 0
+            ? { frameworks: existing.frameworks }
+            : {}),
+          ...(existing?.frameworkFilterMode
+            ? { frameworkFilterMode: existing.frameworkFilterMode }
+            : {}),
           experienceLevel: (existing?.experienceLevel ?? undefined) as never,
           workType: (existing?.workType ?? undefined) as never,
         });
@@ -67,7 +73,12 @@ export async function finalizeMarketSelectionStep(
           user.status,
           lang,
           existing?.experienceLevel ?? null,
-          { targetMarkets: markets, targetCountry: country },
+          {
+            targetMarkets: markets,
+            targetCountry: country,
+            frameworks: existing?.frameworks,
+            frameworkFilterMode: existing?.frameworkFilterMode,
+          },
         );
         const keyboard = buildSettingsKeyboard(lang);
 

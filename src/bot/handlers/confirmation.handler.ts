@@ -161,10 +161,21 @@ export function registerConfirmationHandler(
             }
           : {};
 
+      const frameworkPayload =
+        existingPrefs?.frameworks && existingPrefs.frameworks.length > 0
+          ? {
+              frameworks: existingPrefs.frameworks,
+              ...(existingPrefs.frameworkFilterMode
+                ? { frameworkFilterMode: existingPrefs.frameworkFilterMode }
+                : {}),
+            }
+          : {};
+
       await prefRepo.savePreferences(user.id, {
         specializations,
         regionPreference,
         ...marketPayload,
+        ...frameworkPayload,
         experienceLevel: experienceLevel as any,
       });
 
@@ -215,6 +226,7 @@ export function registerConfirmationHandler(
           specializations,
           regionPreference,
           ...marketPayload,
+          ...frameworkPayload,
           experienceLevel,
         });
 

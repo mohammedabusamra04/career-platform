@@ -24,10 +24,13 @@ export const EXACT_CALLBACK_WHITELIST = new Set([
   'exp_step_back',
   'exp_step_submit',
   'settings_edit_specs',
+  'settings_edit_fw',
   'settings_edit_region',
   'settings_edit_experience',
   'settings_back',
   'settings_toggle_lang',
+  'fw:clear',
+  'fw:save',
   'toggle_language',
   'spec_submit',
   'start_search',
@@ -53,6 +56,9 @@ export const PARAMETERIZED_CALLBACK_PATTERNS = [
   /^exp_step_select:(INTERN|JUNIOR|MID|SENIOR|ALL)$/,
   /^spec_toggle:([a-zA-Z0-9_-]+)$/,
   /^settings_exp:(INTERN|JUNIOR|MID|SENIOR|ALL)$/,
+  /^fw:t:([A-Z0-9_]+)$/,
+  /^fw:m:(BOOST|STRICT)$/,
+  /^fw:p:([1-9][0-9]*)$/,
 ];
 
 /**

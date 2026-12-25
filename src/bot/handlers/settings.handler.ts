@@ -5,6 +5,7 @@ import type { IUserPreferenceRepository } from '../../modules/preferences/reposi
 import { PrismaUserRepository } from '../../modules/users/repositories/prismaUser.repository.js';
 import { cachedUserPreferenceRepository } from '../../modules/preferences/repositories/cachedUserPreference.repository.js';
 import {
+  FrameworkFilterMode,
   RegionPreference,
   Specialization,
   deriveMarketsFromRegionPreference,
@@ -15,10 +16,12 @@ import { buildSpecializationKeyboard } from '../keyboards/specialization.keyboar
 import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
 import { getRegionPromptMessage } from './region.handler.js';
 import { getWelcomeMessage } from './start.handler.js';
+import { registerFrameworkSettingsHandler } from './frameworkSettings.handler.js';
 import {
   formatExperienceDisplay,
   buildExperienceSettingsKeyboard,
   formatSettingsDashboard,
+  renderSavedSettingsDashboard,
 } from './settingsDashboard.formatter.js';
 import type { SupportedLanguage } from '../session.js';
 import logger from '../../shared/utils/logger.js';
@@ -68,6 +71,11 @@ export function registerSettingsHandler(
           ? prefs.targetMarkets
           : ctx.session?.selectedMarkets;
       const targetCountry = prefs?.targetCountry ?? ctx.session?.selectedCountry ?? null;
+      const frameworks = prefs?.frameworks ?? ctx.session?.selectedFrameworks ?? [];
+      const frameworkFilterMode =
+        prefs?.frameworkFilterMode ??
+        ctx.session?.selectedFrameworkMode ??
+        FrameworkFilterMode.BOOST;
       const expLevel = prefs?.experienceLevel || null;
 
       // Update session state
@@ -79,6 +87,8 @@ export function registerSettingsHandler(
           selectedRegion: region,
           selectedMarkets: targetMarkets,
           selectedCountry: targetCountry,
+          selectedFrameworks: frameworks,
+          selectedFrameworkMode: frameworkFilterMode,
           preferences: {},
         };
       } else {
@@ -86,11 +96,15 @@ export function registerSettingsHandler(
         ctx.session.selectedRegion = region;
         if (targetMarkets) ctx.session.selectedMarkets = targetMarkets;
         if (targetCountry !== undefined) ctx.session.selectedCountry = targetCountry;
+        ctx.session.selectedFrameworks = frameworks;
+        ctx.session.selectedFrameworkMode = frameworkFilterMode;
       }
 
       const message = formatSettingsDashboard(specs, region, user.status, lang, expLevel, {
         targetMarkets,
         targetCountry,
+        frameworks,
+        frameworkFilterMode,
       });
       const keyboard = buildSettingsKeyboard(lang);
 
@@ -106,6 +120,12 @@ export function registerSettingsHandler(
   // Register command
   bot.command('settings', handleSettings);
 
+  // Register Framework / Stack sub-flow
+  registerFrameworkSettingsHandler(bot, {
+    userRepository: userRepo,
+    preferenceRepository: prefRepo,
+  });
+
   // 1. Edit Specializations callback
   bot.callbackQuery('settings_edit_specs', async (ctx) => {
     if (!ctx.session) {
@@ -113,11 +133,13 @@ export function registerSettingsHandler(
         step: 'specializations',
         language: 'ar',
         selectedSpecializations: [],
+        specEditContext: 'settings',
         preferences: {},
       };
     }
 
     ctx.session.step = 'specializations';
+    ctx.session.specEditContext = 'settings';
     const lang = ctx.session.language || 'ar';
     const selected = ctx.session.selectedSpecializations || [];
     const firstName = ctx.from?.first_name || null;
@@ -125,7 +147,7 @@ export function registerSettingsHandler(
     await ctx.answerCallbackQuery();
 
     const welcomeMsg = getWelcomeMessage(lang, firstName);
-    const keyboard = buildSpecializationKeyboard(selected, lang);
+    const keyboard = buildSpecializationKeyboard(selected, lang, { showBackButton: true });
 
     try {
       await ctx.editMessageText(welcomeMsg, {
@@ -210,7 +232,12 @@ export function registerSettingsHandler(
     const region = ctx.session.selectedRegion || RegionPreference.BOTH;
     const expLevel = ctx.session.preferences?.experienceLevel || null;
 
-    const message = formatSettingsDashboard(specs, region, status, newLang, expLevel);
+    const message = formatSettingsDashboard(specs, region, status, newLang, expLevel, {
+      targetMarkets: ctx.session.selectedMarkets,
+      targetCountry: ctx.session.selectedCountry,
+      frameworks: ctx.session.selectedFrameworks,
+      frameworkFilterMode: ctx.session.selectedFrameworkMode,
+    });
     const keyboard = buildSettingsKeyboard(newLang);
 
     try {
@@ -282,6 +309,12 @@ export function registerSettingsHandler(
               ? { targetMarkets: prefs.targetMarkets }
               : {}),
             ...(prefs?.targetCountry !== undefined ? { targetCountry: prefs.targetCountry } : {}),
+            ...(prefs?.frameworks && prefs.frameworks.length > 0
+              ? { frameworks: prefs.frameworks }
+              : {}),
+            ...(prefs?.frameworkFilterMode
+              ? { frameworkFilterMode: prefs.frameworkFilterMode }
+              : {}),
             experienceLevel: newLevel as never,
             workType: prefs?.workType as never,
           });
@@ -303,7 +336,12 @@ export function registerSettingsHandler(
     const region = prefs?.regionPreference || ctx.session?.selectedRegion || RegionPreference.BOTH;
     const status = userRecord?.status || 'ACTIVE';
 
-    const message = formatSettingsDashboard(specs, region, status, lang, newLevel);
+    const message = formatSettingsDashboard(specs, region, status, lang, newLevel, {
+      targetMarkets: prefs?.targetMarkets ?? ctx.session?.selectedMarkets,
+      targetCountry: prefs?.targetCountry ?? ctx.session?.selectedCountry,
+      frameworks: prefs?.frameworks ?? ctx.session?.selectedFrameworks,
+      frameworkFilterMode: prefs?.frameworkFilterMode ?? ctx.session?.selectedFrameworkMode,
+    });
     const keyboard = buildSettingsKeyboard(lang);
 
     try {
@@ -318,39 +356,7 @@ export function registerSettingsHandler(
 
   // 6. Back to Settings Dashboard callback
   bot.callbackQuery('settings_back', async (ctx) => {
-    const lang: SupportedLanguage = ctx.session?.language || 'ar';
     await ctx.answerCallbackQuery();
-
-    const telegramId = ctx.from?.id;
-    let userRecord = null;
-    let prefs = null;
-
-    if (telegramId) {
-      try {
-        userRecord = await userRepo.findByTelegramId(telegramId);
-        if (userRecord) {
-          prefs = await prefRepo.findByUserId(userRecord.id);
-        }
-      } catch (err: unknown) {
-        logger.info(`[SettingsHandler] user lookup for back: ${(err as Error).message}`);
-      }
-    }
-
-    const specs = prefs?.specializations || ctx.session?.selectedSpecializations || [];
-    const region = prefs?.regionPreference || ctx.session?.selectedRegion || RegionPreference.BOTH;
-    const status = userRecord?.status || 'ACTIVE';
-    const expLevel = prefs?.experienceLevel ?? null;
-
-    const message = formatSettingsDashboard(specs, region, status, lang, expLevel);
-    const keyboard = buildSettingsKeyboard(lang);
-
-    try {
-      await ctx.editMessageText(message, {
-        parse_mode: 'Markdown',
-        reply_markup: keyboard,
-      });
-    } catch (err: unknown) {
-      logger.info(`[SettingsHandler] settings_back edit: ${(err as Error).message}`);
-    }
+    await renderSavedSettingsDashboard(ctx, userRepo, prefRepo, 'SettingsHandler');
   });
 }
