@@ -295,8 +295,8 @@ export function registerConfirmationHandler(
         if (searchingMsg && searchingMsg.message_id && ctx.chat) {
           const fallbackText =
             lang === 'en'
-              ? 'Could not load your instant digest right now, but your pipeline is active! You will receive your digest in the upcoming evening cycle (21:00).'
-              : 'تعذر تحميل التجميعة الفورية حالياً، بس الـ Pipeline شغال تمام! رح توصلك تجميعتك في الجولة المسائية القادمة (21:00).';
+              ? 'Could not load your instant digest right now, but your pipeline is active! You will receive your digest in the upcoming evening cycle .'
+              : 'تعذر تحميل التجميعة الفورية حالياً، بس الـ Pipeline شغال تمام! رح توصلك تجميعتك في الجولة المسائية القادمة .';
 
           try {
             await ctx.api.editMessageText(ctx.chat.id, searchingMsg.message_id, fallbackText);
