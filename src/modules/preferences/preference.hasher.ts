@@ -1,11 +1,18 @@
 import { createHash } from 'node:crypto';
-import { Specialization, RegionPreference, type MarketScope } from './preference.taxonomy.js';
+import {
+  Specialization,
+  RegionPreference,
+  FrameworkFilterMode,
+  type MarketScope,
+} from './preference.taxonomy.js';
 
 export interface PreferenceVectorInput {
   specializations: (Specialization | string)[];
   regionPreference?: RegionPreference | string;
   targetMarkets?: (MarketScope | string)[] | null;
   targetCountry?: string | null;
+  frameworks?: string[] | null;
+  frameworkFilterMode?: FrameworkFilterMode | string | null;
   experienceLevel?: string | null;
   workType?: string | null;
 }
@@ -20,6 +27,8 @@ export interface PreferenceVectorInput {
  * Legacy Pattern: "SPEC1,SPEC2|REGION|LEVEL|WORK_TYPE"
  * Extended Pattern (when targetMarkets or targetCountry provided):
  *   "SPEC1,SPEC2|REGION|LEVEL|WORK_TYPE|MARKETS|COUNTRY"
+ * Framework Pattern (only when frameworks.length > 0):
+ *   "...|MARKETS|COUNTRY|FRAMEWORKS|MODE"
  */
 export function buildPreferenceVectorString(input: PreferenceVectorInput): string {
   const sortedSpecs = [...input.specializations].map((s) => s.trim().toUpperCase()).sort();
@@ -31,8 +40,9 @@ export function buildPreferenceVectorString(input: PreferenceVectorInput): strin
   const base = `${sortedSpecs.join(',')}|${region}|${level}|${workType}`;
   const hasMarkets = Array.isArray(input.targetMarkets) && input.targetMarkets.length > 0;
   const hasCountry = Boolean(input.targetCountry && input.targetCountry.trim().length > 0);
+  const hasFrameworks = Array.isArray(input.frameworks) && input.frameworks.length > 0;
 
-  if (!hasMarkets && !hasCountry) {
+  if (!hasMarkets && !hasCountry && !hasFrameworks) {
     return base;
   }
 
@@ -43,8 +53,19 @@ export function buildPreferenceVectorString(input: PreferenceVectorInput): strin
         .join(',')
     : 'NONE';
   const country = hasCountry ? input.targetCountry!.trim().toUpperCase() : 'NONE';
+  const marketVector = `${base}|${sortedMarkets}|${country}`;
 
-  return `${base}|${sortedMarkets}|${country}`;
+  if (!hasFrameworks) {
+    return marketVector;
+  }
+
+  const sortedFrameworks = [...input.frameworks!]
+    .map((f) => f.trim().toUpperCase())
+    .sort()
+    .join(',');
+  const mode = (input.frameworkFilterMode ?? FrameworkFilterMode.BOOST).trim().toUpperCase();
+
+  return `${marketVector}|${sortedFrameworks}|${mode}`;
 }
 
 /**
