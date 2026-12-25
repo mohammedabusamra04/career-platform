@@ -242,18 +242,18 @@ export const jobNotificationScheduler = new JobNotificationScheduler(
 );
 const EMPTY_DIGEST_MESSAGES = {
   ar: [
-    '🌙 مساء الخير! فحصنا كل المصادر اليوم، وما ظهرت وظائف جديدة تطابق تخصصك ولم تصلك من قبل. الفرص الصح بتاخد وقتها، استمر في تطوير مشاريعك وبكرة بنفحص السوق من جديد. 💼 تقدر تراجع الفرص المتاحة بـ /jobs أو توسّع فلاترك من /settings.',
-    '✨ أهلاً بك! السوق اليوم هادي بالنسبة لتخصصك وما نزلت فرص جديدة مطابقة لإعداداتك. استغل هذا الهدوء لتحديث الـ CV أو إضافة لمسة على مشاريعك في GitHub للدفعة الجاية. 💡 تقدر تشوف الفرص السابقة بـ /jobs أو تعدل فلاترك من /settings.',
-    '🌟 مساء النور! عملنا جولة على كل المصادر اليوم، لكن ما في وظائف جديدة مطابقة لاهتماماتك غير اللي وصلك قبل. لا تشيل هم، هدوء السوق مؤقت وبكرة ممكن تلاقي الفرصة اللي بتستناها. 🔍 تقدر تتصفح الموجود بـ /jobs أو توسّع البحث من /settings.',
-    '🌱 يا هلا! اليوم كان هادي شوي في سوق الوظائف لتخصصك وما توفرت فرص جديدة لم تصلك سابقاً. خطوة صغيرة كل يوم في مهاراتك بتفرق وقت الجد، وبكرة بنرجع نفحصلك السوق بدفعة جديدة. 📋 راجع الفرص السابقة بـ /jobs أو عدل تفضيلاتك من /settings.',
-    '👋 مرحباً! فحصنا السوق اليوم وما لقينا وظائف جديدة تطابق فلاترك الحالية. أحياناً هدوء اليوم بيكون فرصة ذهبية ترتب فيها ملفاتك وتكون جاهز لأقوى إعلان بكرة. 💼 شوف الفرص المحفوظة بـ /jobs أو جرّب توسيع خياراتك من /settings.',
+    '🌙 مساء الخير!\nفحصنا كل المصادر اليوم، وما ظهرت وظائف جديدة تطابق تخصصك ولم تصلك من قبل.\n\nالفرص الصح بتاخد وقتها، استمر في تطوير مشاريعك وبكرة بنفحص السوق من جديد.\n\n💼 تقدر تراجع الفرص المتاحة بـ /jobs أو توسّع فلاترك من /settings.',
+    '✨ أهلاً بك!\nالسوق اليوم هادي بالنسبة لتخصصك وما نزلت فرص جديدة مطابقة لإعداداتك.\n\nاستغل هذا الهدوء لتحديث الـ CV أو إضافة لمسة على مشاريعك في GitHub للدفعة الجاية.\n\n💡 تقدر تشوف الفرص السابقة بـ /jobs أو تعدل فلاترك من /settings.',
+    '🌟 مساء النور!\nعملنا جولة على كل المصادر اليوم، لكن ما في وظائف جديدة مطابقة لاهتماماتك غير اللي وصلك قبل.\n\nلا تشيل هم، هدوء السوق مؤقت وبكرة ممكن تلاقي الفرصة اللي بتستناها.\n\n🔍 تقدر تتصفح الموجود بـ /jobs أو توسّع البحث من /settings.',
+    '🌱 يا هلا!\nاليوم كان هادي شوي في سوق الوظائف لتخصصك وما توفرت فرص جديدة لم تصلك سابقاً.\n\nخطوة صغيرة كل يوم في مهاراتك بتفرق وقت الجد، وبكرة بنرجع نفحصلك السوق بدفعة جديدة.\n\n📋 راجع الفرص السابقة بـ /jobs أو عدل تفضيلاتك من /settings.',
+    '👋 مرحباً!\nفحصنا السوق اليوم وما لقينا وظائف جديدة تطابق فلاترك الحالية.\n\nأحياناً هدوء اليوم بيكون فرصة ذهبية ترتب فيها ملفاتك وتكون جاهز لأقوى إعلان بكرة.\n\n💼 شوف الفرص المحفوظة بـ /jobs أو جرّب توسيع خياراتك من /settings.',
   ],
   en: [
-    "🌙 Good evening! We checked all sources today, and no new jobs matched your specialization that you haven't already received. The right opportunities take time, so keep building your projects and we'll scan the market again tomorrow. 💼 You can review available roles with /jobs or widen your filters in /settings.",
-    '✨ Hey there! The market is quiet for your stack today, with no new listings matching your preferences. Use this calm moment to polish your CV or add a touch to your GitHub projects for the next wave. 💡 Check past roles with /jobs or adjust your filters in /settings.',
-    "🌟 Good evening! We ran a sweep across all sources today, but no new roles matched your interests beyond what you've already seen. Don't worry, a quiet market is temporary, and tomorrow could bring the opportunity you've been waiting for. 🔍 Browse existing listings with /jobs or broaden your search in /settings.",
-    "🌱 Hi there! Today was a bit quiet in the job market for your specialization, with no new unseen roles coming through. A small step every day in your skills makes a difference when it counts, and we'll scan the market with a fresh batch tomorrow. 📋 Review past roles with /jobs or update your preferences in /settings.",
-    "👋 Hello! We checked the market today and didn't find new roles matching your current filters. Sometimes a quiet day is a golden chance to organize your portfolio and be ready for tomorrow's strongest openings. 💼 View saved roles with /jobs or try expanding your options in /settings.",
+    "🌙 Good evening!\nWe checked all sources today, and no new jobs matched your specialization that you haven't already received.\n\nThe right opportunities take time, so keep building your projects and we'll scan the market again tomorrow.\n\n💼 You can review available roles with /jobs or widen your filters in /settings.",
+    '✨ Hey there!\nThe market is quiet for your stack today, with no new listings matching your preferences.\n\nUse this calm moment to polish your CV or add a touch to your GitHub projects for the next wave.\n\n💡 Check past roles with /jobs or adjust your filters in /settings.',
+    "🌟 Good evening!\nWe ran a sweep across all sources today, but no new roles matched your interests beyond what you've already seen.\n\nDon't worry, a quiet market is temporary, and tomorrow could bring the opportunity you've been waiting for.\n\n🔍 Browse existing listings with /jobs or broaden your search in /settings.",
+    "🌱 Hi there!\nToday was a bit quiet in the job market for your specialization, with no new unseen roles coming through.\n\nA small step every day in your skills makes a difference when it counts, and we'll scan the market with a fresh batch tomorrow.\n\n📋 Review past roles with /jobs or update your preferences in /settings.",
+    "👋 Hello!\nWe checked the market today and didn't find new roles matching your current filters.\n\nSometimes a quiet day is a golden chance to organize your portfolio and be ready for tomorrow's strongest openings.\n\n💼 View saved roles with /jobs or try expanding your options in /settings.",
   ],
 } as const;
 
