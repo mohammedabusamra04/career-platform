@@ -110,16 +110,20 @@ describe('TASK-68: Framework Taxonomy, Validation & Hash Compatibility', () => {
       ]);
     });
 
-    it('formats bilingual framework labels and summaries cleanly', () => {
+    it('formats bilingual framework labels and summaries cleanly without Markdown brackets', () => {
       expect(formatFrameworkLabel('LARAVEL', 'en')).toContain('Laravel');
       expect(formatFrameworkLabel('LARAVEL', 'ar')).toBeTruthy();
       expect(formatFrameworksSummary([], FrameworkFilterMode.BOOST, 'en')).toContain('All');
-      expect(
-        formatFrameworksSummary(['REACT', 'NEXTJS'], FrameworkFilterMode.STRICT, 'en'),
-      ).toContain('Strict');
-      expect(formatFrameworksSummary(['REACT'], FrameworkFilterMode.BOOST, 'ar')).toContain(
-        'Boost',
+      const strictSummary = formatFrameworksSummary(
+        ['REACT', 'NEXTJS'],
+        FrameworkFilterMode.STRICT,
+        'en',
       );
+      expect(strictSummary).toContain('Strict');
+      expect(strictSummary).not.toMatch(/[[\]]/);
+      const arSummary = formatFrameworksSummary(['NODEJS_TS'], FrameworkFilterMode.BOOST, 'ar');
+      expect(arSummary).toContain('Boost');
+      expect(arSummary).not.toMatch(/[[\]]/);
     });
   });
 

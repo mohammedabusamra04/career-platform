@@ -1,6 +1,7 @@
 import { InlineKeyboard } from 'grammy';
 import ms from 'ms';
 import { transparentExplanationBuilder } from '../matching/scoreReason.builder.js';
+import { evaluateFrameworkMatch } from '../matching/frameworkFilter.evaluator.js';
 import type { ScorableJob, ScoringResult } from '../matching/scoring.calculator.js';
 import type {
   FrameworkFilterMode,
@@ -240,11 +241,20 @@ export class FirstDigestService {
     const candidates: FirstDigestCandidate[] = validPageJobs.map((item) => {
       const rawJob: ExplorerJobItem =
         'id' in item && item.id ? (item as ExplorerJobItem) : (item as any).job;
+      const fwMatch =
+        preferences.frameworks && preferences.frameworks.length > 0
+          ? evaluateFrameworkMatch(rawJob as ScorableJob, {
+              frameworks: preferences.frameworks,
+              frameworkFilterMode: preferences.frameworkFilterMode,
+            })
+          : null;
       const explanationContext = {
         job: rawJob as ScorableJob,
         preferences: {
           specializations: preferences.specializations,
           regionPreference: preferences.regionPreference,
+          frameworks: preferences.frameworks,
+          frameworkFilterMode: preferences.frameworkFilterMode,
           experienceLevel: preferences.experienceLevel,
         },
       };
@@ -259,6 +269,9 @@ export class FirstDigestService {
           regionScore: 10,
           freshnessScore: 0,
           atsScore: 0,
+          ...(fwMatch?.matched && fwMatch.scoreBoost > 0
+            ? { frameworkScore: fwMatch.scoreBoost }
+            : {}),
           rawTotal: scoreVal,
           totalScore: scoreVal,
         },

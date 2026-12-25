@@ -128,6 +128,19 @@ describe('TASK-68: Framework Filter Evaluator, HardFilter (STRICT) & Scoring (BO
       );
       expect(jsNotJava.matched).toBe(false);
     });
+
+    it('rejects false description match when job title explicitly locks a competing framework', () => {
+      const laravelRoleMentioningNode = evaluateFrameworkMatch(
+        {
+          title: 'Junior Laravel Backend Developer',
+          skills: ['PHP', 'Laravel'],
+          description:
+            'Build REST APIs with Laravel. Bonus: basic familiarity with Node.js frontend tooling.',
+        },
+        { frameworks: ['NODEJS_TS'] },
+      );
+      expect(laravelRoleMentioningNode.matched).toBe(false);
+    });
   });
 
   describe('HardFilterEngine: STRICT vs BOOST Mode', () => {
@@ -243,6 +256,48 @@ describe('TASK-68: Framework Filter Evaluator, HardFilter (STRICT) & Scoring (BO
       expect(ranked[0].job.id).toBe('job-laravel');
       expect(ranked[0].scoring.score).toBeGreaterThan(ranked[1].scoring.score);
       expect(ranked[0].scoring.score).toBeLessThanOrEqual(100);
+    });
+
+    it('ranks older description-only framework match strictly above fresher non-matching ATS job in BOOST mode', () => {
+      const matcher = new EquivalenceMatchingService();
+      const freshNonMatchingJob: ScorableJob = {
+        id: 'job-django-fresh-ats',
+        title: 'Junior Backend Engineer',
+        primarySpecialization: Specialization.BACKEND,
+        remoteScope: RemoteScope.WORLDWIDE,
+        experienceLevel: 'JUNIOR',
+        source: 'greenhouse',
+        skills: ['Python', 'Django'],
+        description: 'Build Django microservices.',
+        publishedAt: new Date(),
+      };
+      const olderDescNodeJob: ScorableJob = {
+        id: 'job-node-desc-older',
+        title: 'Backend Software Engineer',
+        primarySpecialization: Specialization.BACKEND,
+        remoteScope: RemoteScope.WORLDWIDE,
+        experienceLevel: 'JUNIOR',
+        source: 'remotive',
+        skills: [],
+        description: 'Develop scalable backend APIs using Node.js, Express, and TypeScript.',
+        publishedAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
+      };
+
+      const ranked = matcher.matchGroup(
+        {
+          preferenceHash: 'hash-boost-node-priority',
+          specializations: [Specialization.BACKEND],
+          regionPreference: RegionPreference.BOTH,
+          frameworks: ['NODEJS_TS'],
+          frameworkFilterMode: FrameworkFilterMode.BOOST,
+          experienceLevel: 'JUNIOR',
+          workType: null,
+          userIds: ['u-2'],
+        },
+        [freshNonMatchingJob, olderDescNodeJob],
+      );
+
+      expect(ranked.map((r) => r.job.id)).toEqual(['job-node-desc-older', 'job-django-fresh-ats']);
     });
   });
 });

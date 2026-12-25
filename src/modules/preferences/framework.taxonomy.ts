@@ -124,10 +124,10 @@ export function formatFrameworksSummary(
     normMode === FrameworkFilterMode.STRICT
       ? lang === 'en'
         ? 'Strict'
-        : 'Strict (المطابق فقط)'
+        : 'Strict · المطابق فقط'
       : lang === 'en'
         ? 'Boost'
-        : 'Boost (أولوية للمطابق)';
+        : 'Boost · أولوية للمطابق';
 
-  return `${names} [${modeBadge}]`;
+  return `${names} (${modeBadge})`;
 }

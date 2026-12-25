@@ -86,8 +86,17 @@ export class EquivalenceMatchingService {
       }
     }
 
-    // 3. Sort candidates descending by score, breaking ties by framework match then primary specialization
+    // 3. Sort candidates descending: framework matches strictly first (in BOOST/STRICT),
+    // then total score, then framework match strength, then primary specialization match
+    const hasFrameworkFilter = Boolean(group.frameworks && group.frameworks.length > 0);
     scoredCandidates.sort((a, b) => {
+      if (hasFrameworkFilter) {
+        const hasFwA = (a.scoring.breakdown.frameworkScore ?? 0) > 0 ? 1 : 0;
+        const hasFwB = (b.scoring.breakdown.frameworkScore ?? 0) > 0 ? 1 : 0;
+        if (hasFwB !== hasFwA) {
+          return hasFwB - hasFwA;
+        }
+      }
       if (b.scoring.score !== a.scoring.score) {
         return b.scoring.score - a.scoring.score;
       }

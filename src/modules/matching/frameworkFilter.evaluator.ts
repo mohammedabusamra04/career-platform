@@ -1,5 +1,9 @@
 import { FrameworkFilterMode } from '../../shared/types/domain.types.js';
-import { getFrameworkOption, normalizeFrameworkAlias } from '../preferences/framework.taxonomy.js';
+import {
+  ALL_FRAMEWORK_OPTIONS,
+  getFrameworkOption,
+  normalizeFrameworkAlias,
+} from '../preferences/framework.taxonomy.js';
 
 export interface FrameworkFilterableJob {
   title?: string | null;
@@ -23,9 +27,9 @@ export interface FrameworkMatchResult {
 
 const STRENGTH_SCORE = new Map<FrameworkMatchStrength, number>([
   ['NONE', 0],
-  ['DESCRIPTION', 8],
-  ['SKILLS', 12],
-  ['TITLE', 15],
+  ['DESCRIPTION', 15],
+  ['SKILLS', 20],
+  ['TITLE', 25],
 ]);
 
 const STRENGTH_RANK = new Map<FrameworkMatchStrength, number>([
@@ -145,6 +149,36 @@ function getTokensForFramework(frameworkId: string): readonly string[] {
   return [frameworkId.toLowerCase().replace(/_/g, ' ')];
 }
 
+function hasCompetingFrameworkInTitle(
+  title: string,
+  canonicalUserFrameworks: readonly string[],
+): boolean {
+  if (!title.trim()) {
+    return false;
+  }
+
+  const userSet = new Set(canonicalUserFrameworks);
+  const userSpecs = new Set(
+    canonicalUserFrameworks
+      .map((id) => getFrameworkOption(id)?.specialization)
+      .filter((s): s is NonNullable<typeof s> => Boolean(s)),
+  );
+
+  for (const opt of ALL_FRAMEWORK_OPTIONS) {
+    if (userSet.has(opt.id)) {
+      continue;
+    }
+    if (userSpecs.size > 0 && !userSpecs.has(opt.specialization)) {
+      continue;
+    }
+    if (opt.matchTokens.some((tok) => matchesTokenInText(title, tok))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 /**
  * Pure evaluator matching user-selected frameworks (OR semantics) against
  * job.title, job.skills, and job.description.
@@ -184,6 +218,7 @@ export function evaluateFrameworkMatch(
   const description = job.description ?? '';
   const matchedFrameworks: string[] = [];
   let strongest: FrameworkMatchStrength = 'NONE';
+  let titleLockedElsewhere: boolean | undefined;
 
   for (const fwId of canonicalUserFrameworks) {
     const tokens = getTokensForFramework(fwId);
@@ -194,7 +229,10 @@ export function evaluateFrameworkMatch(
     } else if (matchesFrameworkInSkills(job.skills, fwId, tokens)) {
       fwStrength = 'SKILLS';
     } else if (tokens.some((tok) => matchesTokenInText(description, tok))) {
-      fwStrength = 'DESCRIPTION';
+      titleLockedElsewhere ??= hasCompetingFrameworkInTitle(title, canonicalUserFrameworks);
+      if (!titleLockedElsewhere) {
+        fwStrength = 'DESCRIPTION';
+      }
     }
 
     if (fwStrength !== 'NONE') {
