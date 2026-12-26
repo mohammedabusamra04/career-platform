@@ -60,7 +60,7 @@ export const UI_COPY = {
     botCta: 'بوت تيليجرام',
     headline: 'كل فرص التقنية، بمكان واحد',
     subtitle:
-      'تصفح فرص العمل عن بُعد والهجين وفي المقر عبر 10 تخصصات تقنية محدثة باستمرار، أو استلم ملخصك المفلتر كل مساء عبر Telegram.',
+      'وقّف تدوّر في 20 منصة… خلّي فرص تخصصك وتقنياتك تيجيك كل مساء، أو تصفّح الفرص عن بُعد والهجين وفي المقر عبر 10 مسارات بدون ضجيج.',
     eveningBadge: 'ملخص تيليجرام مخصص يصلك كل مساء بدون ضجيج',
     searchPlaceholder: 'ابحث بالمهارة أو المسمى (مثل: Node.js, PostgreSQL, React, بايثون...)',
     quickChipsLabel: 'تصفية سريعة:',
@@ -96,12 +96,8 @@ export const UI_COPY = {
     tickerOnsite: 'في المقر',
     tickerTrending: 'الأكثر طلباً:',
     aboutTitle: 'عن',
-    aboutIntroTitle: 'القصة والمشكلة',
-    aboutStory1:
-      'بدأت DeployMe لحل مشكلة التشتت اليومي بين منصات التوظيف، وكثرة الإعلانات المكررة وغير التقنية، ولرصد تغيرات السوق ومهارات الذكاء الاصطناعي في مكان واحد.',
-    aboutSolutionTitle: 'المشروع والحل',
-    aboutStory2:
-      'DeployMe منصة ذكية تجمع الفرص التقنية الموثقة (عن بُعد، هجين، وفي المقر) عبر 10 مسارات، وتوحّد البحث بالـ Stack، مع ملخص مسائي هادئ يصلك كل مساء عبر بوت تيليجرام دون تسجيل دخول.',
+    aboutSummary:
+      'منصة ذكية أُنشئت لحل التشتت اليومي بين مواقع التوظيف ومتابعة اتجاهات السوق ومهارات الذكاء الاصطناعي بمكان واحد؛ تجمع الفرص التقنية الموثقة (عن بُعد، هجين، وفي المقر) عبر 10 مسارات وتوحّد البحث بتقنياتك، مع ملخص مسائي هادئ يصلك كل مساء عبر بوت تيليجرام دون تسجيل دخول.',
     contactTitle: 'للتواصل',
     contactSubtitle: 'يسعدني تواصلك لأي استفسار أو تعاون عبر:',
     contactGithub: 'جيت هاب (GitHub)',
@@ -117,7 +113,7 @@ export const UI_COPY = {
     botCta: 'Telegram Bot',
     headline: 'Every tech opportunity, in one place',
     subtitle:
-      'Browse remote, hybrid, and on-site tech roles across 10 engineering tracks, or receive your filtered evening digest on Telegram.',
+      'Stop jumping across 20 job boards — let roles matching your tech ping you every evening, or browse verified remote, hybrid, and on-site openings across 10 tracks.',
     eveningBadge: 'Tailored Telegram digest delivered every evening without noise',
     searchPlaceholder: 'Search by stack or role (e.g., Node.js, PostgreSQL, React, Python...)',
     quickChipsLabel: 'Quick stacks:',
@@ -153,12 +149,8 @@ export const UI_COPY = {
     tickerOnsite: 'On-site',
     tickerTrending: 'Trending:',
     aboutTitle: 'About',
-    aboutIntroTitle: 'Story & Problem',
-    aboutStory1:
-      'DeployMe started to solve daily fragmentation across noisy job boards, duplicate posts, and tracking real engineering and AI skill shifts in one place.',
-    aboutSolutionTitle: 'The Project & Solution',
-    aboutStory2:
-      'DeployMe aggregates verified tech opportunities (remote, hybrid, and on-site) across 10 engineering tracks with unified stack search and a calm Telegram digest sent every evening — no login required.',
+    aboutSummary:
+      'Built to eliminate daily job-board clutter and track real market and AI skill shifts in one place, DeployMe gathers verified tech roles (remote, hybrid, and on-site) across 10 engineering tracks with unified technology search and a calm Telegram digest sent every evening — no sign-up required.',
     contactTitle: 'Contact',
     contactSubtitle: 'Feel free to reach out for questions or collaboration:',
     contactGithub: 'GitHub',

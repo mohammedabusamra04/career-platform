@@ -11,7 +11,7 @@ export function AboutPage({ lang }: AboutPageProps) {
   return (
     <main className="container">
       <section className="about-card">
-        <h1 style={{ marginTop: 0, marginBottom: 18 }}>
+        <h1 style={{ marginTop: 0, marginBottom: 14 }}>
           {t.aboutTitle}{' '}
           <span className="brand-wordmark" dir="ltr">
             <span className="brand-deploy">Deploy</span>
@@ -19,27 +19,8 @@ export function AboutPage({ lang }: AboutPageProps) {
           </span>
         </h1>
 
-        <h2
-          style={{ fontSize: '1.05rem', marginTop: 0, marginBottom: 6, color: 'var(--brand-sky)' }}
-        >
-          {t.aboutIntroTitle}
-        </h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.98rem', marginTop: 0 }}>
-          {t.aboutStory1}
-        </p>
-
-        <h2
-          style={{
-            fontSize: '1.05rem',
-            marginTop: 18,
-            marginBottom: 6,
-            color: 'var(--brand-green)',
-          }}
-        >
-          {t.aboutSolutionTitle}
-        </h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.98rem', marginTop: 0 }}>
-          {t.aboutStory2}
+        <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', marginTop: 0 }}>
+          {t.aboutSummary}
         </p>
 
         <h2 style={{ fontSize: '1.12rem', marginTop: 26, marginBottom: 6 }}>{t.contactTitle}</h2>
