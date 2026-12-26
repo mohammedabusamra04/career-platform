@@ -10,10 +10,11 @@
 [![Tests](https://img.shields.io/badge/Tests-Vitest_100%25_Passing-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
 [![Production Status](https://img.shields.io/badge/Status-Live_on_Render-2ea44f)](https://career-platform-6p7y.onrender.com/health)
 
-**DeployMe** is a backend-driven job aggregation, classification, and matching platform built in **TypeScript**. It collects tech and remote opportunities across **35 international and Arab job sources**, deduplicates and classifies them across 10 engineering specializations, filters out expired or blocked listings, and delivers personalized daily digests and on-demand search via **Telegram**.
+**DeployMe** is a full **Career Intelligence Platform** (not just a bot) built in **TypeScript**. It collects tech and remote opportunities across **35 international and Arab job sources**, deduplicates and classifies them across 10 engineering specializations, filters out expired or blocked listings, and serves them through **two connected interfaces** backed by the same **PostgreSQL** database and shared search engine: a live **Web Portal** (`career-platform-6p7y.onrender.com`) and a **Telegram Bot** (`@DeployMeRadarBot`).
 
+- **Live Web Portal:** [career-platform-6p7y.onrender.com](https://career-platform-6p7y.onrender.com)
 - **Live Telegram Bot:** [t.me/DeployMeRadarBot](https://t.me/DeployMeRadarBot)
-- **Production Health Check:** [career-platform-6p7y.onrender.com/health](https://career-platform-6p7y.onrender.com/health)
+- **Health Checks:** (`/health` fast DB-free liveness probe · `/health/deep` full telemetry report) — [career-platform-6p7y.onrender.com/health](https://career-platform-6p7y.onrender.com/health)
 
 ---
 
@@ -24,7 +25,7 @@
 - [Architecture Overview](#architecture-overview)
 - [Key Engineering Highlights](#key-engineering-highlights)
 - [Supported Job Sources](#supported-job-sources)
-- [Bot Commands](#bot-commands)
+- [Telegram Bot Features & Commands](#telegram-bot-features--commands)
 - [Observability & Health](#observability--health)
 - [Tech Stack](#tech-stack)
 - [Testing & CI](#testing--ci)
@@ -35,11 +36,19 @@
 
 ## Live Demo
 
-DeployMe runs 24/7 in production on Render. No local setup is required to test the onboarding, filtering, or `/jobs` explorer:
+DeployMe runs 24/7 in production on Render with two connected interfaces powered by the same PostgreSQL database and shared search engine:
 
-1. Open [@DeployMeRadarBot](https://t.me/DeployMeRadarBot) on Telegram.
-2. Send `/start`, pick up to 3 specializations, your target market & work mode (`Global Remote`, `Arab Remote`, or `Local On-site`), and your experience level.
-3. Receive an immediate 5-job onboarding digest and use `/jobs` anytime to browse and sort active matches.
+### 🌐 Live Web Portal ([career-platform-6p7y.onrender.com](https://career-platform-6p7y.onrender.com))
+- Instant browsing of tech opportunities across all work modes with **no login required**.
+- Unified search by skills and **Stack Aliases** (matching synonymous frameworks and tools).
+- Bilingual **Arabic / English (`AR`/`EN`)** interface.
+
+### 🤖 Live Telegram Bot ([@DeployMeRadarBot](https://t.me/DeployMeRadarBot))
+- Quick onboarding via `/start`: pick up to 3 specializations, your target market & work mode (`Global Remote`, `Arab Remote`, or `Local On-site`), and your experience level.
+- Automated daily evening digest delivered at `21:00` (`Asia/Gaza`).
+- On-demand job browsing and sorting via `/jobs`.
+
+**How the Web Portal & Telegram Bot work together:** Both interfaces share the same PostgreSQL database and the same search and classification engine. The web portal provides fast, no-login browsing for anyone exploring opportunities, with a seamless one-click handoff to [@DeployMeRadarBot](https://t.me/DeployMeRadarBot) to customize preferences and receive the daily evening digest.
 
 ---
 
@@ -61,8 +70,9 @@ DeployMe automates this workflow through a deterministic-first pipeline:
 ```text
                                  ┌───────────────────────────────┐
                                  │     Client Interfaces         │
+                                 │  • Public Web Portal (AR/EN)  │
                                  │  • Telegram Bot (grammY)      │
-                                 │  • REST API / Health Probe    │
+                                 │  • REST API / Health Probes   │
                                  └───────────────┬───────────────┘
                                                  │
                                                  ▼
@@ -165,7 +175,13 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
 
 ---
 
-## Bot Commands
+## Telegram Bot Features & Commands
+
+- **Smart Evening Digest:** Automated daily digest delivered at `21:00` (`Asia/Gaza`) with curated, deduplicated opportunities.
+- **Silent Re-ranking:** Learns subtly from user interactions to prioritize the most relevant roles over time.
+- **Noise-Free Custom Alerts:** Filters out duplicates, expired links, and mismatches based on specialization, market scope, and seniority.
+
+### Commands
 
 - `/start` — Guided onboarding (Specialization, Market Scope, Experience Level).
 - `/jobs` — On-demand paginated explorer with `Best Match` and `Latest` sorting.
@@ -178,7 +194,8 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
 
 ## Observability & Health
 
-- **`GET /health`**: Reports live PostgreSQL pool metrics (`dbLatency` with `avgMs`, `p95Ms`, and `slowQueriesOver100ms`), Redis cache state, scheduler status, subscriber delivery stats, `aiClassification` telemetry (`totalAiCalls`, `restrictedToCountry`, `workTypeConflictsResolved`), `pruning` stats, and per-source health (`HEALTHY`, `DEGRADED`, or `UNHEALTHY`).
+- **`GET /health`**: Fast DB-free liveness probe returning `status`, `uptimeSeconds`, and `timestamp`.
+- **`GET /health/deep`**: Full telemetry check reporting live PostgreSQL pool metrics (`dbLatency` with `avgMs`, `p95Ms`, and `slowQueriesOver100ms`), Redis cache state, scheduler status, subscriber delivery stats, `aiClassification` telemetry (`totalAiCalls`, `restrictedToCountry`, `workTypeConflictsResolved`), `pruning` stats, and per-source health (`HEALTHY`, `DEGRADED`, or `UNHEALTHY`).
 - **Platform Status Summary Workflow**: Read-only GitHub Actions check that queries `/health` and renders a markdown status report.
 
 ---
@@ -209,13 +226,13 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
                                             │
                     ┌───────────────────────┴───────────────────────┐
                     ▼                                               ▼
-         [ Live Telegram Bot ]                            [ Future Web Portal ]
-      ⚡ Instant Notifications & Alerts             📊 Full-featured Candidate SaaS
-      📱 On-the-go Status Management               💻 Dashboard & Kanban Tracker
-      🎯 Interactive Settings & /jobs              📄 Resume Matcher & Studio
+         [ Live Telegram Bot ]                            [ Live Web Portal ]
+      ⚡ Instant Notifications & Alerts             📊 career-platform-6p7y.onrender.com
+      📱 On-the-go Status Management               💻 Public Job Explorer & Search
+      🎯 Interactive Settings & /jobs              📄 Bilingual AR/EN, No Login
 ```
 
-- **Phase 1 (Completed):** 35-source aggregation pipeline, PostgreSQL + optional Redis architecture, background enrichment queue, 4-stage classifier, Telegram bot, and CI/CD.
+- **Phase 1 (Completed):** 35-source aggregation pipeline, PostgreSQL + optional Redis architecture, background enrichment queue, 4-stage classifier, Telegram bot, live bilingual Web Portal (career-platform-6p7y.onrender.com), and CI/CD.
 - **Phase 2 (Planned):** Web dashboard (Next.js) with saved-job tracking, CV skill matching, and Kanban application board.
 
 ---
@@ -225,6 +242,7 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
 **Mohammed Abu Samra** — Backend & Systems Developer
 
 - GitHub: [@mohammedabusamra04](https://github.com/mohammedabusamra04)
+- Live Web Portal: [career-platform-6p7y.onrender.com](https://career-platform-6p7y.onrender.com)
 - Telegram Bot: [@DeployMeRadarBot](https://t.me/DeployMeRadarBot)
 
 ---
