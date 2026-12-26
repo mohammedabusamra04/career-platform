@@ -35,6 +35,38 @@ function parseSafeExternalHttpUrl(rawUrl: string): URL | null {
   }
 }
 
+async function resolveSafeJobRedirect(
+  deps: GoRedirectDependencies,
+  jobId: string,
+  userId: string,
+): Promise<URL | null> {
+  const job = await deps.jobRepository.findById(jobId);
+  const target = (job?.applicationUrl || job?.url || '').trim();
+  const safeTargetUrl = parseSafeExternalHttpUrl(target);
+  if (!safeTargetUrl) {
+    return null;
+  }
+
+  if (userId && deps.recordTelegramLike) {
+    void deps.recordTelegramLike(userId, jobId).catch(() => {});
+  }
+
+  if (deps.cache) {
+    const clickKey = cacheKeys.publicApplyClicks(jobId);
+    void deps.cache
+      .get<number>(clickKey)
+      .then((count) => deps.cache?.set(clickKey, (count ?? 0) + 1, CACHE_TTL.SENT_JOB))
+      .catch(() => {});
+  }
+
+  logger.info(`[RedirectRoute] Apply click for ${jobId} (source=${userId ? 'telegram' : 'web'})`);
+  return safeTargetUrl;
+}
+
+function sendValidatedExternalRedirect(res: Response, destinationUrl: URL): void {
+  res.redirect(302, destinationUrl.href);
+}
+
 export function createGoRedirectHandler(deps: GoRedirectDependencies) {
   return async (req: Request, res: Response): Promise<void> => {
     try {
@@ -46,32 +78,14 @@ export function createGoRedirectHandler(deps: GoRedirectDependencies) {
       }
 
       const userId = typeof req.query.u === 'string' ? req.query.u.trim() : '';
-      const job = await deps.jobRepository.findById(jobId);
-      const target = (job?.applicationUrl || job?.url || '').trim();
-      const safeTargetUrl = parseSafeExternalHttpUrl(target);
+      const destinationUrl = await resolveSafeJobRedirect(deps, jobId, userId);
 
-      if (!safeTargetUrl) {
+      if (!destinationUrl) {
         res.status(404).send('Job link not found');
         return;
       }
 
-      if (userId && deps.recordTelegramLike) {
-        void deps.recordTelegramLike(userId, jobId).catch(() => {});
-      }
-
-      if (deps.cache) {
-        const clickKey = cacheKeys.publicApplyClicks(jobId);
-        void deps.cache
-          .get<number>(clickKey)
-          .then((count) => deps.cache?.set(clickKey, (count ?? 0) + 1, CACHE_TTL.SENT_JOB))
-          .catch(() => {});
-      }
-
-      logger.info(
-        `[RedirectRoute] Apply click for ${jobId} (source=${userId ? 'telegram' : 'web'})`,
-      );
-      // nosemgrep: Destination URL is read exclusively from DB Job record after validating jobId and http(s) URL
-      res.redirect(302, safeTargetUrl.href);
+      sendValidatedExternalRedirect(res, destinationUrl);
     } catch (err: unknown) {
       logger.warn(
         `[RedirectRoute] Failed redirecting job ${String(req.params.jobId)}: ${
