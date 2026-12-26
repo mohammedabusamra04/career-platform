@@ -100,7 +100,11 @@ export const UI_COPY = {
       'بدأت DeployMe من حاجة شخصية لمتابعة سوق التقنية الحقيقي وتغيرات مهارات الذكاء الاصطناعي والبرمجة في مكان واحد، بدل التشتت بين عشرات المنصات واللوحات يومياً.',
     aboutStory2:
       'تجمع المنصة الفرص التقنية الموثقة (عن بُعد، هجين، وفي المقر) وتطابقها حسب التخصص والـ Stack ونطاق السوق، مع خيار الاشتراك في ملخص مسائي هادئ يصلك كل مساء عبر بوت تيليجرام دون تسجيل دخول.',
-    contactTitle: 'تواصل وتطوير',
+    contactTitle: 'تواصل مع المطور — محمد أبو سمرة',
+    contactSubtitle: 'لأي استفسار أو اقتراح أو تعاون، يمكنك التواصل مباشرة عبر الحسابات التالية:',
+    contactGithub: 'جيت هاب (GitHub)',
+    contactTelegram: 'تيليجرام (Telegram)',
+    contactEmail: 'البريد الإلكتروني (Email)',
     footerText: 'DeployMe — رادار الفرص التقنية كل مساء',
   },
   en: {
@@ -150,7 +154,12 @@ export const UI_COPY = {
       'DeployMe started from a personal motivation: tracking real engineering market demand and AI skill shifts in one clean place instead of jumping across scattered job boards every day.',
     aboutStory2:
       'The platform aggregates verified tech opportunities (remote, hybrid, and on-site), normalizes stacks across aliases, and pairs instant web browsing with a calm Telegram digest sent every evening — no login required.',
-    contactTitle: 'Links & Contact',
+    contactTitle: 'Contact the Developer — Mohammed Abu Samra',
+    contactSubtitle:
+      'For questions, feedback, or collaboration, reach out directly via any of the platforms below:',
+    contactGithub: 'GitHub',
+    contactTelegram: 'Telegram',
+    contactEmail: 'Email',
     footerText: 'DeployMe — Tech opportunities radar every evening',
   },
 } as const;

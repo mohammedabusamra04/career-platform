@@ -1,4 +1,4 @@
-import { Code2, Mail, Send } from 'lucide-react';
+import { Code2, ExternalLink, Mail, Send } from 'lucide-react';
 import { getUiCopy, type UiLang } from '../i18n/copy.js';
 
 interface AboutPageProps {
@@ -15,7 +15,11 @@ export function AboutPage({ lang }: AboutPageProps) {
         <p style={{ color: 'var(--text-secondary)', fontSize: '1rem' }}>{t.aboutStory1}</p>
         <p style={{ color: 'var(--text-secondary)', fontSize: '1rem' }}>{t.aboutStory2}</p>
 
-        <h2 style={{ fontSize: '1.1rem', marginTop: 26 }}>{t.contactTitle}</h2>
+        <h2 style={{ fontSize: '1.15rem', marginTop: 28, marginBottom: 6 }}>{t.contactTitle}</h2>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.94rem', marginTop: 0 }}>
+          {t.contactSubtitle}
+        </p>
+
         <div className="about-links">
           <a
             href="https://github.com/mohammedabusamra04"
@@ -23,23 +27,41 @@ export function AboutPage({ lang }: AboutPageProps) {
             rel="noopener noreferrer"
             className="about-link-card"
           >
-            <Code2 size={18} color="var(--brand-sky)" />
-            <span className="mono-ltr">github.com/mohammedabusamra04</span>
+            <span className="about-link-platform">
+              <Code2 size={18} color="var(--brand-sky)" />
+              <span>{t.contactGithub}</span>
+            </span>
+            <span className="about-link-handle">
+              <span className="mono-ltr">github.com/mohammedabusamra04</span>
+              <ExternalLink size={14} />
+            </span>
           </a>
 
           <a
-            href="https://t.me/mohammedabusamra22"
+            href="https://t.me/m0hamd04"
             target="_blank"
             rel="noopener noreferrer"
             className="about-link-card"
           >
-            <Send size={18} color="var(--brand-green)" />
-            <span className="mono-ltr">@m0hamd04</span>
+            <span className="about-link-platform">
+              <Send size={18} color="var(--brand-green)" />
+              <span>{t.contactTelegram}</span>
+            </span>
+            <span className="about-link-handle">
+              <span className="mono-ltr">@m0hamd04</span>
+              <ExternalLink size={14} />
+            </span>
           </a>
 
           <a href="mailto:mohammedabosamra22@gmail.com" className="about-link-card">
-            <Mail size={18} color="var(--brand-sky)" />
-            <span className="mono-ltr">mohammedabosamra22@gmail.com</span>
+            <span className="about-link-platform">
+              <Mail size={18} color="var(--brand-sky)" />
+              <span>{t.contactEmail}</span>
+            </span>
+            <span className="about-link-handle">
+              <span className="mono-ltr">mohammedabosamra22@gmail.com</span>
+              <ExternalLink size={14} />
+            </span>
           </a>
         </div>
       </section>
