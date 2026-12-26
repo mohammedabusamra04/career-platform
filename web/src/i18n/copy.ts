@@ -61,7 +61,7 @@ export const UI_COPY = {
     headline: 'وقف تدور في 20 موقع، خلي فرص تخصصك البرمجي توصلك',
     subtitle:
       'تصفح وظائف البرمجة والتقنية عن بعد وهجين وفي المقر بمكان واحد، أو استلم الفرص اللي تناسبك كل مساء على Telegram.',
-    eveningBadge: 'ملخص تيليجرام مخصص يصلك كل مساء بدون ضجيج',
+    eveningBadge: 'ملخص تيليجرام يومي يجمع لك المهم فقط كل مساء',
     searchPlaceholder: 'ابحث بالمهارة أو المسمى (مثل: Node.js, PostgreSQL, React, بايثون...)',
     quickChipsLabel: 'تصفية سريعة:',
     specLabel: 'التخصص',
@@ -114,7 +114,7 @@ export const UI_COPY = {
     headline: 'Stop checking 20 job boards, let the right software roles reach you',
     subtitle:
       'Browse remote, hybrid, and on-site software and tech jobs in one place, or receive roles matching your skills every evening on Telegram.',
-    eveningBadge: 'Tailored Telegram digest delivered every evening without noise',
+    eveningBadge: 'Daily Telegram digest with only what matters every evening',
     searchPlaceholder: 'Search by stack or role (e.g., Node.js, PostgreSQL, React, Python...)',
     quickChipsLabel: 'Quick stacks:',
     specLabel: 'Track',
