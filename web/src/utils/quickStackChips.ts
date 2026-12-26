@@ -1,7 +1,9 @@
 import { Specialization } from '../../../src/shared/types/domain.types.js';
 import {
+  ALL_FRAMEWORK_OPTIONS,
   FRAMEWORK_TAXONOMY,
   getFrameworksForSpecializations,
+  normalizeStackQuery,
 } from '../../../src/modules/preferences/framework.taxonomy.js';
 import { normalizeArabicText } from '../../../src/modules/preferences/stackAlias.config.js';
 import type { TrendingStackItem } from '../types/publicApi.js';
@@ -124,4 +126,39 @@ export function resolveQuickStackChips(params: {
   }
 
   return [...STATIC_FALLBACK_CHIPS];
+}
+
+export function resolveFrameworkSelectOptions(specialization: string): QuickStackChip[] {
+  const upperSpec = specialization.trim().toUpperCase();
+  const options = APPROVED_CHIP_SPECS.has(upperSpec)
+    ? getFrameworksForSpecializations([upperSpec as Specialization])
+    : ALL_FRAMEWORK_OPTIONS;
+
+  return options.map((opt) => ({
+    id: opt.id,
+    slug: opt.aliases[0] ?? opt.labelEn.toLowerCase(),
+    labelEn: opt.labelEn,
+    labelAr: opt.labelAr,
+  }));
+}
+
+export function resolveSelectedFrameworkSlug(
+  query: string,
+  options: readonly QuickStackChip[],
+): string {
+  const trimmed = query.trim().toLowerCase();
+  if (!trimmed) {
+    return '';
+  }
+
+  const normalized = normalizeStackQuery(query);
+  if (normalized.taxonomyId) {
+    const byTaxonomy = options.find((opt) => opt.id === normalized.taxonomyId);
+    if (byTaxonomy) {
+      return byTaxonomy.slug;
+    }
+  }
+
+  const direct = options.find((opt) => opt.slug.toLowerCase() === trimmed);
+  return direct ? direct.slug : '';
 }

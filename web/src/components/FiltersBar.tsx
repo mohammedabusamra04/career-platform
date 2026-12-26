@@ -9,7 +9,11 @@ import {
   getUiCopy,
   type UiLang,
 } from '../i18n/copy.js';
-import type { QuickStackChip } from '../utils/quickStackChips.js';
+import {
+  resolveFrameworkSelectOptions,
+  resolveSelectedFrameworkSlug,
+  type QuickStackChip,
+} from '../utils/quickStackChips.js';
 import type { JobFiltersState } from '../utils/urlSync.js';
 
 interface FiltersBarProps {
@@ -22,6 +26,8 @@ interface FiltersBarProps {
 
 export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersBarProps) {
   const t = getUiCopy(lang);
+  const frameworkOptions = resolveFrameworkSelectOptions(filters.spec);
+  const selectedFrameworkSlug = resolveSelectedFrameworkSlug(filters.q, frameworkOptions);
 
   return (
     <section className="filters-panel" aria-label="Job search filters">
@@ -78,6 +84,24 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
             {Object.entries(SPEC_LABELS).map(([key, label]) => (
               <option key={key} value={key}>
                 {getLocalizedText(label, lang)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="filter-field">
+          <span className="filter-label">{t.frameworkLabel}</span>
+          <select
+            className="filter-select"
+            value={selectedFrameworkSlug}
+            onChange={(e) => {
+              onUpdate({ q: e.target.value, page: 1 });
+            }}
+          >
+            <option value="">{t.allFrameworks}</option>
+            {frameworkOptions.map((fw) => (
+              <option key={fw.id} value={fw.slug}>
+                {lang === 'ar' ? fw.labelAr : fw.labelEn}
               </option>
             ))}
           </select>

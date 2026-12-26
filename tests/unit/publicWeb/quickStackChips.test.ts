@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { Specialization } from '../../../src/shared/types/domain.types.js';
-import { resolveQuickStackChips } from '../../../web/src/utils/quickStackChips.js';
+import {
+  resolveFrameworkSelectOptions,
+  resolveQuickStackChips,
+  resolveSelectedFrameworkSlug,
+} from '../../../web/src/utils/quickStackChips.js';
 
 describe('TASK-70.2: Hybrid Smart Quick Stack Chips Mapping', () => {
   const trendingFromApi = [
@@ -57,6 +61,19 @@ describe('TASK-70.2: Hybrid Smart Quick Stack Chips Mapping', () => {
       query: '',
     });
     expect(fallbackChips.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('populates full specialization frameworks for dropdown and syncs aliases with selected option', () => {
+    const backendOptions = resolveFrameworkSelectOptions(Specialization.BACKEND);
+    expect(backendOptions.length).toBeGreaterThan(6);
+    expect(backendOptions.some((o) => o.id === 'FASTAPI')).toBe(true);
+
+    const allOptions = resolveFrameworkSelectOptions('');
+    expect(allOptions.length).toBeGreaterThan(backendOptions.length);
+
+    expect(resolveSelectedFrameworkSlug('nodejs', backendOptions)).toBe('node');
+    expect(resolveSelectedFrameworkSlug('لارافيل', backendOptions)).toBe('laravel');
+    expect(resolveSelectedFrameworkSlug('unknown-xyz', backendOptions)).toBe('');
   });
 
   it('swaps chips instantly when a specialization is selected', () => {
