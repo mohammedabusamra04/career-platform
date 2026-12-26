@@ -96,9 +96,9 @@ export const UI_COPY = {
     tickerOnsite: 'في المقر',
     tickerTrending: 'الأكثر طلباً:',
     aboutTitle: 'عن',
-    aboutIntroTitle: 'المطور والمشكلة',
+    aboutIntroTitle: 'القصة والمشكلة',
     aboutStory1:
-      'أنا محمد أبو سمرة، مهندس برمجيات. بدأت DeployMe لحل مشكلة التشتت اليومي بين منصات التوظيف وكثرة الإعلانات المكررة وغير التقنية، ولمتابعة تغيرات السوق ومهارات الذكاء الاصطناعي بمكان واحد.',
+      'بدأت DeployMe لحل مشكلة التشتت اليومي بين منصات التوظيف، وكثرة الإعلانات المكررة وغير التقنية، ولرصد تغيرات السوق ومهارات الذكاء الاصطناعي في مكان واحد.',
     aboutSolutionTitle: 'المشروع والحل',
     aboutStory2:
       'DeployMe منصة ذكية تجمع الفرص التقنية الموثقة (عن بُعد، هجين، وفي المقر) عبر 10 مسارات، وتوحّد البحث بالـ Stack، مع ملخص مسائي هادئ يصلك كل مساء عبر بوت تيليجرام دون تسجيل دخول.',
@@ -153,9 +153,9 @@ export const UI_COPY = {
     tickerOnsite: 'On-site',
     tickerTrending: 'Trending:',
     aboutTitle: 'About',
-    aboutIntroTitle: 'Developer & Problem',
+    aboutIntroTitle: 'Story & Problem',
     aboutStory1:
-      "I'm Mohammed Abu Samra, a Software Engineer. I started DeployMe to solve daily fragmentation across noisy job boards and track real engineering and AI skill shifts in one place.",
+      'DeployMe started to solve daily fragmentation across noisy job boards, duplicate posts, and tracking real engineering and AI skill shifts in one place.',
     aboutSolutionTitle: 'The Project & Solution',
     aboutStory2:
       'DeployMe aggregates verified tech opportunities (remote, hybrid, and on-site) across 10 engineering tracks with unified stack search and a calm Telegram digest sent every evening — no login required.',
