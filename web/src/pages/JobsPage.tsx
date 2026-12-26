@@ -13,6 +13,7 @@ import { FiltersBar } from '../components/FiltersBar.js';
 import { JobCard } from '../components/JobCard.js';
 import { SkeletonCard } from '../components/SkeletonCard.js';
 import { JobPreviewModal } from '../components/JobPreviewModal.js';
+import { PaginationBar } from '../components/PaginationBar.js';
 
 interface JobsPageProps {
   lang: UiLang;
@@ -152,31 +153,15 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
       )}
 
       {data && data.totalPages > 1 && (
-        <div className="pagination-bar">
-          <button
-            type="button"
-            className="icon-btn"
-            disabled={filters.page <= 1}
-            onClick={() => {
-              updateFilters({ page: Math.max(1, filters.page - 1) });
-            }}
-          >
-            {t.prevPage}
-          </button>
-          <span className="mono-ltr">
-            {data.page} / {data.totalPages}
-          </span>
-          <button
-            type="button"
-            className="icon-btn"
-            disabled={filters.page >= data.totalPages}
-            onClick={() => {
-              updateFilters({ page: Math.min(data.totalPages, filters.page + 1) });
-            }}
-          >
-            {t.nextPage}
-          </button>
-        </div>
+        <PaginationBar
+          currentPage={filters.page}
+          totalPages={data.totalPages}
+          lang={lang}
+          onPageChange={(nextPage) => {
+            updateFilters({ page: nextPage });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
       )}
 
       <JobPreviewModal
