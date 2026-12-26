@@ -160,11 +160,74 @@ export const EXTENDED_COUNTRY_ALIASES: Readonly<Record<string, string>> = {
 };
 
 export const NON_MENA_REGION_REGEX =
-  /\b(?:europe|european union|eu|north america|latin america|latam|apac|asia-pacific|oceania|southeast asia|nordics?|benelux|americas|dach)\b|(?:أوروبا|اوروبا|أمريكا\s+الشمالية)/i;
+  /\b(?:europe|european union|eu|north america|latin america|latam|apac|asia-pacific|oceania|southeast asia|nordics|nordic|benelux|americas|dach)\b|(?:أوروبا|اوروبا|أمريكا الشمالية)/i;
+
+const NON_MENA_REGION_ASCII_TERMS = [
+  'europe',
+  'european union',
+  'eu',
+  'north america',
+  'latin america',
+  'latam',
+  'apac',
+  'asia-pacific',
+  'oceania',
+  'southeast asia',
+  'nordics',
+  'nordic',
+  'benelux',
+  'americas',
+  'dach',
+] as const;
+
+const NON_MENA_REGION_ARABIC_TERMS = ['أوروبا', 'اوروبا', 'أمريكا الشمالية'] as const;
+
+const EXTENDED_COUNTRY_ALIAS_MAP = new Map<string, string>(
+  Object.entries(EXTENDED_COUNTRY_ALIASES),
+);
 
 const MULTI_WORD_COUNTRY_KEYS = Object.keys(EXTENDED_COUNTRY_ALIASES)
   .filter((k) => k.length > 2)
   .sort((a, b) => b.length - a.length);
+
+function isAsciiWordChar(ch: string): boolean {
+  if (!ch) return false;
+  const code = ch.charCodeAt(0);
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    ch === '_'
+  );
+}
+
+function containsBoundedAsciiTerm(haystack: string, needle: string): boolean {
+  let start = 0;
+  while (start <= haystack.length - needle.length) {
+    const idx = haystack.indexOf(needle, start);
+    if (idx === -1) {
+      return false;
+    }
+    const prev = idx > 0 ? haystack.charAt(idx - 1) : '';
+    const next = idx + needle.length < haystack.length ? haystack.charAt(idx + needle.length) : '';
+    if (!isAsciiWordChar(prev) && !isAsciiWordChar(next)) {
+      return true;
+    }
+    start = idx + 1;
+  }
+  return false;
+}
+
+export function hasNonMenaRegion(text?: string | null): boolean {
+  if (!text || !text.trim()) {
+    return false;
+  }
+  const normalized = text.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (NON_MENA_REGION_ASCII_TERMS.some((term) => containsBoundedAsciiTerm(normalized, term))) {
+    return true;
+  }
+  return NON_MENA_REGION_ARABIC_TERMS.some((term) => normalized.includes(term));
+}
 
 /**
  * Extracts ISO-2 country codes mentioned in a raw location string (including multi-part labels like "Oceania, New Zealand").
@@ -177,7 +240,7 @@ export function extractCountryCodesFromText(text?: string | null): string[] {
   const lower = text.trim().toLowerCase();
   const found = new Set<string>();
 
-  const direct = EXTENDED_COUNTRY_ALIASES[lower];
+  const direct = EXTENDED_COUNTRY_ALIAS_MAP.get(lower);
   if (direct) {
     found.add(direct);
     return Array.from(found);
@@ -188,16 +251,18 @@ export function extractCountryCodesFromText(text?: string | null): string[] {
     .map((p) => p.trim())
     .filter(Boolean);
   for (const part of parts) {
-    const code = EXTENDED_COUNTRY_ALIASES[part];
+    const code = EXTENDED_COUNTRY_ALIAS_MAP.get(part);
     if (code) {
       found.add(code);
     }
   }
 
   for (const key of MULTI_WORD_COUNTRY_KEYS) {
-    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`(?:^|[^a-zA-Z0-9_])${escaped}(?:$|[^a-zA-Z0-9_])`, 'i').test(lower)) {
-      found.add(EXTENDED_COUNTRY_ALIASES[key]);
+    if (containsBoundedAsciiTerm(lower, key)) {
+      const mapped = EXTENDED_COUNTRY_ALIAS_MAP.get(key);
+      if (mapped) {
+        found.add(mapped);
+      }
     }
   }
 

@@ -102,10 +102,10 @@ export class PublicJobsService {
         });
 
     const filtered = candidates.filter((job) => {
-      if (job.status && job.status !== 'ACTIVE') return false;
+      if (!this.isJobActive(job.status)) return false;
       if (job.analysisStatus && job.analysisStatus !== 'READY') return false;
-      const effectiveDate = job.publishedAt ?? job.scrapedAt;
-      if (!effectiveDate || effectiveDate.getTime() < cutoff.getTime()) return false;
+      const effectiveDate = this.resolveEffectiveDate(job.publishedAt, job.scrapedAt);
+      if (effectiveDate.getTime() < cutoff.getTime()) return false;
 
       if (spec && job.primarySpecialization !== spec && job.secondarySpecialization !== spec) {
         return false;
@@ -194,12 +194,20 @@ export class PublicJobsService {
     return directScored.map((item) => item.job);
   }
 
+  private isJobActive(status: JobEntity['status'] | null | undefined): boolean {
+    return !status || status === 'ACTIVE';
+  }
+
+  private resolveEffectiveDate(publishedAt: Date | null | undefined, scrapedAt: Date): Date {
+    return publishedAt ?? scrapedAt;
+  }
+
   private effectiveTimestamp(job: JobEntity): number {
-    return (job.publishedAt ?? job.scrapedAt ?? new Date(0)).getTime();
+    return this.resolveEffectiveDate(job.publishedAt, job.scrapedAt).getTime();
   }
 
   private mapToDto(job: JobEntity): PublicJobDto {
-    const effectiveDate = job.publishedAt ?? job.scrapedAt ?? new Date();
+    const effectiveDate = this.resolveEffectiveDate(job.publishedAt, job.scrapedAt);
     return {
       id: job.id,
       title: job.title,
@@ -222,4 +230,3 @@ export class PublicJobsService {
     };
   }
 }
-

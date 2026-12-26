@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ExternalLink, Flag, X } from 'lucide-react';
-import { SPEC_LABELS, UI_COPY, type UiLang } from '../i18n/copy.js';
+import { getSpecLabel, getUiCopy, type UiLang } from '../i18n/copy.js';
 import type { PublicJobItem, ReportBrokenLinkResult } from '../types/publicApi.js';
 import { formatRelativeDate } from './JobCard.js';
 
@@ -17,8 +17,8 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
     return null;
   }
 
-  const t = UI_COPY[lang];
-  const specLabel = SPEC_LABELS[job.primarySpecialization]?.[lang] ?? job.primarySpecialization;
+  const t = getUiCopy(lang);
+  const specLabel = getSpecLabel(job.primarySpecialization, lang);
 
   const handleReport = async () => {
     setReportState('loading');
@@ -52,7 +52,12 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
       aria-label={job.title}
       onClick={onClose}
     >
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-card"
+        onClick={(e) => {
+          e.stopPropagation();
+        }}
+      >
         <div className="modal-header">
           <div>
             <h2 style={{ margin: '0 0 6px', fontSize: '1.2rem' }} dir="auto">
@@ -104,7 +109,9 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
             type="button"
             className="report-btn"
             disabled={reportState === 'loading' || reportState === 'ok' || reportState === 'dup'}
-            onClick={() => void handleReport()}
+            onClick={() => {
+              void handleReport();
+            }}
           >
             <Flag size={14} />
             <span>
@@ -127,4 +134,3 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
     </div>
   );
 }
-

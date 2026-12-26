@@ -1,5 +1,5 @@
 import { Building2, ExternalLink, MapPin } from 'lucide-react';
-import { SPEC_LABELS, UI_COPY, WORK_TYPE_LABELS, type UiLang } from '../i18n/copy.js';
+import { getSpecLabel, getUiCopy, getWorkTypeLabel, type UiLang } from '../i18n/copy.js';
 import type { PublicJobItem } from '../types/publicApi.js';
 
 interface JobCardProps {
@@ -18,13 +18,20 @@ export function formatRelativeDate(iso: string, lang: UiLang): string {
 }
 
 export function JobCard({ job, lang, onPreview }: JobCardProps) {
-  const t = UI_COPY[lang];
-  const specLabel = SPEC_LABELS[job.primarySpecialization]?.[lang] ?? job.primarySpecialization;
-  const workLabel = WORK_TYPE_LABELS[job.workType]?.[lang] ?? job.workType;
+  const t = getUiCopy(lang);
+  const specLabel = getSpecLabel(job.primarySpecialization, lang);
+  const workLabel = getWorkTypeLabel(job.workType, lang);
 
   return (
     <article className="job-card">
-      <button type="button" className="job-title-btn" dir="auto" onClick={() => onPreview(job)}>
+      <button
+        type="button"
+        className="job-title-btn"
+        dir="auto"
+        onClick={() => {
+          onPreview(job);
+        }}
+      >
         {job.title}
       </button>
 
@@ -60,7 +67,13 @@ export function JobCard({ job, lang, onPreview }: JobCardProps) {
       )}
 
       <div className="card-footer">
-        <button type="button" className="preview-btn" onClick={() => onPreview(job)}>
+        <button
+          type="button"
+          className="preview-btn"
+          onClick={() => {
+            onPreview(job);
+          }}
+        >
           {t.preview}
         </button>
         <a href={job.applyPath} target="_blank" rel="noopener noreferrer" className="apply-btn">

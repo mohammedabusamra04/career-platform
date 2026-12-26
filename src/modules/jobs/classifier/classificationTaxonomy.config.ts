@@ -66,16 +66,18 @@ export function hasExplicitTechTitleSignal(title: string): boolean {
   const words = normalized.split(' ').filter(Boolean);
 
   for (let i = 0; i < words.length; i++) {
-    if (
-      i + 2 < words.length &&
-      TAXONOMY_TOKEN_MAP.has(`${words[i]} ${words[i + 1]} ${words[i + 2]}`)
-    ) {
+    const w0 = words.at(i);
+    const w1 = words.at(i + 1);
+    const w2 = words.at(i + 2);
+    if (!w0) continue;
+
+    if (w1 && w2 && TAXONOMY_TOKEN_MAP.has(`${w0} ${w1} ${w2}`)) {
       return true;
     }
-    if (i + 1 < words.length && TAXONOMY_TOKEN_MAP.has(`${words[i]} ${words[i + 1]}`)) {
+    if (w1 && TAXONOMY_TOKEN_MAP.has(`${w0} ${w1}`)) {
       return true;
     }
-    if (TAXONOMY_TOKEN_MAP.has(words[i])) {
+    if (TAXONOMY_TOKEN_MAP.has(w0)) {
       return true;
     }
   }

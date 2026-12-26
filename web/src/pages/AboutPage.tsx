@@ -1,12 +1,12 @@
 import { Code2, Mail, Send } from 'lucide-react';
-import { UI_COPY, type UiLang } from '../i18n/copy.js';
+import { getUiCopy, type UiLang } from '../i18n/copy.js';
 
 interface AboutPageProps {
   lang: UiLang;
 }
 
 export function AboutPage({ lang }: AboutPageProps) {
-  const t = UI_COPY[lang];
+  const t = getUiCopy(lang);
 
   return (
     <main className="container">
@@ -46,4 +46,3 @@ export function AboutPage({ lang }: AboutPageProps) {
     </main>
   );
 }
-

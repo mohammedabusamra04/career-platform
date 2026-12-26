@@ -11,6 +11,21 @@ export interface GoRedirectDependencies {
   recordTelegramLike?: (userId: string, jobId: string) => Promise<unknown>;
 }
 
+function parseSafeExternalHttpUrl(rawUrl: string): URL | null {
+  if (!rawUrl || /[\r\n]/.test(rawUrl)) {
+    return null;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export function createGoRedirectHandler(deps: GoRedirectDependencies) {
   return async (req: Request, res: Response): Promise<void> => {
     try {
@@ -19,8 +34,9 @@ export function createGoRedirectHandler(deps: GoRedirectDependencies) {
       const userId = typeof req.query.u === 'string' ? req.query.u.trim() : '';
       const job = await deps.jobRepository.findById(jobId);
       const target = (job?.applicationUrl || job?.url || '').trim();
+      const safeTargetUrl = parseSafeExternalHttpUrl(target);
 
-      if (!target || !/^https?:\/\//i.test(target)) {
+      if (!safeTargetUrl) {
         res.status(404).send('Job link not found');
         return;
       }
@@ -40,7 +56,8 @@ export function createGoRedirectHandler(deps: GoRedirectDependencies) {
       logger.info(
         `[RedirectRoute] Apply click for ${jobId} (source=${userId ? 'telegram' : 'web'})`,
       );
-      res.redirect(302, target);
+      res.status(302).setHeader('Location', safeTargetUrl.href);
+      res.end();
     } catch (err: unknown) {
       logger.warn(
         `[RedirectRoute] Failed redirecting job ${String(req.params.jobId)}: ${

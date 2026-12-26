@@ -1,5 +1,5 @@
 import { Moon, Sun, Languages, Send } from 'lucide-react';
-import { UI_COPY, type UiLang } from '../i18n/copy.js';
+import { getUiCopy, type UiLang } from '../i18n/copy.js';
 
 interface HeaderProps {
   currentPath: string;
@@ -18,7 +18,7 @@ export function Header({
   theme,
   onToggleTheme,
 }: HeaderProps) {
-  const t = UI_COPY[lang];
+  const t = getUiCopy(lang);
 
   return (
     <header className="site-header">

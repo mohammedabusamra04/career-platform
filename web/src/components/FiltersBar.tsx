@@ -4,8 +4,9 @@ import {
   EXPERIENCE_LABELS,
   MARKET_LABELS,
   SPEC_LABELS,
-  UI_COPY,
   WORK_TYPE_LABELS,
+  getLocalizedText,
+  getUiCopy,
   type UiLang,
 } from '../i18n/copy.js';
 import type { QuickStackChip } from '../utils/quickStackChips.js';
@@ -20,7 +21,7 @@ interface FiltersBarProps {
 }
 
 export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersBarProps) {
-  const t = UI_COPY[lang];
+  const t = getUiCopy(lang);
 
   return (
     <section className="filters-panel" aria-label="Job search filters">
@@ -31,7 +32,9 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
             type="search"
             className="search-input"
             value={filters.q}
-            onChange={(e) => onUpdate({ q: e.target.value, page: 1 })}
+            onChange={(e) => {
+              onUpdate({ q: e.target.value, page: 1 });
+            }}
             placeholder={t.searchPlaceholder}
             aria-label={t.searchPlaceholder}
           />
@@ -51,7 +54,9 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
               key={chip.id}
               type="button"
               className={`chip-btn mono-ltr ${isActive ? 'active' : ''}`}
-              onClick={() => onUpdate({ q: isActive ? '' : chip.slug, page: 1 })}
+              onClick={() => {
+                onUpdate({ q: isActive ? '' : chip.slug, page: 1 });
+              }}
             >
               {lang === 'ar' ? chip.labelAr : chip.labelEn}
             </button>
@@ -65,12 +70,14 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
           <select
             className="filter-select"
             value={filters.spec}
-            onChange={(e) => onUpdate({ spec: e.target.value, page: 1 })}
+            onChange={(e) => {
+              onUpdate({ spec: e.target.value, page: 1 });
+            }}
           >
             <option value="">{t.allSpecs}</option>
             {Object.entries(SPEC_LABELS).map(([key, label]) => (
               <option key={key} value={key}>
-                {label[lang]}
+                {getLocalizedText(label, lang)}
               </option>
             ))}
           </select>
@@ -81,11 +88,13 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
           <select
             className="filter-select"
             value={filters.market}
-            onChange={(e) => onUpdate({ market: e.target.value, page: 1 })}
+            onChange={(e) => {
+              onUpdate({ market: e.target.value, page: 1 });
+            }}
           >
             {Object.entries(MARKET_LABELS).map(([key, label]) => (
               <option key={key || 'ALL'} value={key}>
-                {label[lang]}
+                {getLocalizedText(label, lang)}
               </option>
             ))}
           </select>
@@ -97,12 +106,14 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
             <select
               className="filter-select"
               value={filters.country}
-              onChange={(e) => onUpdate({ country: e.target.value, page: 1 })}
+              onChange={(e) => {
+                onUpdate({ country: e.target.value, page: 1 });
+              }}
             >
               <option value="">{t.anyCountry}</option>
               {COUNTRY_OPTIONS.map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c[lang]}
+                  {getLocalizedText(c, lang)}
                 </option>
               ))}
             </select>
@@ -114,11 +125,13 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
           <select
             className="filter-select"
             value={filters.exp}
-            onChange={(e) => onUpdate({ exp: e.target.value, page: 1 })}
+            onChange={(e) => {
+              onUpdate({ exp: e.target.value, page: 1 });
+            }}
           >
             {Object.entries(EXPERIENCE_LABELS).map(([key, label]) => (
               <option key={key} value={key}>
-                {label[lang]}
+                {getLocalizedText(label, lang)}
               </option>
             ))}
           </select>
@@ -129,11 +142,13 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
           <select
             className="filter-select"
             value={filters.work}
-            onChange={(e) => onUpdate({ work: e.target.value, page: 1 })}
+            onChange={(e) => {
+              onUpdate({ work: e.target.value, page: 1 });
+            }}
           >
             {Object.entries(WORK_TYPE_LABELS).map(([key, label]) => (
               <option key={key || 'ALL'} value={key}>
-                {label[lang]}
+                {getLocalizedText(label, lang)}
               </option>
             ))}
           </select>
@@ -144,9 +159,9 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
           <select
             className="filter-select"
             value={filters.window}
-            onChange={(e) =>
-              onUpdate({ window: e.target.value as JobFiltersState['window'], page: 1 })
-            }
+            onChange={(e) => {
+              onUpdate({ window: e.target.value as JobFiltersState['window'], page: 1 });
+            }}
           >
             <option value="24h">24h</option>
             <option value="3d">3d</option>
@@ -157,4 +172,3 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
     </section>
   );
 }
-

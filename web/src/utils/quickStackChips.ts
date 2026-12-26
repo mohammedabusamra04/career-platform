@@ -92,16 +92,17 @@ function detectSpecializationFromQuery(query: string): Specialization | null {
  * 2) Track keyword typed in search box -> instant swap via FRAMEWORK_TAXONOMY
  * 3) Default -> top 6 trending stacks from GET /api/public/stats (with static fallback)
  */
+const APPROVED_CHIP_SPECS = new Set<string>(Object.keys(FRAMEWORK_TAXONOMY));
+
 export function resolveQuickStackChips(params: {
   trendingStacks: readonly TrendingStackItem[];
   specialization: string;
   query: string;
 }): QuickStackChip[] {
-  const upperSpec = params.specialization.trim().toUpperCase() as Specialization;
-  const activeSpec =
-    upperSpec && upperSpec in FRAMEWORK_TAXONOMY
-      ? upperSpec
-      : detectSpecializationFromQuery(params.query);
+  const upperSpec = params.specialization.trim().toUpperCase();
+  const activeSpec = APPROVED_CHIP_SPECS.has(upperSpec)
+    ? (upperSpec as Specialization)
+    : detectSpecializationFromQuery(params.query);
 
   if (activeSpec) {
     const options = getFrameworksForSpecializations([activeSpec]).slice(0, 6);
@@ -124,4 +125,3 @@ export function resolveQuickStackChips(params: {
 
   return [...STATIC_FALLBACK_CHIPS];
 }
-

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { UI_COPY, type UiLang } from '../i18n/copy.js';
+import { getUiCopy, type UiLang } from '../i18n/copy.js';
 import type { PublicJobItem, PublicJobsData, PublicStatsData } from '../types/publicApi.js';
 import { resolveQuickStackChips } from '../utils/quickStackChips.js';
 import {
@@ -20,7 +20,7 @@ interface JobsPageProps {
 }
 
 export function JobsPage({ lang, stats }: JobsPageProps) {
-  const t = UI_COPY[lang];
+  const t = getUiCopy(lang);
   const [filters, setFilters] = useState<JobFiltersState>(() =>
     readFiltersFromUrl(window.location.search),
   );
@@ -41,7 +41,7 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
   useEffect(() => {
     writeFiltersToUrl(filters);
     const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
+    const fetchJobs = async (): Promise<void> => {
       setLoading(true);
       try {
         const params = new URLSearchParams({
@@ -77,6 +77,10 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
       } finally {
         setLoading(false);
       }
+    };
+
+    const timer = window.setTimeout(() => {
+      void fetchJobs();
     }, 180);
 
     return () => {
@@ -114,7 +118,9 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
         chips={chips}
         lang={lang}
         onUpdate={updateFilters}
-        onReset={() => setFilters(DEFAULT_FILTERS)}
+        onReset={() => {
+          setFilters(DEFAULT_FILTERS);
+        }}
       />
 
       <div className="jobs-meta-bar">
@@ -151,7 +157,9 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
             type="button"
             className="icon-btn"
             disabled={filters.page <= 1}
-            onClick={() => updateFilters({ page: Math.max(1, filters.page - 1) })}
+            onClick={() => {
+              updateFilters({ page: Math.max(1, filters.page - 1) });
+            }}
           >
             {t.prevPage}
           </button>
@@ -162,7 +170,9 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
             type="button"
             className="icon-btn"
             disabled={filters.page >= data.totalPages}
-            onClick={() => updateFilters({ page: Math.min(data.totalPages, filters.page + 1) })}
+            onClick={() => {
+              updateFilters({ page: Math.min(data.totalPages, filters.page + 1) });
+            }}
           >
             {t.nextPage}
           </button>
@@ -173,9 +183,10 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
         key={selectedJob?.id ?? 'none'}
         job={selectedJob}
         lang={lang}
-        onClose={() => setSelectedJob(null)}
+        onClose={() => {
+          setSelectedJob(null);
+        }}
       />
     </main>
   );
 }
-

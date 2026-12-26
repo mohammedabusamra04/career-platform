@@ -155,3 +155,25 @@ export const UI_COPY = {
   },
 } as const;
 
+const SPEC_LABEL_MAP = new Map<string, { ar: string; en: string }>(Object.entries(SPEC_LABELS));
+const WORK_TYPE_LABEL_MAP = new Map<string, { ar: string; en: string }>(
+  Object.entries(WORK_TYPE_LABELS),
+);
+
+export function getUiCopy(lang: UiLang) {
+  return lang === 'en' ? UI_COPY.en : UI_COPY.ar;
+}
+
+export function getLocalizedText(pair: { ar: string; en: string }, lang: UiLang): string {
+  return lang === 'en' ? pair.en : pair.ar;
+}
+
+export function getSpecLabel(spec: string, lang: UiLang): string {
+  const pair = SPEC_LABEL_MAP.get(spec);
+  return pair ? getLocalizedText(pair, lang) : spec;
+}
+
+export function getWorkTypeLabel(workType: string, lang: UiLang): string {
+  const pair = WORK_TYPE_LABEL_MAP.get(workType);
+  return pair ? getLocalizedText(pair, lang) : workType;
+}

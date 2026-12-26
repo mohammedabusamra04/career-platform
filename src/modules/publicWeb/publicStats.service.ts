@@ -75,7 +75,7 @@ export class PublicStatsService {
     const stackCounts = new Map<string, number>();
 
     for (const row of rows) {
-      const ts = (row.publishedAt ?? row.scrapedAt).getTime();
+      const ts = this.resolveEffectiveDate(row.publishedAt, row.scrapedAt).getTime();
       if (ts >= since24hMs) {
         added24h += 1;
       }
@@ -128,6 +128,10 @@ export class PublicStatsService {
     return stats;
   }
 
+  private resolveEffectiveDate(publishedAt: Date | null | undefined, scrapedAt: Date): Date {
+    return publishedAt ?? scrapedAt;
+  }
+
   private buildTrendingStacks(counts: Map<string, number>): TrendingStackStat[] {
     const ranked = Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1])
@@ -166,4 +170,3 @@ export class PublicStatsService {
     return ranked;
   }
 }
-

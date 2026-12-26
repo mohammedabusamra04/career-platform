@@ -1,4 +1,4 @@
-import { UI_COPY, type UiLang } from '../i18n/copy.js';
+import { getUiCopy, type UiLang } from '../i18n/copy.js';
 import type { PublicStatsData } from '../types/publicApi.js';
 
 interface StatsTickerProps {
@@ -11,7 +11,7 @@ export function StatsTicker({ stats, lang }: StatsTickerProps) {
     return null;
   }
 
-  const t = UI_COPY[lang];
+  const t = getUiCopy(lang);
   const topStackNames = stats.trendingStacks
     .slice(0, 4)
     .map((s) => (lang === 'ar' ? s.labelAr : s.labelEn))
@@ -56,4 +56,3 @@ export function StatsTicker({ stats, lang }: StatsTickerProps) {
     </div>
   );
 }
-

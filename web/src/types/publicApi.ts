@@ -56,4 +56,3 @@ export interface ReportBrokenLinkResult {
   reportCount: number;
   verifiedExpired: boolean;
 }
-

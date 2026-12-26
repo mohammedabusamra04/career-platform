@@ -4,8 +4,8 @@ import {
   normalizeTargetCountry,
 } from '../preferences/preference.taxonomy.js';
 import {
-  NON_MENA_REGION_REGEX,
   extractCountryCodesFromText,
+  hasNonMenaRegion,
 } from '../preferences/geoTaxonomy.config.js';
 
 export interface MarketFilterableJob {
@@ -104,7 +104,7 @@ function matchesGlobalRemoteMarket(
   if (scope === 'WORLDWIDE') {
     if (
       !hasExplicitWorldwide &&
-      (NON_MENA_REGION_REGEX.test(job.location ?? '') ||
+      (hasNonMenaRegion(job.location) ||
         (jobCountry && !arabCountryCodes.has(jobCountry) && Boolean(job.location)))
     ) {
       return false;
@@ -117,7 +117,7 @@ function matchesGlobalRemoteMarket(
   }
 
   if (scope === 'REGION') {
-    if (NON_MENA_REGION_REGEX.test(locText)) {
+    if (hasNonMenaRegion(locText)) {
       return false;
     }
     if (jobCountry && !arabCountryCodes.has(jobCountry)) {
@@ -126,7 +126,7 @@ function matchesGlobalRemoteMarket(
     return ALLOWED_GLOBAL_REGION_REGEX.test(locText);
   }
 
-  if (NON_MENA_REGION_REGEX.test(locText)) {
+  if (hasNonMenaRegion(locText)) {
     return false;
   }
 

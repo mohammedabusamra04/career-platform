@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { UI_COPY, type UiLang } from './i18n/copy.js';
+import { getUiCopy, type UiLang } from './i18n/copy.js';
 import type { PublicStatsData } from './types/publicApi.js';
 import { Header } from './components/Header.js';
 import { StatsTicker } from './components/StatsTicker.js';
@@ -32,7 +32,9 @@ export function App() {
       setPath(window.location.pathname === '/about' ? '/about' : '/');
     };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+    };
   }, []);
 
   useEffect(() => {
@@ -70,9 +72,13 @@ export function App() {
         currentPath={path}
         onNavigate={navigate}
         lang={lang}
-        onToggleLang={() => setLang((prev) => (prev === 'ar' ? 'en' : 'ar'))}
+        onToggleLang={() => {
+          setLang((prev) => (prev === 'ar' ? 'en' : 'ar'));
+        }}
         theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onToggleTheme={() => {
+          setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+        }}
       />
 
       <StatsTicker stats={stats} lang={lang} />
@@ -80,9 +86,8 @@ export function App() {
       {path === '/about' ? <AboutPage lang={lang} /> : <JobsPage lang={lang} stats={stats} />}
 
       <footer className="site-footer">
-        <div className="container">{UI_COPY[lang].footerText}</div>
+        <div className="container">{getUiCopy(lang).footerText}</div>
       </footer>
     </div>
   );
 }
-

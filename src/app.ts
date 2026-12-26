@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import express from 'express';
 import { errorHandler } from './shared/middleware/error.middleware.js';
 import { responseFormatter } from './shared/middleware/response.middleware.js';
@@ -16,7 +14,6 @@ import * as services from './config/services.js';
 import { getLastPruningStats } from './shared/database/pruning.service.js';
 import { getAiClassificationStats } from './modules/jobs/classifier/geminiAmbiguity.resolver.js';
 const app = express();
-const webDistDir = path.resolve(process.cwd(), 'dist', 'web');
 let publicWebRouter: ReturnType<typeof createPublicWebRouter> | null = null;
 
 app.set('trust proxy', true);
@@ -24,9 +21,7 @@ app.use(express.json());
 
 app.use(responseFormatter);
 
-if (fs.existsSync(webDistDir)) {
-  app.use(express.static(webDistDir, { index: false }));
-}
+app.use(express.static('dist/web', { index: false }));
 
 app.use('/api/public', (req, res, next) => {
   if (!publicWebRouter) {
@@ -36,7 +31,7 @@ app.use('/api/public', (req, res, next) => {
       publicJobReportService: services.publicJobReportService,
     });
   }
-  return publicWebRouter(req, res, next);
+  publicWebRouter(req, res, next);
 });
 
 app.use('/jobs/pipeline', jobPipelineRouter);
@@ -59,13 +54,12 @@ app.post('/internal/digest/run', requirePipelineAuth, async (_req, res, next) =>
 });
 
 app.get(['/', '/about'], (_req, res) => {
-  const indexPath = path.join(webDistDir, 'index.html');
-  if (fs.existsSync(indexPath)) {
-    res.sendFile(indexPath);
-    return;
-  }
-  res.success({
-    message: 'AI Career Platform API is running',
+  res.sendFile('index.html', { root: 'dist/web' }, (err) => {
+    if (err && !res.headersSent) {
+      res.success({
+        message: 'AI Career Platform API is running',
+      });
+    }
   });
 });
 

@@ -59,8 +59,36 @@ const STRENGTH_RANK = new Map<FrameworkMatchStrength, number>([
   ['TITLE', 3],
 ]);
 
-const STRICT_SECTION_HEADER_RE =
-  /^(?:requirements?|qualifications?|tech\s*stack|technology\s*stack|stack|skills|must\s*have|required\s*skills|what\s*you\s*bring|المتطلبات|المهارات(?:\s+المطلوبة)?|التقنيات)\s*[:：-]?/i;
+const STRICT_SECTION_HEADERS = [
+  'requirements',
+  'requirement',
+  'qualifications',
+  'qualification',
+  'technology stack',
+  'tech stack',
+  'stack',
+  'skills',
+  'must have',
+  'required skills',
+  'what you bring',
+  'المتطلبات',
+  'المهارات المطلوبة',
+  'المهارات',
+  'التقنيات',
+] as const;
+
+function isStrictSectionHeader(line: string): boolean {
+  const normalized = line.toLowerCase().replace(/\s+/g, ' ').trim();
+  return STRICT_SECTION_HEADERS.some((header) => {
+    if (!normalized.startsWith(header)) {
+      return false;
+    }
+    const nextChar = normalized.charAt(header.length);
+    return (
+      !nextChar || nextChar === ':' || nextChar === '：' || nextChar === '-' || nextChar === ' '
+    );
+  });
+}
 
 function extractRequirementsAndStackText(description: string): string {
   const lines = description.split(/\r?\n/);
@@ -74,14 +102,14 @@ function extractRequirementsAndStackText(description: string): string {
       continue;
     }
 
-    if (STRICT_SECTION_HEADER_RE.test(line)) {
+    if (isStrictSectionHeader(line)) {
       inSection = true;
       captured.push(line);
       continue;
     }
 
     if (inSection) {
-      if (/^[A-Z][A-Za-z\s]{2,30}:\s*$/.test(line) && !STRICT_SECTION_HEADER_RE.test(line)) {
+      if (line.endsWith(':') && line.length <= 32 && !isStrictSectionHeader(line)) {
         inSection = false;
         continue;
       }
