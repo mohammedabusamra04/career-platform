@@ -98,7 +98,7 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
     <main className="container">
       <section className="hero-banner">
         <div className="hero-top">
-          <div>
+          <div className="hero-copy">
             <h1 className="hero-title">{t.headline}</h1>
             <p className="hero-subtitle">{t.subtitle}</p>
           </div>
