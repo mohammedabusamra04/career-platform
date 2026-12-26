@@ -1,0 +1,20 @@
+name: Keep Alive (Render Active Hours)
+
+on:
+  schedule:
+    # Runs every 12 minutes during active hours (07:00-21:59 UTC = 09:00-23:59 Asia/Gaza, ~450h/mo)
+    - cron: '*/12 7-21 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    name: Ping /health
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
+      - name: Wake or Keep Render Service Warm
+        run: |
+          CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 75 "https://career-platform-6p7y.onrender.com/health")
+          echo "Health ping returned HTTP $CODE"
+          test "$CODE" -eq 200
