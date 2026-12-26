@@ -58,9 +58,9 @@ export const UI_COPY = {
     navJobs: 'الوظائف',
     navAbout: 'عن DeployMe',
     botCta: 'بوت تيليجرام',
-    headline: 'فلتَرْنا ضجيج التوظيف… وتركنا لك الفرص الحقيقية',
+    headline: 'وقف تدور في 20 موقع، خلي فرص تخصصك البرمجي توصلك',
     subtitle:
-      'تصفّح وظائف التقنية عن بُعد وهجين وفي المقر عبر 10 مسارات، أو استلم خلاصة تخصصك وتقنياتك كل مساء عبر Telegram.',
+      'تصفح وظائف البرمجة والتقنية عن بعد وهجين وفي المقر بمكان واحد، أو استلم الفرص اللي تناسبك كل مساء على Telegram.',
     eveningBadge: 'ملخص تيليجرام مخصص يصلك كل مساء بدون ضجيج',
     searchPlaceholder: 'ابحث بالمهارة أو المسمى (مثل: Node.js, PostgreSQL, React, بايثون...)',
     quickChipsLabel: 'تصفية سريعة:',
@@ -111,9 +111,9 @@ export const UI_COPY = {
     navJobs: 'Jobs',
     navAbout: 'About',
     botCta: 'Telegram Bot',
-    headline: 'We filtered the noise. Only real tech roles remain.',
+    headline: 'Stop checking 20 job boards, let the right software roles reach you',
     subtitle:
-      'Browse verified remote, hybrid, and on-site engineering roles across 10 tracks, or get your tailored tech digest every evening on Telegram.',
+      'Browse remote, hybrid, and on-site software and tech jobs in one place, or receive roles matching your skills every evening on Telegram.',
     eveningBadge: 'Tailored Telegram digest delivered every evening without noise',
     searchPlaceholder: 'Search by stack or role (e.g., Node.js, PostgreSQL, React, Python...)',
     quickChipsLabel: 'Quick stacks:',
