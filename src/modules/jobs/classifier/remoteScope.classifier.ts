@@ -1,4 +1,8 @@
 import { RemoteScope } from '../../../shared/types/domain.types.js';
+import {
+  EXTENDED_COUNTRY_ALIASES,
+  extractCountryCodesFromText,
+} from '../../preferences/geoTaxonomy.config.js';
 import type { Job } from '../job.types.js';
 
 export interface RemoteScopeClassification {
@@ -22,174 +26,7 @@ export interface RemoteScopeClassification {
  * Geographic restrictions strictly override generic remote claims.
  */
 export class RemoteScopeClassifier {
-  // Mapping of common country names, variations, and Arabic names to ISO 3166-1 alpha-2
-  private static readonly COUNTRY_MAP: Record<string, string> = {
-    // Germany
-    germany: 'DE',
-    deutschland: 'DE',
-    de: 'DE',
-    ألمانيا: 'DE',
-    المانيا: 'DE',
-
-    // USA
-    usa: 'US',
-    'united states': 'US',
-    'united states of america': 'US',
-    us: 'US',
-    'u.s.': 'US',
-    'u.s.a.': 'US',
-    أمريكا: 'US',
-    امريكا: 'US',
-    'الولايات المتحدة': 'US',
-
-    // United Kingdom
-    'united kingdom': 'GB',
-    uk: 'GB',
-    'u.k.': 'GB',
-    'great britain': 'GB',
-    britain: 'GB',
-    england: 'GB',
-    بريطانيا: 'GB',
-    'المملكة المتحدة': 'GB',
-    إنجلترا: 'GB',
-
-    // Canada
-    canada: 'CA',
-    ca: 'CA',
-    كندا: 'CA',
-
-    // Egypt
-    egypt: 'EG',
-    eg: 'EG',
-    مصر: 'EG',
-
-    // Saudi Arabia
-    'saudi arabia': 'SA',
-    saudi: 'SA',
-    ksa: 'SA',
-    sa: 'SA',
-    السعودية: 'SA',
-    'المملكة العربية السعودية': 'SA',
-
-    // UAE
-    uae: 'AE',
-    'united arab emirates': 'AE',
-    dubai: 'AE',
-    'abu dhabi': 'AE',
-    ae: 'AE',
-    الإمارات: 'AE',
-    الامارات: 'AE',
-
-    // Qatar
-    qatar: 'QA',
-    qa: 'QA',
-    قطر: 'QA',
-
-    // Kuwait
-    kuwait: 'KW',
-    kw: 'KW',
-    الكويت: 'KW',
-
-    // Jordan
-    jordan: 'JO',
-    jo: 'JO',
-    الأردن: 'JO',
-    الاردن: 'JO',
-
-    // Palestine
-    palestine: 'PS',
-    ps: 'PS',
-    فلسطين: 'PS',
-
-    // Bahrain, Oman, Lebanon, Morocco, Tunisia, Algeria, Iraq
-    bahrain: 'BH',
-    bh: 'BH',
-    البحرين: 'BH',
-    oman: 'OM',
-    om: 'OM',
-    عمان: 'OM',
-    عُمان: 'OM',
-    lebanon: 'LB',
-    lb: 'LB',
-    لبنان: 'LB',
-    morocco: 'MA',
-    ma: 'MA',
-    المغرب: 'MA',
-    tunisia: 'TN',
-    tn: 'TN',
-    تونس: 'TN',
-    algeria: 'DZ',
-    dz: 'DZ',
-    الجزائر: 'DZ',
-    iraq: 'IQ',
-    iq: 'IQ',
-    العراق: 'IQ',
-
-    // France
-    france: 'FR',
-    fr: 'FR',
-    فرنسا: 'FR',
-
-    // Spain
-    spain: 'ES',
-    es: 'ES',
-    إسبانيا: 'ES',
-    اسبانيا: 'ES',
-
-    // Italy
-    italy: 'IT',
-    it: 'IT',
-    إيطاليا: 'IT',
-    ايطاليا: 'IT',
-
-    // Netherlands
-    netherlands: 'NL',
-    holland: 'NL',
-    nl: 'NL',
-    هولندا: 'NL',
-
-    // Poland
-    poland: 'PL',
-    pl: 'PL',
-    بولندا: 'PL',
-
-    // Australia
-    australia: 'AU',
-    au: 'AU',
-    أستراليا: 'AU',
-    استراليا: 'AU',
-
-    // India
-    india: 'IN',
-    in: 'IN',
-    الهند: 'IN',
-
-    // Pakistan
-    pakistan: 'PK',
-    pk: 'PK',
-    باكستان: 'PK',
-
-    // Turkey
-    turkey: 'TR',
-    türkiye: 'TR',
-    tr: 'TR',
-    تركيا: 'TR',
-
-    // Ireland
-    ireland: 'IE',
-    ie: 'IE',
-    أيرلندا: 'IE',
-
-    // Switzerland
-    switzerland: 'CH',
-    ch: 'CH',
-    سويسرا: 'CH',
-
-    // Brazil
-    brazil: 'BR',
-    br: 'BR',
-    البرازيل: 'BR',
-  };
+  private static readonly COUNTRY_MAP: Readonly<Record<string, string>> = EXTENDED_COUNTRY_ALIASES;
 
   // Worldwide affirmative evidence regular expressions
   private static readonly WORLDWIDE_REGEX =
@@ -197,7 +34,7 @@ export class RemoteScopeClassifier {
 
   // Macro-region regular expressions
   private static readonly REGION_REGEX =
-    /\b(?:mena|middle east|gcc|latam|emea|apac|europe|european union|eu|north america|latin america|asia-pacific|nordics?|benelux|arab world|gulf)\b|(?:الشرق\s+الأوسط|الخليج|الخليج\s+العربي|دول\s+الخليج|شمال\s+إفريقيا|أوروبا|اوروبا|أمريكا\s+الشمالية|الوطن\s+العربي)/i;
+    /\b(?:mena|middle east|gcc|latam|emea|apac|oceania|southeast asia|europe|european union|eu|north america|latin america|asia-pacific|nordics?|benelux|arab world|gulf)\b|(?:الشرق\s+الأوسط|الخليج|الخليج\s+العربي|دول\s+الخليج|شمال\s+إفريقيا|أوروبا|اوروبا|أمريكا\s+الشمالية|الوطن\s+العربي)/i;
 
   // Country restriction pattern: e.g. "Must reside in Germany", "Remote - USA only", "عن بعد - السعودية فقط", "UK residents only"
   private static readonly RESTRICTION_PHRASES_REGEX =
@@ -371,13 +208,11 @@ export class RemoteScopeClassifier {
       }
     }
 
-    // 3. Direct country token mention in location field (e.g. "Cairo, Egypt", "Berlin, Germany")
+    // 3. Direct country token mention in location field (e.g. "Cairo, Egypt", "Oceania, New Zealand", "Malaysia")
     if (location) {
-      for (const [key, code] of Object.entries(RemoteScopeClassifier.COUNTRY_MAP)) {
-        const regex = new RegExp(`\\b${key}\\b`, 'i');
-        if (regex.test(location)) {
-          return { code, source: 'LOCATION' };
-        }
+      const locationCodes = extractCountryCodesFromText(location);
+      if (locationCodes.length > 0) {
+        return { code: locationCodes[0], source: 'LOCATION' };
       }
     }
 

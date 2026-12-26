@@ -29,3 +29,9 @@ export {
 export { parsePublicationDate } from './sanitization/dateNormalizer.js';
 
 export { normalizeLocation, type NormalizedLocation } from './sanitization/locationNormalizer.js';
+
+export {
+  INVALID_COMPANY_PLACEHOLDERS,
+  isInvalidCompanyPlaceholder,
+  sanitizeCompanyName,
+} from './sanitization/companySanitizer.js';
