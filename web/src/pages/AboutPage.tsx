@@ -1,4 +1,4 @@
-import { Code2, ExternalLink, Mail, Send } from 'lucide-react';
+import { Code2, ExternalLink, Mail, MessageCircle, Send } from 'lucide-react';
 import { getUiCopy, type UiLang } from '../i18n/copy.js';
 
 interface AboutPageProps {
@@ -36,7 +36,9 @@ export function AboutPage({ lang }: AboutPageProps) {
           {t.aboutStory2}
         </p>
 
-        <h2 style={{ fontSize: '1.08rem', marginTop: 0, marginBottom: 6, color: 'var(--brand-sky)' }}>
+        <h2
+          style={{ fontSize: '1.08rem', marginTop: 0, marginBottom: 6, color: 'var(--brand-sky)' }}
+        >
           {t.aboutIntroTitle}
         </h2>
         <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', marginTop: 0 }}>
@@ -44,7 +46,12 @@ export function AboutPage({ lang }: AboutPageProps) {
         </p>
 
         <h2
-          style={{ fontSize: '1.08rem', marginTop: 22, marginBottom: 6, color: 'var(--brand-green)' }}
+          style={{
+            fontSize: '1.08rem',
+            marginTop: 22,
+            marginBottom: 6,
+            color: 'var(--brand-green)',
+          }}
         >
           {t.aboutSolutionTitle}
         </h2>
@@ -86,6 +93,22 @@ export function AboutPage({ lang }: AboutPageProps) {
             </span>
             <span className="about-link-handle">
               <span className="mono-ltr">@m0hamd04</span>
+              <ExternalLink size={14} />
+            </span>
+          </a>
+
+          <a
+            href="https://wa.me/972567553453"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="about-link-card"
+          >
+            <span className="about-link-platform">
+              <MessageCircle size={18} color="var(--brand-green)" />
+              <span>{t.contactWhatsapp}</span>
+            </span>
+            <span className="about-link-handle">
+              <span className="mono-ltr">+972567553453</span>
               <ExternalLink size={14} />
             </span>
           </a>
