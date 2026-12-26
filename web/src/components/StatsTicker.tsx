@@ -17,16 +17,22 @@ export function StatsTicker({ stats, lang }: StatsTickerProps) {
     .map((s) => (lang === 'ar' ? s.labelAr : s.labelEn))
     .join(' · ');
 
-  const items = (
-    <>
+  const renderGroup = (key: string, hidden: boolean) => (
+    <div key={key} className="stats-ticker-group" aria-hidden={hidden}>
       <span className="ticker-pill">
         <span className="ticker-dot" />
         <strong className="mono-ltr">{stats.totalActive}</strong>
         <span>{t.tickerActive}</span>
       </span>
+      <span className="ticker-sep" aria-hidden="true">
+        |
+      </span>
       <span className="ticker-pill">
         <strong className="mono-ltr">+{stats.added24h}</strong>
         <span>{t.ticker24h}</span>
+      </span>
+      <span className="ticker-sep" aria-hidden="true">
+        |
       </span>
       <span className="ticker-pill">
         <span>{t.tickerRemote}:</span>
@@ -39,19 +45,27 @@ export function StatsTicker({ stats, lang }: StatsTickerProps) {
         <strong className="mono-ltr">{stats.byWorkMode.onsite}</strong>
       </span>
       {topStackNames && (
-        <span className="ticker-pill">
-          <span>{t.tickerTrending}</span>
-          <strong className="mono-ltr">{topStackNames}</strong>
-        </span>
+        <>
+          <span className="ticker-sep" aria-hidden="true">
+            |
+          </span>
+          <span className="ticker-pill">
+            <span>{t.tickerTrending}</span>
+            <strong className="mono-ltr">{topStackNames}</strong>
+          </span>
+        </>
       )}
-    </>
+      <span className="ticker-sep" aria-hidden="true">
+        |
+      </span>
+    </div>
   );
 
   return (
     <div className="stats-ticker-wrap" role="region" aria-label="Live market statistics">
       <div className="stats-ticker-track">
-        {items}
-        <span aria-hidden="true">{items}</span>
+        {renderGroup('primary', false)}
+        {renderGroup('clone', true)}
       </div>
     </div>
   );

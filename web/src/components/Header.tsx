@@ -31,7 +31,9 @@ export function Header({
             onNavigate('/');
           }}
         >
-          <span className="brand-badge">DM</span>
+          <span className="brand-badge">
+            <img src="/deployme-logo.jpg" alt="DeployMe" className="brand-logo-img" />
+          </span>
           <span>{t.brand}</span>
         </a>
 
