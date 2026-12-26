@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { ExternalLink, Flag, X } from 'lucide-react';
-import { getSpecLabel, getUiCopy, type UiLang } from '../i18n/copy.js';
+import {
+  formatScopeLabel,
+  formatSourceLabel,
+  getSpecLabel,
+  getUiCopy,
+  type UiLang,
+} from '../i18n/copy.js';
 import type { PublicJobItem, ReportBrokenLinkResult } from '../types/publicApi.js';
 import { formatRelativeDate } from './JobCard.js';
 
@@ -19,6 +25,8 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
 
   const t = getUiCopy(lang);
   const specLabel = getSpecLabel(job.primarySpecialization, lang);
+  const sourceLabel = formatSourceLabel(job.source, lang);
+  const scopeLabel = formatScopeLabel(job.remoteScope, job.location, job.country, lang);
 
   const handleReport = async () => {
     setReportState('loading');
@@ -75,14 +83,16 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
         <div className="badges-row">
           <span className="badge badge-spec">{specLabel}</span>
           <span className="badge">
-            {t.sourceLabel}: {job.source}
+            {t.sourceLabel}: {sourceLabel}
           </span>
           <span className="badge">
             {t.postedLabel}: {formatRelativeDate(job.publishedAt, lang)}
           </span>
-          <span className="badge">
-            {t.scopeLabel}: {job.remoteScope}
-          </span>
+          {scopeLabel && (
+            <span className="badge">
+              {t.scopeLabel}: {scopeLabel}
+            </span>
+          )}
           {salaryText && (
             <span className="badge badge-green mono-ltr">
               {t.salaryLabel}: {salaryText}

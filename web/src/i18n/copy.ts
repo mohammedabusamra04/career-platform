@@ -186,3 +186,100 @@ export function getWorkTypeLabel(workType: string, lang: UiLang): string {
   const pair = WORK_TYPE_LABEL_MAP.get(workType);
   return pair ? getLocalizedText(pair, lang) : workType;
 }
+
+const SOURCE_LABEL_MAP = new Map<string, { ar: string; en: string }>([
+  ['google_boolean', { ar: 'محرك البحث (ATS)', en: 'Direct ATS Search' }],
+  ['we_work_remotely', { ar: 'We Work Remotely', en: 'We Work Remotely' }],
+  ['weworkremotely', { ar: 'We Work Remotely', en: 'We Work Remotely' }],
+  ['remote_ok', { ar: 'RemoteOK', en: 'RemoteOK' }],
+  ['remoteok', { ar: 'RemoteOK', en: 'RemoteOK' }],
+  ['real_work_from_anywhere', { ar: 'Work From Anywhere', en: 'Work From Anywhere' }],
+  ['four_day_week', { ar: '4 Day Week', en: '4 Day Week' }],
+  ['working_nomads', { ar: 'Working Nomads', en: 'Working Nomads' }],
+  ['daily_remote', { ar: 'DailyRemote', en: 'DailyRemote' }],
+  ['remote_first_jobs', { ar: 'RemoteFirstJobs', en: 'RemoteFirstJobs' }],
+  ['remote_yeah', { ar: 'RemoteYeah', en: 'RemoteYeah' }],
+  ['bright_gaza', { ar: 'BrightGaza', en: 'BrightGaza' }],
+  ['jobmatch_palestine', { ar: 'JobMatch Palestine', en: 'JobMatch Palestine' }],
+  ['ggateway', { ar: 'GGateway', en: 'GGateway' }],
+  ['firecrawl_linkedin', { ar: 'LinkedIn', en: 'LinkedIn' }],
+  ['linkedin', { ar: 'LinkedIn', en: 'LinkedIn' }],
+  ['wuzzuf', { ar: 'Wuzzuf', en: 'Wuzzuf' }],
+  ['forasna', { ar: 'Forasna', en: 'Forasna' }],
+  ['baeed', { ar: 'بعيد (Baeed)', en: 'Baeed' }],
+  ['mostaql', { ar: 'مستقل (Mostaql)', en: 'Mostaql' }],
+  ['mostaqel', { ar: 'مستقل (Mostaql)', en: 'Mostaql' }],
+  ['bayt', { ar: 'Bayt', en: 'Bayt' }],
+  ['tanqeeb', { ar: 'Tanqeeb', en: 'Tanqeeb' }],
+  ['naukrigulf', { ar: 'Naukrigulf', en: 'Naukrigulf' }],
+  ['akhtaboot', { ar: 'Akhtaboot', en: 'Akhtaboot' }],
+  ['gulftalent', { ar: 'GulfTalent', en: 'GulfTalent' }],
+  ['for9a', { ar: 'فرصة (For9a)', en: 'For9a' }],
+  ['remotive', { ar: 'Remotive', en: 'Remotive' }],
+  ['arbeitnow', { ar: 'Arbeitnow', en: 'Arbeitnow' }],
+  ['himalayas', { ar: 'Himalayas', en: 'Himalayas' }],
+  ['jobicy', { ar: 'Jobicy', en: 'Jobicy' }],
+  ['djinni', { ar: 'Djinni', en: 'Djinni' }],
+  ['adzuna', { ar: 'Adzuna', en: 'Adzuna' }],
+  ['jooble', { ar: 'Jooble', en: 'Jooble' }],
+  ['jobgether', { ar: 'Jobgether', en: 'Jobgether' }],
+  ['greenhouse', { ar: 'Greenhouse', en: 'Greenhouse' }],
+  ['lever', { ar: 'Lever', en: 'Lever' }],
+  ['ashby', { ar: 'Ashby', en: 'Ashby' }],
+  ['workable', { ar: 'Workable', en: 'Workable' }],
+  ['teamtailor', { ar: 'Teamtailor', en: 'Teamtailor' }],
+  ['unifonic', { ar: 'Unifonic', en: 'Unifonic' }],
+  ['tabby', { ar: 'Tabby', en: 'Tabby' }],
+  ['yabnee', { ar: 'Yabnee', en: 'Yabnee' }],
+]);
+
+export function formatSourceLabel(rawSource: string, lang: UiLang): string {
+  const key = rawSource.trim().toLowerCase();
+  if (!key) {
+    return lang === 'ar' ? 'مصدر مباشر' : 'Direct Source';
+  }
+  const known = SOURCE_LABEL_MAP.get(key);
+  if (known) {
+    return getLocalizedText(known, lang);
+  }
+  return key
+    .split(/[_-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+export function formatScopeLabel(
+  rawScope: string,
+  location: string | null | undefined,
+  country: string | null | undefined,
+  lang: UiLang,
+): string | null {
+  const norm = rawScope.trim().toUpperCase();
+  const displayLoc = (location || country || '').trim();
+  const hasRemoteHint =
+    /\bremote\b/i.test(displayLoc) ||
+    displayLoc.includes('عن بعد') ||
+    displayLoc.includes('عن بُعد');
+
+  if (norm === 'WORLDWIDE') {
+    return lang === 'ar' ? 'عن بُعد (عالمي)' : 'Remote (Worldwide)';
+  }
+  if (norm === 'REGION') {
+    if (lang === 'ar') {
+      return displayLoc ? `عن بُعد إقليمياً (${displayLoc})` : 'عن بُعد إقليمياً';
+    }
+    return displayLoc ? `Regional Remote (${displayLoc})` : 'Regional Remote';
+  }
+  if (norm === 'COUNTRY') {
+    if (lang === 'ar') {
+      return displayLoc ? `محلي (${displayLoc})` : 'عمل محلي';
+    }
+    return displayLoc ? `Local (${displayLoc})` : 'Local';
+  }
+  if ((norm === 'UNKNOWN' || !norm) && hasRemoteHint) {
+    return lang === 'ar' ? 'عن بُعد (Remote)' : 'Remote';
+  }
+
+  return null;
+}
