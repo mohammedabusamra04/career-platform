@@ -13,6 +13,7 @@ import type {
 } from '../../preferences/preference.taxonomy.js';
 import { RegionPreference as RegionPrefEnum } from '../../preferences/preference.taxonomy.js';
 import { negativeExclusionMatcher } from '../classifier/negativeExclusion.matcher.js';
+import { sanitizeCompanyName } from '../sanitization/companySanitizer.js';
 import { isPaywalledOrMiddlemanUrl } from '../sanitization/urlSanitizer.js';
 import type { JobEntity } from '../repositories/job.repository.interface.js';
 import type { ExplorerJobItem, RegionQueryFilter } from './jobExplorer.types.js';
@@ -213,7 +214,7 @@ export function filterAndScoreExplorerCandidates(
     return {
       id: jobId,
       title: item.job.title || 'Untitled Role',
-      company: rawCompany || 'Company',
+      company: sanitizeCompanyName(rawCompany),
       source: jobSource,
       url: item.job.url || item.job.applicationUrl || '',
       applicationUrl: item.job.applicationUrl,
@@ -222,6 +223,9 @@ export function filterAndScoreExplorerCandidates(
       remoteScope: item.job.remoteScope,
       experienceLevel: item.job.experienceLevel,
       score: item.scoring.score,
+      ...(item.scoring.breakdown.frameworkScore !== undefined
+        ? { frameworkScore: item.scoring.breakdown.frameworkScore }
+        : {}),
       primarySpecialization: (item.job.primarySpecialization as Specialization) ?? null,
       secondarySpecialization: (item.job.secondarySpecialization as Specialization) ?? null,
       publishedAt: item.job.publishedAt ?? null,

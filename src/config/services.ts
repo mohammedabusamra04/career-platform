@@ -109,6 +109,7 @@ import { jobLinkVerifier } from '../modules/jobs/job.linkVerifier.js';
 import { PublicJobsService } from '../modules/publicWeb/publicJobs.service.js';
 import { PublicStatsService } from '../modules/publicWeb/publicStats.service.js';
 import { PublicJobReportService } from '../modules/publicWeb/publicJobReport.service.js';
+import { sanitizeCompanyName } from '../modules/jobs/sanitization/companySanitizer.js';
 export const cache = new RedisAdapter(redisClient);
 
 export const activeJobSources: JobSource[] = [
@@ -383,7 +384,7 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
       ...m.job,
       id: m.job.id,
       title: m.job.title ?? 'Untitled Role',
-      company: (m.job as { company?: string }).company ?? 'Company',
+      company: sanitizeCompanyName((m.job as { company?: string }).company),
       applicationUrl: m.job.id
         ? `${publicBaseUrl}/go/${m.job.id}?u=${encodeURIComponent(userId)}`
         : m.job.applicationUrl,
