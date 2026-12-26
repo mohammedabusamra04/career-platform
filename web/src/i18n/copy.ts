@@ -97,7 +97,7 @@ export const UI_COPY = {
     tickerTrending: 'الأكثر طلباً:',
     aboutTitle: 'عن',
     aboutSummary:
-      'منصة ذكية أُنشئت لحل التشتت اليومي بين مواقع التوظيف ومتابعة اتجاهات السوق ومهارات الذكاء الاصطناعي بمكان واحد؛ تجمع الفرص التقنية الموثقة (عن بُعد، هجين، وفي المقر) عبر 10 مسارات وتوحّد البحث بتقنياتك، مع ملخص مسائي هادئ يصلك كل مساء عبر بوت تيليجرام دون تسجيل دخول.',
+      'أنا محمد أبو سمرة، مهندس برمجيات. عملت DeployMe لأن الواحد صار يتشتت بين مواقع توظيف كثيرة، والمهارات المطلوبة في السوق بتتغير كل يوم فمش سهل تلاحق شو المطلوب فعليا. الفكرة بسيطة: مكان واحد يجمع فرص التقنية الموثوقة بكل أنماط العمل عبر 10 تخصصات، مع بحث واضح بالتقنيات وملخص يوصلك كل مساء على تيليجرام بدون تسجيل دخول.',
     contactTitle: 'للتواصل',
     contactSubtitle: 'يسعدني تواصلك لأي استفسار أو تعاون عبر:',
     contactGithub: 'جيت هاب (GitHub)',
@@ -150,7 +150,7 @@ export const UI_COPY = {
     tickerTrending: 'Trending:',
     aboutTitle: 'About',
     aboutSummary:
-      'Built to eliminate daily job-board clutter and track real market and AI skill shifts in one place, DeployMe gathers verified tech roles (remote, hybrid, and on-site) across 10 engineering tracks with unified technology search and a calm Telegram digest sent every evening — no sign-up required.',
+      "I'm Mohammed Abu Samra, a software engineer. I built DeployMe because searching across so many job boards gets scattered fast, and the skills the market asks for keep changing every day. The idea is simple: one place for verified tech roles across all work modes and 10 tracks, with clear stack search and a calm evening digest on Telegram, no login required.",
     contactTitle: 'Contact',
     contactSubtitle: 'Feel free to reach out for questions or collaboration:',
     contactGithub: 'GitHub',
