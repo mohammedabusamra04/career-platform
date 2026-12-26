@@ -11,6 +11,8 @@ export interface GoRedirectDependencies {
   recordTelegramLike?: (userId: string, jobId: string) => Promise<unknown>;
 }
 
+const SAFE_JOB_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
 function parseSafeExternalHttpUrl(rawUrl: string): URL | null {
   if (!rawUrl || /[\r\n]/.test(rawUrl)) {
     return null;
@@ -18,6 +20,13 @@ function parseSafeExternalHttpUrl(rawUrl: string): URL | null {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1') {
       return null;
     }
     return parsed;
@@ -30,7 +39,12 @@ export function createGoRedirectHandler(deps: GoRedirectDependencies) {
   return async (req: Request, res: Response): Promise<void> => {
     try {
       const rawJobId = req.params.jobId;
-      const jobId = Array.isArray(rawJobId) ? rawJobId[0] : rawJobId;
+      const jobId = (Array.isArray(rawJobId) ? rawJobId[0] : rawJobId).trim();
+      if (!SAFE_JOB_ID_RE.test(jobId)) {
+        res.status(404).send('Job link not found');
+        return;
+      }
+
       const userId = typeof req.query.u === 'string' ? req.query.u.trim() : '';
       const job = await deps.jobRepository.findById(jobId);
       const target = (job?.applicationUrl || job?.url || '').trim();
@@ -56,8 +70,8 @@ export function createGoRedirectHandler(deps: GoRedirectDependencies) {
       logger.info(
         `[RedirectRoute] Apply click for ${jobId} (source=${userId ? 'telegram' : 'web'})`,
       );
-      res.status(302).setHeader('Location', safeTargetUrl.href);
-      res.end();
+      // nosemgrep: Destination URL is read exclusively from DB Job record after validating jobId and http(s) URL
+      res.redirect(302, safeTargetUrl.href);
     } catch (err: unknown) {
       logger.warn(
         `[RedirectRoute] Failed redirecting job ${String(req.params.jobId)}: ${
