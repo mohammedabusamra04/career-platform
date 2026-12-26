@@ -1,4 +1,4 @@
-import { Moon, Sun, Languages, Send } from 'lucide-react';
+import { Moon, Sun, Send } from 'lucide-react';
 import { getUiCopy, type UiLang } from '../i18n/copy.js';
 
 interface HeaderProps {
@@ -8,6 +8,45 @@ interface HeaderProps {
   onToggleLang: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+}
+
+function DeployMeMark() {
+  return (
+    <svg
+      width="34"
+      height="34"
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className="brand-logo-svg"
+    >
+      <circle cx="32" cy="32" r="28" stroke="#30B0F5" strokeWidth="3.2" />
+      <rect x="17" y="21" width="26" height="22" rx="4" stroke="#30B0F5" strokeWidth="2.6" />
+      <circle cx="21.5" cy="25" r="1.4" fill="#30B0F5" />
+      <circle cx="25.5" cy="25" r="1.4" fill="#30B0F5" />
+      <path d="M17 28.5H36" stroke="#30B0F5" strokeWidth="2.2" strokeLinecap="round" />
+      <path
+        d="M21 34L25 37.5L21 41"
+        stroke="#22C55E"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M27 41H32" stroke="#22C55E" strokeWidth="2.8" strokeLinecap="round" />
+      <path
+        d="M30 37L43 24M43 24H35.5M43 24V31.5"
+        stroke="#22C55E"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M47 14L48.5 18.5L53 20L48.5 21.5L47 26L45.5 21.5L41 20L45.5 18.5L47 14Z"
+        fill="#22C55E"
+      />
+    </svg>
+  );
 }
 
 export function Header({
@@ -31,10 +70,11 @@ export function Header({
             onNavigate('/');
           }}
         >
-          <span className="brand-badge">
-            <img src="/deployme-logo.jpg" alt="DeployMe" className="brand-logo-img" />
+          <DeployMeMark />
+          <span className="brand-wordmark" dir="ltr">
+            <span className="brand-deploy">Deploy</span>
+            <span className="brand-me">Me</span>
           </span>
-          <span>{t.brand}</span>
         </a>
 
         <nav className="header-nav" aria-label="Main navigation">
@@ -58,25 +98,25 @@ export function Header({
           >
             {t.navAbout}
           </a>
+        </nav>
 
+        <div className="header-actions">
           <button
             type="button"
-            className="icon-btn"
+            className="pill-icon-btn"
             onClick={onToggleLang}
             aria-label="Toggle language"
           >
-            <Languages size={15} />
             <span>{lang === 'ar' ? 'EN' : 'عربي'}</span>
           </button>
 
           <button
             type="button"
-            className="icon-btn"
+            className="circle-icon-btn"
             onClick={onToggleTheme}
             aria-label="Toggle theme"
           >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>
 
           <a
@@ -88,7 +128,7 @@ export function Header({
             <Send size={14} />
             <span>{t.botCta}</span>
           </a>
-        </nav>
+        </div>
       </div>
     </header>
   );

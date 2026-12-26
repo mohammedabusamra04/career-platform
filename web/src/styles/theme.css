@@ -88,12 +88,11 @@ select {
 }
 
 .header-inner {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   min-height: 64px;
-  flex-wrap: wrap;
   padding: 8px 0;
 }
 
@@ -101,54 +100,66 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  justify-self: start;
   font-weight: 700;
-  font-size: 1.125rem;
+  font-size: 1.2rem;
 }
 
-.brand-badge {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: var(--brand-navy);
-  border: 1px solid color-mix(in srgb, var(--brand-sky) 35%, transparent);
-  overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.brand-logo-svg {
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
+  display: block;
 }
 
-.brand-logo-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scale(1.38);
-  transform-origin: 50% 38%;
-  display: block;
+.brand-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.brand-deploy {
+  color: var(--brand-sky);
+}
+
+.brand-me {
+  color: var(--brand-green);
 }
 
 .header-nav {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
 }
 
 .nav-link {
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  font-weight: 500;
+  padding: 8px 4px;
+  font-size: 0.94rem;
+  font-weight: 600;
   color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.nav-link:hover,
-.nav-link.active {
-  background: var(--bg-subtle);
+.nav-link:hover {
   color: var(--text-primary);
+}
+
+.nav-link.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--brand-sky);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: 8px;
 }
 
 .icon-btn {
@@ -169,21 +180,76 @@ select {
   border-color: var(--brand-sky);
 }
 
+.pill-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: border-color 0.15s ease;
+}
+
+.pill-icon-btn:hover,
+.circle-icon-btn:hover {
+  border-color: var(--brand-sky);
+}
+
+.circle-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
 .bot-cta-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: 8px;
+  gap: 7px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
   background: var(--brand-sky);
-  color: var(--brand-navy);
+  color: #ffffff;
   font-weight: 700;
   font-size: 0.85rem;
+  white-space: nowrap;
   transition: filter 0.15s ease;
 }
 
 .bot-cta-btn:hover {
   filter: brightness(1.06);
+}
+
+@media (max-width: 720px) {
+  .header-inner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .header-nav {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    padding-top: 2px;
+  }
 }
 
 /* Live Stats Ticker (34px-38px) */
@@ -209,15 +275,14 @@ select {
 .stats-ticker-group {
   display: inline-flex;
   align-items: center;
-  gap: 18px;
-  padding-inline: 9px;
+  gap: 28px;
+  padding-inline: 14px;
   flex-shrink: 0;
 }
 
-.ticker-sep {
-  color: var(--border-subtle);
-  opacity: 0.9;
-  user-select: none;
+.ticker-highlight {
+  color: var(--brand-sky);
+  font-weight: 600;
 }
 
 .stats-ticker-wrap:hover .stats-ticker-track {

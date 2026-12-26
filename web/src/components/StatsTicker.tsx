@@ -24,17 +24,13 @@ export function StatsTicker({ stats, lang }: StatsTickerProps) {
         <strong className="mono-ltr">{stats.totalActive}</strong>
         <span>{t.tickerActive}</span>
       </span>
-      <span className="ticker-sep" aria-hidden="true">
-        |
-      </span>
       <span className="ticker-pill">
+        <span className="ticker-dot" />
         <strong className="mono-ltr">+{stats.added24h}</strong>
         <span>{t.ticker24h}</span>
       </span>
-      <span className="ticker-sep" aria-hidden="true">
-        |
-      </span>
       <span className="ticker-pill">
+        <span className="ticker-dot" />
         <span>{t.tickerRemote}:</span>
         <strong className="mono-ltr">{stats.byWorkMode.remote}</strong>
         <span>·</span>
@@ -45,19 +41,12 @@ export function StatsTicker({ stats, lang }: StatsTickerProps) {
         <strong className="mono-ltr">{stats.byWorkMode.onsite}</strong>
       </span>
       {topStackNames && (
-        <>
-          <span className="ticker-sep" aria-hidden="true">
-            |
-          </span>
-          <span className="ticker-pill">
-            <span>{t.tickerTrending}</span>
-            <strong className="mono-ltr">{topStackNames}</strong>
-          </span>
-        </>
+        <span className="ticker-pill">
+          <span className="ticker-dot" />
+          <span>{t.tickerTrending}</span>
+          <strong className="mono-ltr ticker-highlight">{topStackNames}</strong>
+        </span>
       )}
-      <span className="ticker-sep" aria-hidden="true">
-        |
-      </span>
     </div>
   );
 

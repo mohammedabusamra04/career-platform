@@ -57,7 +57,7 @@ export const UI_COPY = {
     brand: 'DeployMe',
     navJobs: 'الوظائف',
     navAbout: 'عن DeployMe',
-    botCta: 'اشترك بالملخص المسائي',
+    botCta: 'بوت تيليجرام',
     headline: 'كل فرص التقنية، بمكان واحد',
     subtitle:
       'تصفح فرص العمل عن بُعد والهجين وفي المقر عبر 10 تخصصات تقنية محدثة باستمرار، أو استلم ملخصك المفلتر كل مساء عبر Telegram.',
@@ -111,7 +111,7 @@ export const UI_COPY = {
     brand: 'DeployMe',
     navJobs: 'Jobs',
     navAbout: 'About',
-    botCta: 'Evening Digest Bot',
+    botCta: 'Telegram Bot',
     headline: 'Every tech opportunity, in one place',
     subtitle:
       'Browse remote, hybrid, and on-site tech roles across 10 engineering tracks, or receive your filtered evening digest on Telegram.',
