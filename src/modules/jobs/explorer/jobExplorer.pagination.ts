@@ -60,6 +60,8 @@ export function sortAndPaginateExplorerJobs(
     sorted.sort((a, b) => {
       const scoreDiff = (b.score ?? 0) - (a.score ?? 0);
       if (scoreDiff !== 0) return scoreDiff;
+      const fwDiff = (b.frameworkScore ?? 0) - (a.frameworkScore ?? 0);
+      if (fwDiff !== 0) return fwDiff;
       const timeA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
       const timeB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
       if (timeB !== timeA) return timeB - timeA;

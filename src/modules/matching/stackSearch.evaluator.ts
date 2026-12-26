@@ -71,14 +71,19 @@ export function containsBoundedToken(haystack: string, needle: string): boolean 
 export function countBoundedTokenMatches(rawText: string, tokens: readonly string[]): number {
   if (!rawText) return 0;
   const normText = normalizeArabicText(rawText.toLowerCase());
-  let total = 0;
+  const matchedSpans: Array<[number, number]> = [];
+  let goMatched = false;
 
-  for (const token of tokens) {
-    const normToken = normalizeArabicText(token.trim().toLowerCase());
-    if (!normToken) continue;
+  const sortedTokens = [...tokens]
+    .map((t) => normalizeArabicText(t.trim().toLowerCase()))
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
 
+  for (const normToken of sortedTokens) {
     if (normToken === 'go') {
-      total += matchesGoToken(rawText) ? 1 : 0;
+      if (!goMatched && matchesGoToken(rawText)) {
+        goMatched = true;
+      }
       continue;
     }
 
@@ -87,14 +92,16 @@ export function countBoundedTokenMatches(rawText: string, tokens: readonly strin
     while (start <= normText.length - searchTarget.length) {
       const idx = normText.indexOf(searchTarget, start);
       if (idx === -1) break;
-      if (isTokenBoundaryValid(normText, idx, searchTarget)) {
-        total += 1;
+      const end = idx + searchTarget.length;
+      const overlaps = matchedSpans.some(([s, e]) => idx < e && end > s);
+      if (!overlaps && isTokenBoundaryValid(normText, idx, searchTarget)) {
+        matchedSpans.push([idx, end]);
       }
-      start = idx + searchTarget.length;
+      start = end;
     }
   }
 
-  return total;
+  return matchedSpans.length + (goMatched ? 1 : 0);
 }
 
 function matchesGoToken(rawText: string): boolean {
