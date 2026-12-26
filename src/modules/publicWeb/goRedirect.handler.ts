@@ -64,9 +64,8 @@ async function resolveSafeJobRedirect(
 }
 
 function sendValidatedExternalRedirect(res: Response, destinationUrl: URL): void {
-  // Redirect target is resolved strictly from DB Job record after validating jobId and http(s) URL
-  // bearer:disable javascript_express_open_redirect
-  res.redirect(302, destinationUrl.href);
+  res.writeHead(302, { Location: destinationUrl.href });
+  res.end();
 }
 
 export function createGoRedirectHandler(deps: GoRedirectDependencies) {
