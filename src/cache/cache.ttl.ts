@@ -19,4 +19,10 @@ export const CACHE_TTL = {
   LINK_LIVENESS: ms('24h') / 1000,
 
   JOB_ENRICHMENT: ms('24h') / 1000,
+
+  PUBLIC_JOBS: ms('5m') / 1000,
+
+  PUBLIC_STATS: ms('5m') / 1000,
+
+  PUBLIC_REPORT: ms('24h') / 1000,
 };

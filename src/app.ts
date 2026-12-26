@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import express from 'express';
 import { errorHandler } from './shared/middleware/error.middleware.js';
 import { responseFormatter } from './shared/middleware/response.middleware.js';
@@ -5,6 +7,8 @@ import { requirePipelineAuth } from './shared/middleware/auth.middleware.js';
 import jobPipelineRouter from './modules/jobs/job.pipeline.route.js';
 import jobCollectionRouter from './modules/jobs/job.collection.route.js';
 import jobIngestRouter from './modules/jobs/job.ingest.route.js';
+import { createPublicWebRouter } from './modules/publicWeb/publicWeb.route.js';
+import { createGoRedirectHandler } from './modules/publicWeb/goRedirect.handler.js';
 import env from './config/env.js';
 import redisClient from './config/redis.js';
 import logger from './shared/utils/logger.js';
@@ -12,10 +16,28 @@ import * as services from './config/services.js';
 import { getLastPruningStats } from './shared/database/pruning.service.js';
 import { getAiClassificationStats } from './modules/jobs/classifier/geminiAmbiguity.resolver.js';
 const app = express();
+const webDistDir = path.resolve(process.cwd(), 'dist', 'web');
+let publicWebRouter: ReturnType<typeof createPublicWebRouter> | null = null;
 
+app.set('trust proxy', true);
 app.use(express.json());
 
 app.use(responseFormatter);
+
+if (fs.existsSync(webDistDir)) {
+  app.use(express.static(webDistDir, { index: false }));
+}
+
+app.use('/api/public', (req, res, next) => {
+  if (!publicWebRouter) {
+    publicWebRouter = createPublicWebRouter({
+      publicJobsService: services.publicJobsService,
+      publicStatsService: services.publicStatsService,
+      publicJobReportService: services.publicJobReportService,
+    });
+  }
+  return publicWebRouter(req, res, next);
+});
 
 app.use('/jobs/pipeline', jobPipelineRouter);
 app.use('/internal/pipeline', jobPipelineRouter);
@@ -36,7 +58,12 @@ app.post('/internal/digest/run', requirePipelineAuth, async (_req, res, next) =>
   }
 });
 
-app.get('/', (_req, res) => {
+app.get(['/', '/about'], (_req, res) => {
+  const indexPath = path.join(webDistDir, 'index.html');
+  if (fs.existsSync(indexPath)) {
+    res.sendFile(indexPath);
+    return;
+  }
   res.success({
     message: 'AI Career Platform API is running',
   });
@@ -344,27 +371,14 @@ export async function getHealthTelemetry(): Promise<Record<string, unknown>> {
     aiClassification,
   };
 }
-app.get('/go/:jobId', async (req, res) => {
-  try {
-    const { jobId } = req.params;
-    const userId = typeof req.query.u === 'string' ? req.query.u.trim() : '';
-    const job = await services.prismaJobRepository.findById(jobId);
-    const target = (job?.applicationUrl || job?.url || '').trim();
-    if (!target || !/^https?:\/\//i.test(target)) {
-      res.status(404).send('Job link not found');
-      return;
-    }
-    if (userId) {
-      void services.sentJobRepository.recordFeedback(userId, jobId, 'LIKE').catch(() => {});
-    }
-    res.redirect(302, target);
-  } catch (err: unknown) {
-    logger.warn(
-      `[RedirectRoute] Failed redirecting job ${req.params.jobId}: ${err instanceof Error ? err.message : String(err)}`,
-    );
-    res.status(500).send('Unable to open job link');
-  }
-});
+app.get('/go/:jobId', (req, res) =>
+  createGoRedirectHandler({
+    jobRepository: services.prismaJobRepository,
+    cache: services.cache,
+    recordTelegramLike: (userId, jobId) =>
+      services.sentJobRepository.recordFeedback(userId, jobId, 'LIKE'),
+  })(req, res),
+);
 
 app.get('/health', (_req, res) => {
   res.success({

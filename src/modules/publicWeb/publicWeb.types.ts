@@ -1,0 +1,96 @@
+import { z } from 'zod';
+import { MarketScope, Specialization, WorkType } from '../../shared/types/domain.types.js';
+
+export const PUBLIC_WINDOWS = ['24h', '3d', '7d'] as const;
+export type PublicTimeWindow = (typeof PUBLIC_WINDOWS)[number];
+
+const PUBLIC_EXPERIENCES = ['INTERN', 'JUNIOR', 'MID', 'SENIOR', 'ALL'] as const;
+const PUBLIC_WORK_TYPES = [
+  WorkType.FULL_TIME,
+  WorkType.PART_TIME,
+  WorkType.CONTRACT,
+  WorkType.INTERNSHIP,
+] as const;
+
+export const publicJobsQuerySchema = z.object({
+  q: z.string().trim().max(120).optional().default(''),
+  specialization: z.string().trim().optional().default(''),
+  marketScope: z.string().trim().optional().default(''),
+  country: z.string().trim().max(64).optional().default(''),
+  experience: z.string().trim().optional().default('ALL'),
+  workType: z.string().trim().optional().default(''),
+  window: z.enum(PUBLIC_WINDOWS).optional().default('7d'),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).optional().default(12),
+});
+
+export type PublicJobsQueryInput = z.input<typeof publicJobsQuerySchema>;
+export type ParsedPublicJobsQuery = z.infer<typeof publicJobsQuerySchema>;
+
+export const APPROVED_PUBLIC_SPECS = new Set<string>(Object.values(Specialization));
+export const APPROVED_PUBLIC_MARKETS = new Set<string>(Object.values(MarketScope));
+export const APPROVED_PUBLIC_EXPERIENCES = new Set<string>(PUBLIC_EXPERIENCES);
+export const APPROVED_PUBLIC_WORK_TYPES = new Set<string>(PUBLIC_WORK_TYPES);
+
+export interface PublicJobDto {
+  id: string;
+  title: string;
+  company: string;
+  source: string;
+  location: string | null;
+  country: string | null;
+  remoteScope: string;
+  primarySpecialization: Specialization;
+  secondarySpecialization: Specialization | null;
+  experienceLevel: string;
+  workType: string;
+  description: string;
+  skills: string[];
+  salaryMin: number | null;
+  salaryMax: number | null;
+  currency: string | null;
+  publishedAt: string;
+  applyPath: string;
+}
+
+export interface PublicJobsResponse {
+  jobs: PublicJobDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  window: PublicTimeWindow;
+  canonicalQuery: string;
+}
+
+export interface TrendingStackStat {
+  id: string;
+  slug: string;
+  labelEn: string;
+  labelAr: string;
+  count: number;
+}
+
+export interface PublicStatsResponse {
+  totalActive: number;
+  added24h: number;
+  added7d: number;
+  byWorkMode: {
+    remote: number;
+    hybrid: number;
+    onsite: number;
+  };
+  trendingStacks: TrendingStackStat[];
+  generatedAt: string;
+}
+
+export interface ReportBrokenLinkResponse {
+  accepted: boolean;
+  duplicate: boolean;
+  reportCount: number;
+  verifiedExpired: boolean;
+}
+
+export const reportBrokenLinkBodySchema = z.object({
+  reason: z.string().trim().max(300).optional(),
+});

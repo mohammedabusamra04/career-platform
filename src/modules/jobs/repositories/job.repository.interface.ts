@@ -135,6 +135,23 @@ export interface AnalysisQueueMetrics {
   failed: number;
 }
 
+export interface PublicJobsRepoQuery {
+  since: Date;
+  specializations?: Specialization[];
+  workType?: WorkType;
+  limit?: number;
+}
+
+export interface PublicStatsCandidateRow {
+  workType: WorkType;
+  remoteScope: RemoteScope;
+  primarySpecialization: Specialization;
+  title: string;
+  skills: string[];
+  publishedAt: Date;
+  scrapedAt: Date;
+}
+
 export interface IJobRepository {
   upsertJob(jobData: NormalizedJobInput): Promise<JobEntity>;
   upsertJobWithResult(jobData: NormalizedJobInput): Promise<UpsertResult>;
@@ -165,6 +182,8 @@ export interface IJobRepository {
     limit?: number,
     options?: { includeFrameworkFields?: boolean },
   ): Promise<JobEntity[]>;
+  findPublicJobsCandidates?(query: PublicJobsRepoQuery): Promise<JobEntity[]>;
+  findPublicStatsCandidates?(since: Date): Promise<PublicStatsCandidateRow[]>;
   existsAny?(): Promise<boolean>;
   expireStaleJobs(retentionDays?: number, now?: Date): Promise<number>;
   markJobAsClosed(idOrDeduplicationKey: string): Promise<JobEntity>;

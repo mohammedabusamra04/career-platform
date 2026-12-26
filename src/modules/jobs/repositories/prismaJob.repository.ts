@@ -13,6 +13,8 @@ import type {
   NormalizedJobInput,
   JobFilter,
   ExplorerJobQuery,
+  PublicJobsRepoQuery,
+  PublicStatsCandidateRow,
   UpsertResult,
   ExistingDeduplicationMatch,
   JobEnrichmentCompletionInput,
@@ -417,6 +419,53 @@ export class PrismaJobRepository implements IJobRepository {
     });
 
     return records.map((row) => this.mapProjectedRowToEntity(row));
+  }
+
+  public async findPublicJobsCandidates(query: PublicJobsRepoQuery): Promise<JobEntity[]> {
+    const records = await this.db.job.findMany({
+      where: {
+        status: 'ACTIVE',
+        analysisStatus: 'READY',
+        OR: [{ publishedAt: { gte: query.since } }, { scrapedAt: { gte: query.since } }],
+        ...(query.specializations && query.specializations.length > 0
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { primarySpecialization: { in: query.specializations } },
+                    { secondarySpecialization: { in: query.specializations } },
+                  ],
+                },
+              ],
+            }
+          : {}),
+        ...(query.workType ? { workType: query.workType } : {}),
+      },
+      orderBy: [{ publishedAt: 'desc' }, { scrapedAt: 'desc' }, { id: 'desc' }],
+      take: query.limit ?? 500,
+    });
+
+    return records.map((r) => this.mapToEntity(r));
+  }
+
+  public async findPublicStatsCandidates(since: Date): Promise<PublicStatsCandidateRow[]> {
+    return this.db.job.findMany({
+      where: {
+        status: 'ACTIVE',
+        analysisStatus: 'READY',
+        OR: [{ publishedAt: { gte: since } }, { scrapedAt: { gte: since } }],
+      },
+      select: {
+        workType: true,
+        remoteScope: true,
+        primarySpecialization: true,
+        title: true,
+        skills: true,
+        publishedAt: true,
+        scrapedAt: true,
+      },
+      take: 2500,
+    });
   }
 
   public async expireStaleJobs(
