@@ -20,6 +20,18 @@ export class GeminiFallbackStage implements IClassificationStage {
         skills: context.skills,
       });
 
+      if (resolution && resolution.isTechnical === false) {
+        return {
+          handled: true,
+          primarySpecialization: null,
+          secondarySpecialization: null,
+          confidence: resolution.confidence ?? 0.9,
+          classificationMethod: 'AI_FALLBACK',
+          isExcluded: true,
+          exclusionReason: resolution.reasoning || 'Gemini binary check: non-technical role',
+        };
+      }
+
       if (resolution && resolution.specialization) {
         return {
           handled: true,

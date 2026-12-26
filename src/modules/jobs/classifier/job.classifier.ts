@@ -40,6 +40,7 @@ import {
 } from './stages/contextualDescriptionStage.js';
 import { GeminiFallbackStage, geminiFallbackStage } from './stages/geminiFallbackStage.js';
 import { TAXONOMY_TOKEN_MAP, SPECIALIZATION_TAXONOMY_RULES } from './specializationTaxonomy.js';
+import { hasExplicitTechTitleSignal, isGrayZoneTitle } from './classificationTaxonomy.config.js';
 import logger from '../../../shared/utils/logger.js';
 
 export {
@@ -201,8 +202,8 @@ export class DeterministicJobClassifier {
         confidence = titleResult.confidence;
         classificationMethod = titleResult.classificationMethod;
         matchedTokens = titleResult.matchedTokens;
-      } else {
-        // Stage 3: Contextual Description with Anti-Signal protection
+      } else if (hasExplicitTechTitleSignal(cleanTitle)) {
+        // Stage 3: Contextual Description with Anti-Signal protection (only when title has explicit tech signal)
         const descResult = this.descriptionStage.execute(context);
         if (descResult && descResult.primarySpecialization) {
           primarySpecialization = descResult.primarySpecialization;
@@ -210,6 +211,22 @@ export class DeterministicJobClassifier {
           confidence = descResult.confidence;
           classificationMethod = descResult.classificationMethod;
         }
+      } else if (!isGrayZoneTitle(cleanTitle)) {
+        const remoteResult = this.resolveRemoteScope(job);
+        return {
+          primarySpecialization: null,
+          secondarySpecialization: null,
+          remoteScope: remoteResult.scope,
+          country: remoteResult.country ?? job.country ?? null,
+          remoteScopeEvidence: remoteResult.evidence,
+          remoteConfidence: remoteResult.confidence,
+          experienceLevel: this.resolveExperienceLevel(job),
+          workType: this.resolveWorkType(job),
+          confidence: 0,
+          classificationMethod: 'DEFAULT',
+          isExcluded: true,
+          exclusionReason: 'Default-Deny: missing explicit tech signal in title',
+        };
       }
     }
 
@@ -350,6 +367,18 @@ export class DeterministicJobClassifier {
           skills: job.skills,
           normalizedTitle: this.titleStage.normalizeTitleForTokens(job.title || ''),
         });
+
+        if (stageResult && stageResult.isExcluded) {
+          return {
+            ...result,
+            primarySpecialization: null,
+            secondarySpecialization: null,
+            confidence: stageResult.confidence,
+            classificationMethod: 'AI_FALLBACK',
+            isExcluded: true,
+            exclusionReason: stageResult.exclusionReason,
+          };
+        }
 
         if (stageResult && stageResult.primarySpecialization) {
           result = {
