@@ -3,6 +3,10 @@ import {
   RegionPreference,
   normalizeTargetCountry,
 } from '../preferences/preference.taxonomy.js';
+import {
+  extractCountryCodesFromText,
+  hasNonMenaRegion,
+} from '../preferences/geoTaxonomy.config.js';
 
 export interface MarketFilterableJob {
   title?: string;
@@ -31,8 +35,8 @@ const REMOTE_SOURCES = new Set<string>([
 const ONSITE_TOKEN_REGEX =
   /\b(?:on[-\s]?site|in[-\s]?office|in[-\s]?person)\b|(?:حضوري|في\s+المقر|بالمقر|داخل\s+الشركة)/i;
 const REMOTE_TOKEN_REGEX = /\b(?:remote|telecommute|work\s+from\s+home|wfh|anywhere)\b|عن\s*بعد/i;
-const NON_MENA_REGION_REGEX =
-  /\b(?:europe|european union|eu|north america|latin america|latam|apac|asia-pacific|nordics?|benelux)\b|(?:أوروبا|اوروبا|أمريكا\s+الشمالية)/i;
+const WORLDWIDE_EXPLICIT_REGEX =
+  /\b(?:worldwide|work\s+from\s+anywhere|anywhere\s+in\s+the\s+world|global\s+remote)\b/i;
 const ALLOWED_GLOBAL_REGION_REGEX = /\b(?:emea|mena|middle east|gcc|arab world|gulf)\b/i;
 
 /**
@@ -75,6 +79,10 @@ function resolveJobCountryCode(job: MarketFilterableJob): string | null {
     return normalizeTargetCountry(job.country) ?? job.country.trim().toUpperCase();
   }
   if (job.location && job.location.trim()) {
+    const codes = extractCountryCodesFromText(job.location);
+    if (codes.length > 0) {
+      return codes[0];
+    }
     return normalizeTargetCountry(job.location);
   }
   return null;
@@ -90,8 +98,17 @@ function matchesGlobalRemoteMarket(
 
   const scope = (job.remoteScope || 'UNKNOWN').trim().toUpperCase();
   const locText = `${job.title ?? ''} ${job.location ?? ''}`;
+  const jobCountry = resolveJobCountryCode(job);
+  const hasExplicitWorldwide = WORLDWIDE_EXPLICIT_REGEX.test(locText);
 
   if (scope === 'WORLDWIDE') {
+    if (
+      !hasExplicitWorldwide &&
+      (hasNonMenaRegion(job.location) ||
+        (jobCountry && !arabCountryCodes.has(jobCountry) && Boolean(job.location)))
+    ) {
+      return false;
+    }
     return true;
   }
 
@@ -100,17 +117,19 @@ function matchesGlobalRemoteMarket(
   }
 
   if (scope === 'REGION') {
-    if (NON_MENA_REGION_REGEX.test(locText)) {
+    if (hasNonMenaRegion(locText)) {
+      return false;
+    }
+    if (jobCountry && !arabCountryCodes.has(jobCountry)) {
       return false;
     }
     return ALLOWED_GLOBAL_REGION_REGEX.test(locText);
   }
 
-  if (NON_MENA_REGION_REGEX.test(locText)) {
+  if (hasNonMenaRegion(locText)) {
     return false;
   }
 
-  const jobCountry = resolveJobCountryCode(job);
   if (jobCountry && !arabCountryCodes.has(jobCountry)) {
     return false;
   }

@@ -4,6 +4,26 @@ import {
   getFrameworkOption,
   normalizeFrameworkAlias,
 } from '../preferences/framework.taxonomy.js';
+import { normalizeArabicText } from '../preferences/stackAlias.config.js';
+import {
+  countBoundedTokenMatches,
+  evaluateStackSearchMatch,
+  matchesBoundedTokenInText,
+  rankJobsByStackSearch,
+  type RankedStackSearchItem,
+  type SearchableStackJob,
+  type StackFieldStrength,
+  type StackSearchMatchResult,
+} from './stackSearch.evaluator.js';
+
+export {
+  evaluateStackSearchMatch,
+  rankJobsByStackSearch,
+  type RankedStackSearchItem,
+  type SearchableStackJob,
+  type StackFieldStrength,
+  type StackSearchMatchResult,
+};
 
 export interface FrameworkFilterableJob {
   title?: string | null;
@@ -39,79 +59,78 @@ const STRENGTH_RANK = new Map<FrameworkMatchStrength, number>([
   ['TITLE', 3],
 ]);
 
-function normalizeArabicText(value: string): string {
-  return value
-    .replace(/[\u064B-\u065F\u0670]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي');
-}
+const STRICT_SECTION_HEADERS = [
+  'requirements',
+  'requirement',
+  'qualifications',
+  'qualification',
+  'technology stack',
+  'tech stack',
+  'stack',
+  'skills',
+  'must have',
+  'required skills',
+  'what you bring',
+  'المتطلبات',
+  'المهارات المطلوبة',
+  'المهارات',
+  'التقنيات',
+] as const;
 
-function isBoundaryWordChar(ch: string): boolean {
-  if (!ch) return false;
-  const code = ch.charCodeAt(0);
-  const isDigit = code >= 48 && code <= 57;
-  const isUpper = code >= 65 && code <= 90;
-  const isLower = code >= 97 && code <= 122;
-  return isDigit || isUpper || isLower || ch === '_';
-}
-
-function containsBoundedToken(haystack: string, needle: string): boolean {
-  let start = 0;
-  while (start <= haystack.length - needle.length) {
-    const idx = haystack.indexOf(needle, start);
-    if (idx === -1) {
+function isStrictSectionHeader(line: string): boolean {
+  const normalized = line.toLowerCase().replace(/\s+/g, ' ').trim();
+  return STRICT_SECTION_HEADERS.some((header) => {
+    if (!normalized.startsWith(header)) {
       return false;
     }
-    const prev = idx > 0 ? haystack.charAt(idx - 1) : '';
-    const next = idx + needle.length < haystack.length ? haystack.charAt(idx + needle.length) : '';
-    if (!isBoundaryWordChar(prev) && !isBoundaryWordChar(next)) {
-      return true;
+    const nextChar = normalized.charAt(header.length);
+    return (
+      !nextChar || nextChar === ':' || nextChar === '：' || nextChar === '-' || nextChar === ' '
+    );
+  });
+}
+
+function extractRequirementsAndStackText(description: string): string {
+  const lines = description.split(/\r?\n/);
+  const captured: string[] = [];
+  let inSection = false;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      inSection = false;
+      continue;
     }
-    start = idx + 1;
+
+    if (isStrictSectionHeader(line)) {
+      inSection = true;
+      captured.push(line);
+      continue;
+    }
+
+    if (inSection) {
+      if (line.endsWith(':') && line.length <= 32 && !isStrictSectionHeader(line)) {
+        inSection = false;
+        continue;
+      }
+      captured.push(line);
+    }
   }
-  return false;
+
+  return captured.join('\n');
 }
 
-function matchesGoToken(rawText: string): boolean {
-  const lower = rawText.toLowerCase();
-  if (containsBoundedToken(lower, 'golang')) {
-    return true;
-  }
-  const goRoles = [
-    'go developer',
-    'go engineer',
-    'go backend',
-    'go programmer',
-    'go lang',
-    'go microservices',
-  ];
-  if (goRoles.some((role) => containsBoundedToken(lower, role))) {
-    return true;
-  }
-  return containsBoundedToken(rawText, 'Go');
-}
-
-function matchesTokenInText(rawText: string, token: string): boolean {
-  if (!rawText) {
+function hasStrictDescriptionEvidence(description: string, tokens: readonly string[]): boolean {
+  if (!description.trim()) {
     return false;
   }
 
-  const normToken = normalizeArabicText(token.trim().toLowerCase());
-  if (!normToken) {
-    return false;
+  const sectionText = extractRequirementsAndStackText(description);
+  if (sectionText && tokens.some((tok) => matchesBoundedTokenInText(sectionText, tok))) {
+    return true;
   }
 
-  if (normToken === 'go') {
-    return matchesGoToken(rawText);
-  }
-
-  if (normToken === 'xd') {
-    return containsBoundedToken(rawText.toLowerCase(), 'adobe xd');
-  }
-
-  const normText = normalizeArabicText(rawText.toLowerCase());
-  return containsBoundedToken(normText, normToken);
+  return countBoundedTokenMatches(description, tokens) >= 2;
 }
 
 function matchesFrameworkInSkills(
@@ -133,7 +152,7 @@ function matchesFrameworkInSkills(
     if (normSkill === 'go' && frameworkId === 'GO') {
       return true;
     }
-    if (tokens.some((tok) => matchesTokenInText(rawSkill, tok))) {
+    if (tokens.some((tok) => matchesBoundedTokenInText(rawSkill, tok))) {
       return true;
     }
   }
@@ -171,7 +190,7 @@ function hasCompetingFrameworkInTitle(
     if (userSpecs.size > 0 && !userSpecs.has(opt.specialization)) {
       continue;
     }
-    if (opt.matchTokens.some((tok) => matchesTokenInText(title, tok))) {
+    if (opt.matchTokens.some((tok) => matchesBoundedTokenInText(title, tok))) {
       return true;
     }
   }
@@ -181,7 +200,7 @@ function hasCompetingFrameworkInTitle(
 
 /**
  * Pure evaluator matching user-selected frameworks (OR semantics) against
- * job.title, job.skills, and job.description.
+ * job.title, job.skills, and job.description, with tightened STRICT description evidence.
  */
 export function evaluateFrameworkMatch(
   job: FrameworkFilterableJob,
@@ -214,6 +233,9 @@ export function evaluateFrameworkMatch(
     };
   }
 
+  const isStrict =
+    (preferences.frameworkFilterMode || FrameworkFilterMode.BOOST).trim().toUpperCase() ===
+    FrameworkFilterMode.STRICT;
   const title = job.title ?? '';
   const description = job.description ?? '';
   const matchedFrameworks: string[] = [];
@@ -224,13 +246,16 @@ export function evaluateFrameworkMatch(
     const tokens = getTokensForFramework(fwId);
     let fwStrength: FrameworkMatchStrength = 'NONE';
 
-    if (tokens.some((tok) => matchesTokenInText(title, tok))) {
+    if (tokens.some((tok) => matchesBoundedTokenInText(title, tok))) {
       fwStrength = 'TITLE';
     } else if (matchesFrameworkInSkills(job.skills, fwId, tokens)) {
       fwStrength = 'SKILLS';
-    } else if (tokens.some((tok) => matchesTokenInText(description, tok))) {
+    } else if (tokens.some((tok) => matchesBoundedTokenInText(description, tok))) {
       titleLockedElsewhere ??= hasCompetingFrameworkInTitle(title, canonicalUserFrameworks);
-      if (!titleLockedElsewhere) {
+      if (
+        !titleLockedElsewhere &&
+        (!isStrict || hasStrictDescriptionEvidence(description, tokens))
+      ) {
         fwStrength = 'DESCRIPTION';
       }
     }

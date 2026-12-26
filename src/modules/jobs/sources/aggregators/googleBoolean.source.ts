@@ -1,6 +1,11 @@
 import type { Job, JobSearchQuery } from '../../job.types.js';
 import { JobSourceType } from '../../job.types.js';
 import { BaseJobSource } from '../core/base.source.js';
+import {
+  isInvalidCompanyPlaceholder,
+  sanitizeCompanyName,
+} from '../../sanitization/companySanitizer.js';
+import { formatSlugDisplayName } from '../core/regionalJobSupport.js';
 import env from '../../../../config/env.js';
 import logger from '../../../../shared/utils/logger.js';
 
@@ -138,7 +143,7 @@ export class GoogleBooleanJobSource extends BaseJobSource {
             const now = new Date();
             jobs.push({
               title,
-              company: this.extractCompanyFromUrl(normalizedUrl),
+              company: this.extractCompany(rawTitle, normalizedUrl),
               location: query?.location ?? 'Remote',
               description: item.snippet?.trim() ?? '',
               source: JobSourceType.GOOGLE_BOOLEAN,
@@ -168,13 +173,35 @@ export class GoogleBooleanJobSource extends BaseJobSource {
     }
   }
 
-  private extractCompanyFromUrl(jobUrl: string): string {
+  private extractCompany(rawTitle: string, jobUrl: string): string {
+    const titleParts = rawTitle
+      .split(/\s+[-|–—]\s+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (titleParts.length > 1) {
+      const candidate = titleParts[titleParts.length - 1];
+      if (
+        !isInvalidCompanyPlaceholder(candidate) &&
+        !/^(?:greenhouse|lever|ashby)$/i.test(candidate)
+      ) {
+        return sanitizeCompanyName(candidate);
+      }
+    }
+
     try {
       const parsed = new URL(jobUrl);
+      const ignoredSegments = new Set(['jobs', 'job', 'careers', 'career', 'apply']);
       const segments = parsed.pathname.split('/').filter(Boolean);
-      return segments[0] ?? 'Unknown';
+      for (const seg of segments) {
+        const formatted = formatSlugDisplayName(seg);
+        if (!ignoredSegments.has(seg.toLowerCase()) && !isInvalidCompanyPlaceholder(formatted)) {
+          return sanitizeCompanyName(formatted);
+        }
+      }
     } catch {
-      return 'Unknown';
+      return 'Direct Employer';
     }
+
+    return 'Direct Employer';
   }
 }

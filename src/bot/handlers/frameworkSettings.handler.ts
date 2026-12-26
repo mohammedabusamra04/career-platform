@@ -9,6 +9,7 @@ import {
   deriveMarketsFromRegionPreference,
   getFrameworksForSpecializations,
   isApprovedFramework,
+  normalizeFrameworkList,
 } from '../../modules/preferences/preference.taxonomy.js';
 import { buildFrameworkKeyboard, formatFrameworkPrompt } from '../keyboards/framework.keyboard.js';
 import { buildRegionKeyboard } from '../keyboards/region.keyboard.js';
@@ -109,7 +110,7 @@ export function registerFrameworkSettingsHandler(
         const prefs = user ? await prefRepo.findByUserId(user.id) : null;
         if (prefs) {
           specs = prefs.specializations;
-          frameworks = prefs.frameworks ?? [];
+          frameworks = normalizeFrameworkList(prefs.frameworks ?? []);
           mode = prefs.frameworkFilterMode ?? FrameworkFilterMode.BOOST;
         }
       } catch (err: unknown) {
@@ -235,8 +236,8 @@ export function registerFrameworkSettingsHandler(
           const specs = prefs?.specializations ||
             session.selectedSpecializations || [Specialization.BACKEND];
           const allowedIds = new Set(getFrameworksForSpecializations(specs).map((f) => f.id));
-          const frameworksToSave = (session.selectedFrameworks ?? []).filter((f) =>
-            allowedIds.has(f),
+          const frameworksToSave = normalizeFrameworkList(session.selectedFrameworks ?? []).filter(
+            (f) => allowedIds.has(f),
           );
           const modeToSave = session.selectedFrameworkMode ?? FrameworkFilterMode.BOOST;
 

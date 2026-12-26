@@ -24,6 +24,7 @@ import { mapToScorableJob, type RawDatabaseJob } from '../jobs/explorer/jobExplo
 import type { ISentJobRepository } from '../notifications/repositories/sentJob.repository.interface.js';
 import { PrismaSentJobRepository } from '../notifications/repositories/prismaSentJob.repository.js';
 import { JobSourceRegistry } from '../jobs/sources/jobSource.registry.js';
+import { sanitizeCompanyName } from '../jobs/sanitization/companySanitizer.js';
 import logger from '../../shared/utils/logger.js';
 
 export const HISTORICAL_SENT_WINDOW = ms('4h');
@@ -295,7 +296,7 @@ export class FirstDigestService {
       return {
         jobId: rawJob.id,
         title: rawJob.title || 'Untitled',
-        company: rawCompany || 'Company',
+        company: sanitizeCompanyName(rawCompany),
         source: rawJob.source || null,
         url: rawJob.url || rawJob.applicationUrl || '',
         applicationUrl: rawJob.applicationUrl,
@@ -366,7 +367,7 @@ export class FirstDigestService {
       return {
         id: item.id,
         title: item.title || 'Untitled Role',
-        company: rawCompany || 'Company',
+        company: sanitizeCompanyName(rawCompany),
         source: item.source || null,
         url: item.url || item.applicationUrl || '',
         applicationUrl: item.applicationUrl,

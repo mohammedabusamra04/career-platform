@@ -25,4 +25,16 @@ export const cacheKeys = {
   enrichmentQueueList: () => 'jobs:enrichment:queue',
 
   enrichmentQueueSet: () => 'jobs:enrichment:queued',
+
+  publicJobs: (queryKey: string) => `public:jobs:${queryKey}`,
+
+  publicStats: () => 'public:stats',
+
+  publicJobReportDedup: (jobId: string, ipHash: string) => `public:report:dedup:${jobId}:${ipHash}`,
+
+  publicJobReportReporters: (jobId: string) => `public:report:ips:${jobId}`,
+
+  publicApplyClicks: (jobId: string) => `public:clicks:${jobId}`,
+
+  webBotReferrals: () => 'public:bot:referrals:web',
 };

@@ -8,6 +8,7 @@ import {
   RegionPreference,
   type MarketScope,
 } from '../preferences/preference.taxonomy.js';
+import { NON_MENA_REGION_REGEX } from '../preferences/geoTaxonomy.config.js';
 import { isMultiSelectMarketCompatible } from './marketFilter.evaluator.js';
 import { evaluateFrameworkMatch } from './frameworkFilter.evaluator.js';
 
@@ -57,8 +58,7 @@ export const ARAB_SOURCES = new Set<string>([
 const ARAB_REGION_REGEX =
   /\b(?:mena|middle east|gcc|arab world|gulf)\b|(?:الشرق\s+الأوسط|الخليج|الخليج\s+العربي|دول\s+الخليج|شمال\s+إفريقيا|الوطن\s+العربي)/i;
 
-const NON_ARAB_REGION_REGEX =
-  /\b(?:europe|european union|eu|north america|latin america|latam|apac|asia-pacific|nordics?|benelux)\b|(?:أوروبا|اوروبا|أمريكا\s+الشمالية)/i;
+const NON_ARAB_REGION_REGEX = NON_MENA_REGION_REGEX;
 
 export interface FilterableJob {
   id?: string;

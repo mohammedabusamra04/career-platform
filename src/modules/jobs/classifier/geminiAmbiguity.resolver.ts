@@ -16,7 +16,8 @@ import type {
  * Enforces strict typing against domain Specialization enum with bounded confidence and reasoning.
  */
 export const AIAmbiguityResolutionSchema = z.object({
-  specialization: z.nativeEnum(Specialization),
+  isTechnical: z.boolean().optional(),
+  specialization: z.nativeEnum(Specialization).nullable(),
   confidence: z.number().min(0).max(1),
   reasoning: z.string().max(200),
 });
@@ -285,6 +286,7 @@ Respond strictly with valid JSON:
     return `SYSTEM: ${GeminiAmbiguityResolver.SYSTEM_PROMPT}
 
 Classify the following job role into exactly one of the 10 allowed specializations.
+If the role is clearly non-technical (not software, data, AI, DevOps, security, QA, or UI/UX), set "isTechnical": false and "specialization": null.
 
 Allowed Specializations:
 [${specializationsList}]
@@ -295,7 +297,8 @@ ${description || 'No description provided.'}
 
 Respond strictly with a valid JSON object adhering to this schema:
 {
-  "specialization": "<ONE_OF_ALLOWED_SPECIALIZATIONS>",
+  "isTechnical": <boolean>,
+  "specialization": "<ONE_OF_ALLOWED_SPECIALIZATIONS or null>",
   "confidence": <number between 0.0 and 1.0>,
   "reasoning": "<short explanation, maximum 200 characters>"
 }`;
@@ -319,8 +322,11 @@ Respond strictly with a valid JSON object adhering to this schema:
         };
       }
 
+      const isTechnical = parseResult.data.isTechnical ?? parseResult.data.specialization !== null;
+
       return {
-        specialization: parseResult.data.specialization,
+        isTechnical,
+        specialization: isTechnical ? parseResult.data.specialization : null,
         confidence: parseResult.data.confidence,
         reasoning: parseResult.data.reasoning,
       };

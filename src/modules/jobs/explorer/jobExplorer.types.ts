@@ -52,6 +52,7 @@ export interface ExplorerJobItem {
   remoteScope?: string | null;
   experienceLevel?: string | null;
   score?: number | null;
+  frameworkScore?: number;
   publishedAt?: Date | null;
   primarySpecialization?: Specialization | null;
   secondarySpecialization?: Specialization | null;

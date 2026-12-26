@@ -6,6 +6,7 @@ import {
   sanitizeSingleLine,
   stripHtml,
 } from '../../sanitization/htmlSanitizer.js';
+import { sanitizeCompanyName } from '../../sanitization/companySanitizer.js';
 import { cleanUrl, isPaywalledOrMiddlemanUrl } from '../../sanitization/urlSanitizer.js';
 import {
   UNAMBIGUOUS_NON_TECH_RULES,
@@ -68,7 +69,7 @@ export function buildNormalizedScrapedJob(fields: ScrapedJobFields): Job {
   const now = fields.now ?? new Date();
   const publishedAt = fields.publishedAt ?? now;
   const title = sanitizeSingleLine(fields.title);
-  const company = sanitizeSingleLine(fields.company);
+  const company = sanitizeCompanyName(fields.company);
   const location = sanitizeSingleLine(fields.location);
   const rawDesc = fields.description || '';
   const decodedDesc = rawDesc.includes('&lt;') ? decodeHtmlEntities(rawDesc) : rawDesc;

@@ -13,6 +13,7 @@ import {
   stripHtml,
   cleanUrl,
   sanitizeSingleLine,
+  sanitizeCompanyName,
   parsePublicationDate,
   normalizeLocation,
 } from './job.sanitizer.js';
@@ -73,7 +74,7 @@ export function normalizeJob(rawJob: RawJob): Job {
 
   return {
     title: sanitizeSingleLine(rawJob.title),
-    company: sanitizeSingleLine(rawJob.company),
+    company: sanitizeCompanyName(rawJob.company),
     source: rawJob.source ?? JobSourceType.OTHER,
     applicationUrl,
     url: applicationUrl,

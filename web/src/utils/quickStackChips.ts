@@ -1,0 +1,127 @@
+import { Specialization } from '../../../src/shared/types/domain.types.js';
+import {
+  FRAMEWORK_TAXONOMY,
+  getFrameworksForSpecializations,
+} from '../../../src/modules/preferences/framework.taxonomy.js';
+import { normalizeArabicText } from '../../../src/modules/preferences/stackAlias.config.js';
+import type { TrendingStackItem } from '../types/publicApi.js';
+
+export interface QuickStackChip {
+  id: string;
+  slug: string;
+  labelEn: string;
+  labelAr: string;
+}
+
+const TRACK_KEYWORD_MAP: ReadonlyArray<{
+  spec: Specialization;
+  keywords: readonly string[];
+}> = [
+  {
+    spec: Specialization.BACKEND,
+    keywords: ['backend', 'back-end', 'back end', 'باك اند', 'باك إند', 'خلفي', 'خلفية'],
+  },
+  {
+    spec: Specialization.FRONTEND,
+    keywords: ['frontend', 'front-end', 'front end', 'فرونت اند', 'فرونت إند', 'واجهات'],
+  },
+  {
+    spec: Specialization.FULLSTACK,
+    keywords: ['fullstack', 'full-stack', 'full stack', 'فول ستاك', 'شامل'],
+  },
+  {
+    spec: Specialization.MOBILE,
+    keywords: ['mobile', 'موبايل', 'جوال', 'تطبيقات'],
+  },
+  {
+    spec: Specialization.DEVOPS,
+    keywords: ['devops', 'sre', 'cloud', 'ديف اوبس', 'سحابي'],
+  },
+  {
+    spec: Specialization.DATA,
+    keywords: ['data', 'analytics', 'bi', 'بيانات', 'تحليل بيانات'],
+  },
+  {
+    spec: Specialization.AI_ENGINEER,
+    keywords: ['ai', 'ml', 'machine learning', 'llm', 'ذكاء اصطناعي', 'تعلم الالة'],
+  },
+  {
+    spec: Specialization.SECURITY,
+    keywords: ['security', 'cybersecurity', 'appsec', 'امن سيبراني', 'أمن سيبراني', 'امن معلومات'],
+  },
+  {
+    spec: Specialization.QA,
+    keywords: ['qa', 'testing', 'automation', 'sdet', 'جودة', 'اختبار', 'فحص'],
+  },
+  {
+    spec: Specialization.UIUX,
+    keywords: ['ui/ux', 'ui ux', 'ux', 'design', 'figma', 'تصميم', 'تجربة المستخدم'],
+  },
+];
+
+const STATIC_FALLBACK_CHIPS: readonly QuickStackChip[] = [
+  { id: 'NODEJS_TS', slug: 'node.js', labelEn: 'Node.js / TS', labelAr: 'Node.js / TS' },
+  { id: 'REACT', slug: 'react', labelEn: 'React', labelAr: 'رياكت (React)' },
+  { id: 'DJANGO_PYTHON', slug: 'python', labelEn: 'Python / Django', labelAr: 'Python / Django' },
+  { id: 'DOCKER_K8S', slug: 'docker', labelEn: 'Docker & K8s', labelAr: 'دوكر & K8s' },
+  { id: 'FLUTTER', slug: 'flutter', labelEn: 'Flutter', labelAr: 'فلاتر (Flutter)' },
+  { id: 'SQL_POSTGRES', slug: 'postgresql', labelEn: 'PostgreSQL', labelAr: 'PostgreSQL' },
+];
+
+function detectSpecializationFromQuery(query: string): Specialization | null {
+  const normalized = normalizeArabicText(query.trim().toLowerCase());
+  if (!normalized) {
+    return null;
+  }
+
+  for (const entry of TRACK_KEYWORD_MAP) {
+    for (const kw of entry.keywords) {
+      const normKw = normalizeArabicText(kw.toLowerCase());
+      if (normalized === normKw || normalized.includes(normKw)) {
+        return entry.spec;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Resolves Quick Stack Chips client-side using a hybrid strategy:
+ * 1) Specialization dropdown selection -> chips from FRAMEWORK_TAXONOMY[specialization]
+ * 2) Track keyword typed in search box -> instant swap via FRAMEWORK_TAXONOMY
+ * 3) Default -> top 6 trending stacks from GET /api/public/stats (with static fallback)
+ */
+const APPROVED_CHIP_SPECS = new Set<string>(Object.keys(FRAMEWORK_TAXONOMY));
+
+export function resolveQuickStackChips(params: {
+  trendingStacks: readonly TrendingStackItem[];
+  specialization: string;
+  query: string;
+}): QuickStackChip[] {
+  const upperSpec = params.specialization.trim().toUpperCase();
+  const activeSpec = APPROVED_CHIP_SPECS.has(upperSpec)
+    ? (upperSpec as Specialization)
+    : detectSpecializationFromQuery(params.query);
+
+  if (activeSpec) {
+    const options = getFrameworksForSpecializations([activeSpec]).slice(0, 6);
+    return options.map((opt) => ({
+      id: opt.id,
+      slug: opt.aliases[0] ?? opt.labelEn.toLowerCase(),
+      labelEn: opt.labelEn,
+      labelAr: opt.labelAr,
+    }));
+  }
+
+  if (params.trendingStacks.length > 0) {
+    return params.trendingStacks.slice(0, 6).map((item) => ({
+      id: item.id,
+      slug: item.slug,
+      labelEn: item.labelEn,
+      labelAr: item.labelAr,
+    }));
+  }
+
+  return [...STATIC_FALLBACK_CHIPS];
+}

@@ -105,6 +105,11 @@ import {
 import { equivalenceMatchingService } from '../modules/matching/equivalenceMatching.service.js';
 import { JobEnrichmentQueue } from '../modules/jobs/enrichment/jobEnrichmentQueue.js';
 import { JobEnrichmentWorker } from '../modules/jobs/enrichment/jobEnrichmentWorker.js';
+import { jobLinkVerifier } from '../modules/jobs/job.linkVerifier.js';
+import { PublicJobsService } from '../modules/publicWeb/publicJobs.service.js';
+import { PublicStatsService } from '../modules/publicWeb/publicStats.service.js';
+import { PublicJobReportService } from '../modules/publicWeb/publicJobReport.service.js';
+import { sanitizeCompanyName } from '../modules/jobs/sanitization/companySanitizer.js';
 export const cache = new RedisAdapter(redisClient);
 
 export const activeJobSources: JobSource[] = [
@@ -184,6 +189,26 @@ export const jobExplorerService = new JobExplorerService({
   preferenceRepository: cachedUserPreferenceRepository,
   sentJobRepository,
   cache,
+});
+
+export const publicJobsService = new PublicJobsService({
+  jobRepository: prismaJobRepository,
+  cache,
+});
+
+export const publicStatsService = new PublicStatsService({
+  jobRepository: prismaJobRepository,
+  cache,
+});
+
+export const publicJobReportService = new PublicJobReportService({
+  jobRepository: prismaJobRepository,
+  cache,
+  linkVerifier: jobLinkVerifier,
+  adminChatId: env.adminChatId,
+  notifyAdmin: async (chatId, message) => {
+    await bot.api.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+  },
 });
 
 export const jobCollectionService = new JobCollectionService(
@@ -359,7 +384,7 @@ const digestSendHandler: DigestSendHandler = async (userId: string) => {
       ...m.job,
       id: m.job.id,
       title: m.job.title ?? 'Untitled Role',
-      company: (m.job as { company?: string }).company ?? 'Company',
+      company: sanitizeCompanyName((m.job as { company?: string }).company),
       applicationUrl: m.job.id
         ? `${publicBaseUrl}/go/${m.job.id}?u=${encodeURIComponent(userId)}`
         : m.job.applicationUrl,

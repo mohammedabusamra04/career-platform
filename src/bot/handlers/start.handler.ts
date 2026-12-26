@@ -11,6 +11,8 @@ import {
   Specialization,
 } from '../../modules/preferences/preference.taxonomy.js';
 import type { SupportedLanguage } from '../session.js';
+import redisClient from '../../config/redis.js';
+import { cacheKeys } from '../../cache/cache.keys.js';
 import logger from '../../shared/utils/logger.js';
 
 export interface StartHandlerDependencies {
@@ -56,6 +58,21 @@ export function registerStartHandler(
     const telegramId = ctx.from?.id;
     const firstName = ctx.from?.first_name || null;
     const username = ctx.from?.username || null;
+    const startPayload =
+      typeof (ctx as { match?: unknown }).match === 'string'
+        ? String((ctx as { match?: string }).match)
+            .trim()
+            .toLowerCase()
+        : '';
+
+    if (startPayload === 'web') {
+      logger.info(
+        `[StartHandler] Web-referred onboarding triggered (telegramId=${telegramId ?? 'unknown'})`,
+      );
+      if (redisClient.isOpen) {
+        void redisClient.incr(cacheKeys.webBotReferrals()).catch(() => {});
+      }
+    }
 
     const language: SupportedLanguage = ctx.session?.language || 'ar';
     let selectedSpecializations: Specialization[] = [];

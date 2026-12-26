@@ -63,6 +63,9 @@ export const envSchema = z.object({
   GOOGLE_CSE_API_KEY: z.string().optional().default(''),
   GOOGLE_CSE_CX: z.string().optional().default(''),
   SERPER_API_KEY: z.string().optional().default(''),
+  ADMIN_CHAT_ID: z.string().optional().default(''),
+  ADMIN_TELEGRAM_ID: z.string().optional().default(''),
+  TELEGRAM_BOT_USERNAME: z.string().optional().default('DeployMeRadarBot'),
 });
 
 export type RawEnv = z.infer<typeof envSchema>;
@@ -121,6 +124,8 @@ const env = {
   googleCseApiKey: rawValidated.GOOGLE_CSE_API_KEY,
   googleCseCx: rawValidated.GOOGLE_CSE_CX,
   serperApiKey: rawValidated.SERPER_API_KEY,
+  adminChatId: rawValidated.ADMIN_CHAT_ID || rawValidated.ADMIN_TELEGRAM_ID || '',
+  telegramBotUsername: rawValidated.TELEGRAM_BOT_USERNAME || 'DeployMeRadarBot',
 };
 
 export default env;
