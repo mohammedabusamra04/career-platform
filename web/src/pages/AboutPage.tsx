@@ -11,9 +11,46 @@ export function AboutPage({ lang }: AboutPageProps) {
   return (
     <main className="container">
       <section className="about-card">
-        <h1 style={{ marginTop: 0 }}>{t.aboutTitle}</h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '1rem' }}>{t.aboutStory1}</p>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '1rem' }}>{t.aboutStory2}</p>
+        <h1 style={{ marginTop: 0, marginBottom: 16 }}>{t.aboutTitle}</h1>
+
+        <h2
+          style={{ fontSize: '1.08rem', marginTop: 0, marginBottom: 6, color: 'var(--brand-sky)' }}
+        >
+          {t.aboutIntroTitle}
+        </h2>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', marginTop: 0 }}>
+          {t.aboutStory1}
+        </p>
+
+        <h2
+          style={{
+            fontSize: '1.08rem',
+            marginTop: 22,
+            marginBottom: 6,
+            color: 'var(--brand-green)',
+          }}
+        >
+          {t.aboutSolutionTitle}
+        </h2>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', marginTop: 0 }}>
+          {t.aboutStory2}
+        </p>
+
+        <h2 style={{ fontSize: '1.08rem', marginTop: 0, marginBottom: 6, color: 'var(--brand-sky)' }}>
+          {t.aboutIntroTitle}
+        </h2>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', marginTop: 0 }}>
+          {t.aboutStory1}
+        </p>
+
+        <h2
+          style={{ fontSize: '1.08rem', marginTop: 22, marginBottom: 6, color: 'var(--brand-green)' }}
+        >
+          {t.aboutSolutionTitle}
+        </h2>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', marginTop: 0 }}>
+          {t.aboutStory2}
+        </p>
 
         <h2 style={{ fontSize: '1.15rem', marginTop: 28, marginBottom: 6 }}>{t.contactTitle}</h2>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.94rem', marginTop: 0 }}>

@@ -96,12 +96,14 @@ export const UI_COPY = {
     tickerOnsite: 'في المقر',
     tickerTrending: 'الأكثر طلباً:',
     aboutTitle: 'عن DeployMe',
+    aboutIntroTitle: 'القصة والمشكلة',
     aboutStory1:
-      'بدأت DeployMe من حاجة شخصية لمتابعة سوق التقنية الحقيقي وتغيرات مهارات الذكاء الاصطناعي والبرمجة في مكان واحد، بدل التشتت بين عشرات المنصات واللوحات يومياً.',
+      'أنا محمد أبو سمرة، مهندس برمجيات. بدأت مشروع DeployMe من حاجة شخصية لمتابعة سوق التقنية الحقيقي وتغيرات مهارات البرمجة والذكاء الاصطناعي؛ فالمشكلة كانت التشتت اليومي بين عشرات منصات التوظيف، وتكرار الإعلانات، وتسلل وظائف غير تقنية أو غير واضحة النطاق، مما يضيع وقت المطور قبل أن يجد الفرص المناسبة لتخصصه وخبراته.',
+    aboutSolutionTitle: 'الحل في DeployMe',
     aboutStory2:
-      'تجمع المنصة الفرص التقنية الموثقة (عن بُعد، هجين، وفي المقر) وتطابقها حسب التخصص والـ Stack ونطاق السوق، مع خيار الاشتراك في ملخص مسائي هادئ يصلك كل مساء عبر بوت تيليجرام دون تسجيل دخول.',
-    contactTitle: 'تواصل مع المطور — محمد أبو سمرة',
-    contactSubtitle: 'لأي استفسار أو اقتراح أو تعاون، يمكنك التواصل مباشرة عبر الحسابات التالية:',
+      'بنيت DeployMe لتجمع الفرص التقنية الموثقة (عن بُعد، هجين، وفي المقر) بمكان واحد عبر 10 مسارات تقنية، مع تصفية صارمة للإعلانات غير البرمجية، وتوحيد مسميات التقنيات والـ Stack للبحث الدقيق، وإتاحة الاشتراك في ملخص مسائي هادئ يصلك كل مساء عبر بوت تيليجرام دون الحاجة لتسجيل دخول.',
+    contactTitle: 'للتواصل',
+    contactSubtitle: 'لأي استفسار، ملاحظة، أو تعاون تقني يسعدني تواصلك عبر:',
     contactGithub: 'جيت هاب (GitHub)',
     contactTelegram: 'تيليجرام (Telegram)',
     contactEmail: 'البريد الإلكتروني (Email)',
@@ -150,13 +152,14 @@ export const UI_COPY = {
     tickerOnsite: 'On-site',
     tickerTrending: 'Trending:',
     aboutTitle: 'About DeployMe',
+    aboutIntroTitle: 'Background & Problem',
     aboutStory1:
-      'DeployMe started from a personal motivation: tracking real engineering market demand and AI skill shifts in one clean place instead of jumping across scattered job boards every day.',
+      "I'm Mohammed Abu Samra, a Software Engineer. I started DeployMe out of a personal need to follow real tech market demand and shifts in engineering and AI skills. The problem was daily fragmentation across dozens of job boards, duplicate posts, and noisy non-technical listings that waste time before finding roles that truly fit your stack and market scope.",
+    aboutSolutionTitle: 'The Solution',
     aboutStory2:
-      'The platform aggregates verified tech opportunities (remote, hybrid, and on-site), normalizes stacks across aliases, and pairs instant web browsing with a calm Telegram digest sent every evening — no login required.',
-    contactTitle: 'Contact the Developer — Mohammed Abu Samra',
-    contactSubtitle:
-      'For questions, feedback, or collaboration, reach out directly via any of the platforms below:',
+      'I built DeployMe to aggregate verified tech opportunities (remote, hybrid, and on-site) across 10 engineering tracks in one place — with strict non-tech filtering, unified stack-alias search, and an optional calm Telegram digest delivered every evening without requiring sign-up.',
+    contactTitle: 'Contact',
+    contactSubtitle: 'For questions, feedback, or technical collaboration, feel free to reach out:',
     contactGithub: 'GitHub',
     contactTelegram: 'Telegram',
     contactEmail: 'Email',
