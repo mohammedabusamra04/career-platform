@@ -1,12 +1,12 @@
+import type { ExclusionRule } from './classificationTypes.js';
+import { LOOKALIKE_EXCLUSION_RULES } from './classificationTaxonomy.config.js';
+
+export type { ExclusionRule };
+
 export interface ExclusionResult {
   isExcluded: boolean;
   reason?: string;
   matchedPattern?: string;
-}
-
-export interface ExclusionRule {
-  readonly label: string;
-  readonly pattern: RegExp;
 }
 
 /**
@@ -106,6 +106,7 @@ export function findMatchingExclusionRule(
 export class NegativeExclusionMatcher {
   private static readonly EXCLUSION_PATTERNS: readonly ExclusionRule[] = [
     ...UNAMBIGUOUS_NON_TECH_RULES,
+    ...LOOKALIKE_EXCLUSION_RULES,
     ...CONTEXTUAL_EXCLUSION_RULES,
   ];
 

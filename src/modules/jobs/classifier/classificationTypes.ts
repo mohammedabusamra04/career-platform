@@ -46,6 +46,7 @@ export interface AmbiguityResolutionInput {
 
 export interface AmbiguityResolutionOutput {
   specialization: Specialization | null;
+  isTechnical?: boolean;
   confidence: number;
   reasoning?: string;
 }
@@ -92,6 +93,11 @@ export interface StageResult {
 export interface IClassificationStage {
   readonly name: string;
   execute(context: StageContext): Promise<StageResult | null> | StageResult | null;
+}
+
+export interface ExclusionRule {
+  readonly label: string;
+  readonly pattern: RegExp;
 }
 
 export interface TaxonomyTokenEntry {

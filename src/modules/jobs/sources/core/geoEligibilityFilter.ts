@@ -19,7 +19,7 @@ const EXPLICIT_LOCKED_RE =
   /\b(?:us\s*only|usa\s*only|u\.s\.?\s*only|united\s*states\s*only|america\s*only|north\s*america\s*only|canada\s*only|uk\s*only|eu\s*only|europe\s*only|latam\s*only|apac\s*only|australia\s*only|india\s*only|must\s*reside\s*in\s+(?:the\s+)?(?:us|usa|united\s*states|canada|uk|germany|europe|india|australia)|us\s*citizens?\s*only|work\s*authorization\s*in\s*(?:the\s*)?(?:us|usa|united\s*states))\b/i;
 
 const NON_ELIGIBLE_COUNTRY_ONLY_RE =
-  /^(?:remote\s*[-–—:,/]?\s*)?(?:us|usa|u\.s\.?a?|united\s*states(?:\s*of\s*america)?|america|north\s*america|canada|uk|united\s*kingdom|great\s*britain|germany|france|spain|italy|netherlands|poland|portugal|ireland|switzerland|austria|belgium|sweden|norway|denmark|finland|india|pakistan|brazil|mexico|argentina|colombia|australia|new\s*zealand|japan|singapore|philippines|latam|latin\s*america|apac|asia|europe|eu|european\s*union)(?:\s*\([^)]*\))?(?:\s*only)?$/i;
+  /^(?:remote\s*[-–—:,/]?\s*)?(?:us|usa|u\.s\.?a?|united\s*states(?:\s*of\s*america)?|america|north\s*america|canada|uk|united\s*kingdom|great\s*britain|germany|france|spain|italy|netherlands|poland|portugal|ireland|switzerland|austria|belgium|sweden|norway|denmark|finland|czechia|czech\s*republic|malaysia|india|pakistan|brazil|mexico|argentina|colombia|australia|new\s*zealand|japan|singapore|philippines|latam|latin\s*america|apac|oceania|asia|europe|eu|european\s*union)(?:\s*\([^)]*\))?(?:\s*only)?$/i;
 
 const TZ_RESTRICTION_RE =
   /\b(?:est|pst|cst|mst|cet|aest|ist|utc[-+]\d+|gmt[-+]\d+)\s*(?:only|timezone)?\b/i;
