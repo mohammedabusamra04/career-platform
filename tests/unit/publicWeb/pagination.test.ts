@@ -31,4 +31,3 @@ describe('Pagination 10-page window model', () => {
     expect(model.jumpForwardTarget).toBe(30);
   });
 });
-

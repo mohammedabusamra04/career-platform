@@ -39,11 +39,13 @@
 DeployMe runs 24/7 in production on Render with two connected interfaces powered by the same PostgreSQL database and shared search engine:
 
 ### 🌐 Live Web Portal ([career-platform-6p7y.onrender.com](https://career-platform-6p7y.onrender.com))
+
 - Instant browsing of tech opportunities across all work modes with **no login required**.
 - Unified search by skills and **Stack Aliases** (matching synonymous frameworks and tools).
 - Bilingual **Arabic / English (`AR`/`EN`)** interface.
 
 ### 🤖 Live Telegram Bot ([@DeployMeRadarBot](https://t.me/DeployMeRadarBot))
+
 - Quick onboarding via `/start`: pick up to 3 specializations, your target market & work mode (`Global Remote`, `Arab Remote`, or `Local On-site`), and your experience level.
 - Automated daily evening digest delivered at `21:00` (`Asia/Gaza`).
 - On-demand job browsing and sorting via `/jobs`.
