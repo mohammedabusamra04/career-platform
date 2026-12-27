@@ -1,4 +1,13 @@
-import { Code2, ExternalLink, Mail, MessageCircle, Send } from 'lucide-react';
+import {
+  Clock,
+  Code2,
+  ExternalLink,
+  Mail,
+  MessageCircle,
+  Send,
+  ShieldCheck,
+  Target,
+} from 'lucide-react';
 import { getUiCopy, type UiLang } from '../i18n/copy.js';
 
 interface AboutPageProps {
@@ -7,11 +16,12 @@ interface AboutPageProps {
 
 export function AboutPage({ lang }: AboutPageProps) {
   const t = getUiCopy(lang);
+  const highlightIcons = [Target, ShieldCheck, Clock] as const;
 
   return (
     <main className="container">
       <section className="about-card">
-        <h1 style={{ marginTop: 0, marginBottom: 14 }}>
+        <h1 className="about-title">
           {t.aboutTitle}{' '}
           <span className="brand-wordmark" dir="ltr">
             <span className="brand-deploy">Deploy</span>
@@ -19,14 +29,24 @@ export function AboutPage({ lang }: AboutPageProps) {
           </span>
         </h1>
 
-        <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', marginTop: 0 }}>
-          {t.aboutSummary}
-        </p>
+        <p className="about-summary">{t.aboutSummary}</p>
 
-        <h2 style={{ fontSize: '1.12rem', marginTop: 26, marginBottom: 6 }}>{t.contactTitle}</h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', marginTop: 0 }}>
-          {t.contactSubtitle}
-        </p>
+        <div className="about-highlights">
+          {t.aboutHighlights.map((item, idx) => {
+            const Icon = highlightIcons[idx] ?? Target;
+            return (
+              <div key={item.title} className="about-highlight-row">
+                <Icon size={16} className="about-highlight-icon" aria-hidden="true" />
+                <p className="about-highlight-text">
+                  <strong>{item.title}</strong> {item.text}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        <h2 className="about-section-title">{t.contactTitle}</h2>
+        <p className="about-section-subtitle">{t.contactSubtitle}</p>
 
         <div className="about-links">
           <a
@@ -37,7 +57,7 @@ export function AboutPage({ lang }: AboutPageProps) {
           >
             <span className="about-link-platform">
               <Code2 size={18} color="var(--brand-sky)" />
-              <span>{t.contactGithub}</span>
+              <span className="mono-ltr">{t.contactGithub}</span>
             </span>
             <span className="about-link-handle">
               <span className="mono-ltr">github.com/mohammedabusamra04</span>
@@ -53,7 +73,7 @@ export function AboutPage({ lang }: AboutPageProps) {
           >
             <span className="about-link-platform">
               <Send size={18} color="var(--brand-green)" />
-              <span>{t.contactTelegram}</span>
+              <span className="mono-ltr">{t.contactTelegram}</span>
             </span>
             <span className="about-link-handle">
               <span className="mono-ltr">@m0hamd04</span>
@@ -69,7 +89,7 @@ export function AboutPage({ lang }: AboutPageProps) {
           >
             <span className="about-link-platform">
               <MessageCircle size={18} color="var(--brand-green)" />
-              <span>{t.contactWhatsapp}</span>
+              <span className="mono-ltr">{t.contactWhatsapp}</span>
             </span>
             <span className="about-link-handle">
               <span className="mono-ltr">+972567553453</span>
@@ -80,11 +100,10 @@ export function AboutPage({ lang }: AboutPageProps) {
           <a href="mailto:mohammedabosamra22@gmail.com" className="about-link-card">
             <span className="about-link-platform">
               <Mail size={18} color="var(--brand-sky)" />
-              <span>{t.contactEmail}</span>
+              <span className="mono-ltr">{t.contactEmail}</span>
             </span>
             <span className="about-link-handle">
               <span className="mono-ltr">mohammedabosamra22@gmail.com</span>
-              <ExternalLink size={14} />
             </span>
           </a>
         </div>
