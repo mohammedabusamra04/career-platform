@@ -210,9 +210,14 @@ export const UI_COPY = {
 } as const;
 
 const SPEC_LABEL_MAP = new Map<string, { ar: string; en: string }>(Object.entries(SPEC_LABELS));
+const MARKET_LABEL_MAP = new Map<string, { ar: string; en: string }>(Object.entries(MARKET_LABELS));
+const EXPERIENCE_LABEL_MAP = new Map<string, { ar: string; en: string }>(
+  Object.entries(EXPERIENCE_LABELS),
+);
 const WORK_TYPE_LABEL_MAP = new Map<string, { ar: string; en: string }>(
   Object.entries(WORK_TYPE_LABELS),
 );
+const WINDOW_LABEL_MAP = new Map<string, { ar: string; en: string }>(Object.entries(WINDOW_LABELS));
 
 export function getUiCopy(lang: UiLang) {
   return lang === 'en' ? UI_COPY.en : UI_COPY.ar;
@@ -227,9 +232,24 @@ export function getSpecLabel(spec: string, lang: UiLang): string {
   return pair ? getLocalizedText(pair, lang) : spec;
 }
 
+export function getMarketLabel(market: string, lang: UiLang): string {
+  const pair = MARKET_LABEL_MAP.get(market);
+  return pair ? getLocalizedText(pair, lang) : market;
+}
+
+export function getExperienceLabel(exp: string, lang: UiLang): string {
+  const pair = EXPERIENCE_LABEL_MAP.get(exp);
+  return pair ? getLocalizedText(pair, lang) : exp;
+}
+
 export function getWorkTypeLabel(workType: string, lang: UiLang): string {
   const pair = WORK_TYPE_LABEL_MAP.get(workType);
   return pair ? getLocalizedText(pair, lang) : workType;
+}
+
+export function getWindowLabel(win: string, lang: UiLang): string {
+  const pair = WINDOW_LABEL_MAP.get(win);
+  return pair ? getLocalizedText(pair, lang) : win;
 }
 
 const SOURCE_LABEL_MAP = new Map<string, { ar: string; en: string }>([

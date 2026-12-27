@@ -6,8 +6,13 @@ import {
   SPEC_LABELS,
   WINDOW_LABELS,
   WORK_TYPE_LABELS,
+  getExperienceLabel,
   getLocalizedText,
+  getMarketLabel,
+  getSpecLabel,
   getUiCopy,
+  getWindowLabel,
+  getWorkTypeLabel,
   type UiLang,
 } from '../i18n/copy.js';
 import {
@@ -45,25 +50,29 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
     activeFilterChips.push({
       key: 'q',
       label: filters.q.trim(),
-      onRemove: () => onUpdate({ q: '', page: 1 }),
+      onRemove: () => {
+        onUpdate({ q: '', page: 1 });
+      },
     });
   }
 
   if (filters.spec) {
-    const specLabel = SPEC_LABELS[filters.spec];
     activeFilterChips.push({
       key: 'spec',
-      label: `${t.specLabel}: ${specLabel ? getLocalizedText(specLabel, lang) : filters.spec}`,
-      onRemove: () => onUpdate({ spec: '', page: 1 }),
+      label: `${t.specLabel}: ${getSpecLabel(filters.spec, lang)}`,
+      onRemove: () => {
+        onUpdate({ spec: '', page: 1 });
+      },
     });
   }
 
   if (filters.market) {
-    const marketLabel = MARKET_LABELS[filters.market];
     activeFilterChips.push({
       key: 'market',
-      label: `${t.marketLabel}: ${marketLabel ? getLocalizedText(marketLabel, lang) : filters.market}`,
-      onRemove: () => onUpdate({ market: '', country: '', page: 1 }),
+      label: `${t.marketLabel}: ${getMarketLabel(filters.market, lang)}`,
+      onRemove: () => {
+        onUpdate({ market: '', country: '', page: 1 });
+      },
     });
   }
 
@@ -72,34 +81,39 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
     activeFilterChips.push({
       key: 'country',
       label: `${t.countryLabel}: ${countryOption ? getLocalizedText(countryOption, lang) : filters.country}`,
-      onRemove: () => onUpdate({ country: '', page: 1 }),
+      onRemove: () => {
+        onUpdate({ country: '', page: 1 });
+      },
     });
   }
 
   if (filters.exp && filters.exp !== 'ALL') {
-    const expLabel = EXPERIENCE_LABELS[filters.exp];
     activeFilterChips.push({
       key: 'exp',
-      label: `${t.expLabel}: ${expLabel ? getLocalizedText(expLabel, lang) : filters.exp}`,
-      onRemove: () => onUpdate({ exp: 'ALL', page: 1 }),
+      label: `${t.expLabel}: ${getExperienceLabel(filters.exp, lang)}`,
+      onRemove: () => {
+        onUpdate({ exp: 'ALL', page: 1 });
+      },
     });
   }
 
   if (filters.work) {
-    const workLabel = WORK_TYPE_LABELS[filters.work];
     activeFilterChips.push({
       key: 'work',
-      label: `${t.workLabel}: ${workLabel ? getLocalizedText(workLabel, lang) : filters.work}`,
-      onRemove: () => onUpdate({ work: '', page: 1 }),
+      label: `${t.workLabel}: ${getWorkTypeLabel(filters.work, lang)}`,
+      onRemove: () => {
+        onUpdate({ work: '', page: 1 });
+      },
     });
   }
 
   if (filters.window !== '7d') {
-    const winLabel = WINDOW_LABELS[filters.window];
     activeFilterChips.push({
       key: 'window',
-      label: `${t.windowLabel}: ${getLocalizedText(winLabel, lang)}`,
-      onRemove: () => onUpdate({ window: '7d', page: 1 }),
+      label: `${t.windowLabel}: ${getWindowLabel(filters.window, lang)}`,
+      onRemove: () => {
+        onUpdate({ window: '7d', page: 1 });
+      },
     });
   }
 
@@ -283,9 +297,9 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
               onUpdate({ window: e.target.value as JobFiltersState['window'], page: 1 });
             }}
           >
-            {(['7d', '3d', '24h'] as const).map((winKey) => (
+            {Object.entries(WINDOW_LABELS).map(([winKey, label]) => (
               <option key={winKey} value={winKey}>
-                {getLocalizedText(WINDOW_LABELS[winKey], lang)}
+                {getLocalizedText(label, lang)}
               </option>
             ))}
           </select>

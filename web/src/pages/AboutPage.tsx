@@ -14,9 +14,18 @@ interface AboutPageProps {
   lang: UiLang;
 }
 
+function renderHighlightIcon(index: number) {
+  if (index === 0) {
+    return <Target size={16} className="about-highlight-icon" aria-hidden="true" />;
+  }
+  if (index === 1) {
+    return <ShieldCheck size={16} className="about-highlight-icon" aria-hidden="true" />;
+  }
+  return <Clock size={16} className="about-highlight-icon" aria-hidden="true" />;
+}
+
 export function AboutPage({ lang }: AboutPageProps) {
   const t = getUiCopy(lang);
-  const highlightIcons = [Target, ShieldCheck, Clock] as const;
 
   return (
     <main className="container">
@@ -32,17 +41,14 @@ export function AboutPage({ lang }: AboutPageProps) {
         <p className="about-summary">{t.aboutSummary}</p>
 
         <div className="about-highlights">
-          {t.aboutHighlights.map((item, idx) => {
-            const Icon = highlightIcons[idx] ?? Target;
-            return (
-              <div key={item.title} className="about-highlight-row">
-                <Icon size={16} className="about-highlight-icon" aria-hidden="true" />
-                <p className="about-highlight-text">
-                  <strong>{item.title}</strong> {item.text}
-                </p>
-              </div>
-            );
-          })}
+          {t.aboutHighlights.map((item, idx) => (
+            <div key={item.title} className="about-highlight-row">
+              {renderHighlightIcon(idx)}
+              <p className="about-highlight-text">
+                <strong>{item.title}</strong> {item.text}
+              </p>
+            </div>
+          ))}
         </div>
 
         <h2 className="about-section-title">{t.contactTitle}</h2>

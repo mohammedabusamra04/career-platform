@@ -6,7 +6,7 @@ import {
   normalizeStackQuery,
 } from '../../../src/modules/preferences/framework.taxonomy.js';
 import { normalizeArabicText } from '../../../src/modules/preferences/stackAlias.config.js';
-import { SPEC_LABELS } from '../i18n/copy.js';
+import { getSpecLabel } from '../i18n/copy.js';
 import type { TrendingStackItem } from '../types/publicApi.js';
 
 export interface QuickStackChip {
@@ -153,8 +153,8 @@ export function resolveFrameworkSelectOptions(specialization: string): QuickStac
 export function resolveGroupedFrameworkOptions(): GroupedFrameworkOptions[] {
   return (Object.keys(FRAMEWORK_TAXONOMY) as Specialization[]).map((spec) => ({
     specialization: spec,
-    label: SPEC_LABELS[spec]?.en ?? spec,
-    options: FRAMEWORK_TAXONOMY[spec].map((opt) => ({
+    label: getSpecLabel(spec, 'en'),
+    options: getFrameworksForSpecializations([spec]).map((opt) => ({
       id: opt.id,
       slug: opt.aliases[0] ?? opt.labelEn.toLowerCase(),
       labelEn: opt.labelEn,
