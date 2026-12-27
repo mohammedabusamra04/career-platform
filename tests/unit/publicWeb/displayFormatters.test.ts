@@ -17,4 +17,3 @@ describe('Web display formatters for Source and Scope', () => {
     expect(formatScopeLabel('COUNTRY', 'Egypt', 'EG', 'en')).toBe('Local (Egypt)');
   });
 });
-

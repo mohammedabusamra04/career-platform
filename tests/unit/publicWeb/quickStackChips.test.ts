@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Specialization } from '../../../src/shared/types/domain.types.js';
 import {
   resolveFrameworkSelectOptions,
+  resolveGroupedFrameworkOptions,
   resolveQuickStackChips,
   resolveSelectedFrameworkSlug,
 } from '../../../web/src/utils/quickStackChips.js';
@@ -110,5 +111,27 @@ describe('TASK-70.2: Hybrid Smart Quick Stack Chips Mapping', () => {
     });
     expect(frontendEn.some((c) => c.id === 'NEXTJS')).toBe(true);
     expect(frontendEn.some((c) => c.id === 'LARAVEL')).toBe(false);
+  });
+
+  it('keeps chip and grouped framework labels in English only across languages', () => {
+    const defaultChips = resolveQuickStackChips({
+      trendingStacks: trendingFromApi,
+      specialization: '',
+      query: '',
+    });
+    for (const chip of defaultChips) {
+      expect(chip.labelAr).toBe(chip.labelEn);
+      expect(/[\u0600-\u06FF]/.test(chip.labelAr)).toBe(false);
+    }
+
+    const groups = resolveGroupedFrameworkOptions();
+    expect(groups.length).toBe(10);
+    for (const group of groups) {
+      expect(group.options.length).toBeGreaterThan(0);
+      for (const opt of group.options) {
+        expect(opt.labelAr).toBe(opt.labelEn);
+        expect(/[\u0600-\u06FF]/.test(opt.labelAr)).toBe(false);
+      }
+    }
   });
 });

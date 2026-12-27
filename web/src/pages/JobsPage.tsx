@@ -76,7 +76,9 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
           });
         }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
 
@@ -99,7 +101,9 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
       <section className="hero-banner">
         <div className="hero-top">
           <div className="hero-copy">
-            <h1 className="hero-title">{t.headline}</h1>
+            <h1 className="hero-title">
+              {t.headlineLead} <span className="accent">{t.headlineAccent}</span>
+            </h1>
             <p className="hero-subtitle">{t.subtitle}</p>
           </div>
           <a
@@ -124,12 +128,18 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
         }}
       />
 
-      <div className="jobs-meta-bar">
-        <span>{t.resultsCount(data?.total ?? 0)}</span>
-        {data && data.totalPages > 1 && (
-          <span className="mono-ltr">
-            {data.page} / {data.totalPages}
-          </span>
+      <div className={`jobs-meta-bar ${loading ? 'is-loading' : ''}`}>
+        {loading ? (
+          <span className="meta-loading-text">{t.loadingResults}</span>
+        ) : (
+          <>
+            <span>{t.resultsCount(data?.total ?? 0)}</span>
+            {data && data.totalPages > 1 && (
+              <span className="page-counter-badge">
+                {t.pageCounter(data.page, data.totalPages)}
+              </span>
+            )}
+          </>
         )}
       </div>
 
@@ -146,13 +156,13 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
           ))}
         </div>
       ) : (
-        <div className="about-card" style={{ textAlign: 'center', marginTop: 12 }}>
-          <h3 style={{ marginTop: 0 }}>{t.emptyTitle}</h3>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: 0 }}>{t.emptyHint}</p>
+        <div className="about-card empty-state-card">
+          <h3 className="empty-state-title">{t.emptyTitle}</h3>
+          <p className="empty-state-hint">{t.emptyHint}</p>
         </div>
       )}
 
-      {data && data.totalPages > 1 && (
+      {!loading && data && data.totalPages > 1 && (
         <PaginationBar
           currentPage={filters.page}
           totalPages={data.totalPages}

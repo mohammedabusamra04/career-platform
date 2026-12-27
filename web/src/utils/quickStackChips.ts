@@ -6,6 +6,7 @@ import {
   normalizeStackQuery,
 } from '../../../src/modules/preferences/framework.taxonomy.js';
 import { normalizeArabicText } from '../../../src/modules/preferences/stackAlias.config.js';
+import { getSpecLabel } from '../i18n/copy.js';
 import type { TrendingStackItem } from '../types/publicApi.js';
 
 export interface QuickStackChip {
@@ -13,6 +14,12 @@ export interface QuickStackChip {
   slug: string;
   labelEn: string;
   labelAr: string;
+}
+
+export interface GroupedFrameworkOptions {
+  specialization: Specialization;
+  label: string;
+  options: QuickStackChip[];
 }
 
 const TRACK_KEYWORD_MAP: ReadonlyArray<{
@@ -63,10 +70,10 @@ const TRACK_KEYWORD_MAP: ReadonlyArray<{
 
 const STATIC_FALLBACK_CHIPS: readonly QuickStackChip[] = [
   { id: 'NODEJS_TS', slug: 'node.js', labelEn: 'Node.js / TS', labelAr: 'Node.js / TS' },
-  { id: 'REACT', slug: 'react', labelEn: 'React', labelAr: 'رياكت (React)' },
+  { id: 'REACT', slug: 'react', labelEn: 'React', labelAr: 'React' },
   { id: 'DJANGO_PYTHON', slug: 'python', labelEn: 'Python / Django', labelAr: 'Python / Django' },
-  { id: 'DOCKER_K8S', slug: 'docker', labelEn: 'Docker & K8s', labelAr: 'دوكر & K8s' },
-  { id: 'FLUTTER', slug: 'flutter', labelEn: 'Flutter', labelAr: 'فلاتر (Flutter)' },
+  { id: 'DOCKER_K8S', slug: 'docker', labelEn: 'Docker & K8s', labelAr: 'Docker & K8s' },
+  { id: 'FLUTTER', slug: 'flutter', labelEn: 'Flutter', labelAr: 'Flutter' },
   { id: 'SQL_POSTGRES', slug: 'postgresql', labelEn: 'PostgreSQL', labelAr: 'PostgreSQL' },
 ];
 
@@ -93,6 +100,7 @@ function detectSpecializationFromQuery(query: string): Specialization | null {
  * 1) Specialization dropdown selection -> chips from FRAMEWORK_TAXONOMY[specialization]
  * 2) Track keyword typed in search box -> instant swap via FRAMEWORK_TAXONOMY
  * 3) Default -> top 6 trending stacks from GET /api/public/stats (with static fallback)
+ * Technical labels remain in English across both UI languages.
  */
 const APPROVED_CHIP_SPECS = new Set<string>(Object.keys(FRAMEWORK_TAXONOMY));
 
@@ -112,7 +120,7 @@ export function resolveQuickStackChips(params: {
       id: opt.id,
       slug: opt.aliases[0] ?? opt.labelEn.toLowerCase(),
       labelEn: opt.labelEn,
-      labelAr: opt.labelAr,
+      labelAr: opt.labelEn,
     }));
   }
 
@@ -121,7 +129,7 @@ export function resolveQuickStackChips(params: {
       id: item.id,
       slug: item.slug,
       labelEn: item.labelEn,
-      labelAr: item.labelAr,
+      labelAr: item.labelEn,
     }));
   }
 
@@ -138,7 +146,20 @@ export function resolveFrameworkSelectOptions(specialization: string): QuickStac
     id: opt.id,
     slug: opt.aliases[0] ?? opt.labelEn.toLowerCase(),
     labelEn: opt.labelEn,
-    labelAr: opt.labelAr,
+    labelAr: opt.labelEn,
+  }));
+}
+
+export function resolveGroupedFrameworkOptions(): GroupedFrameworkOptions[] {
+  return (Object.keys(FRAMEWORK_TAXONOMY) as Specialization[]).map((spec) => ({
+    specialization: spec,
+    label: getSpecLabel(spec, 'en'),
+    options: getFrameworksForSpecializations([spec]).map((opt) => ({
+      id: opt.id,
+      slug: opt.aliases[0] ?? opt.labelEn.toLowerCase(),
+      labelEn: opt.labelEn,
+      labelAr: opt.labelEn,
+    })),
   }));
 }
 

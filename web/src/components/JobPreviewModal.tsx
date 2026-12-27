@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExternalLink, Flag, X } from 'lucide-react';
 import {
   formatScopeLabel,
@@ -8,7 +8,7 @@ import {
   type UiLang,
 } from '../i18n/copy.js';
 import type { PublicJobItem, ReportBrokenLinkResult } from '../types/publicApi.js';
-import { formatRelativeDate } from './JobCard.js';
+import { cleanJobSkills, formatRelativeDate } from '../utils/jobDisplay.js';
 
 interface JobPreviewModalProps {
   job: PublicJobItem | null;
@@ -19,6 +19,28 @@ interface JobPreviewModalProps {
 export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
   const [reportState, setReportState] = useState<'idle' | 'loading' | 'ok' | 'dup' | 'err'>('idle');
 
+  useEffect(() => {
+    if (!job) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [job, onClose]);
+
   if (!job) {
     return null;
   }
@@ -27,6 +49,7 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
   const specLabel = getSpecLabel(job.primarySpecialization, lang);
   const sourceLabel = formatSourceLabel(job.source, lang);
   const scopeLabel = formatScopeLabel(job.remoteScope, job.location, job.country, lang);
+  const visibleSkills = cleanJobSkills(job.skills, job.title);
 
   const handleReport = async () => {
     setReportState('loading');
@@ -68,10 +91,10 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
       >
         <div className="modal-header">
           <div>
-            <h2 style={{ margin: '0 0 6px', fontSize: '1.2rem' }} dir="auto">
+            <h2 className="modal-title" dir="auto">
               {job.title}
             </h2>
-            <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }} dir="auto">
+            <div className="modal-subtitle" dir="auto">
               {job.company} {job.location ? `· ${job.location}` : ''}
             </div>
           </div>
@@ -81,7 +104,7 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
         </div>
 
         <div className="badges-row">
-          <span className="badge badge-spec">{specLabel}</span>
+          <span className="badge badge-spec mono-ltr">{specLabel}</span>
           <span className="badge">
             {t.sourceLabel}: {sourceLabel}
           </span>
@@ -100,10 +123,10 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
           )}
         </div>
 
-        {job.skills.length > 0 && (
+        {visibleSkills.length > 0 && (
           <div className="stack-tags">
-            {job.skills.map((skill) => (
-              <span key={skill} className="stack-tag">
+            {visibleSkills.map((skill) => (
+              <span key={skill} className="stack-tag" dir="auto">
                 {skill}
               </span>
             ))}

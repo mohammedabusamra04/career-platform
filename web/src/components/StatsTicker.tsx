@@ -14,7 +14,7 @@ export function StatsTicker({ stats, lang }: StatsTickerProps) {
   const t = getUiCopy(lang);
   const topStackNames = stats.trendingStacks
     .slice(0, 4)
-    .map((s) => (lang === 'ar' ? s.labelAr : s.labelEn))
+    .map((s) => s.labelEn)
     .join(' · ');
 
   const renderGroup = (key: string, hidden: boolean) => (

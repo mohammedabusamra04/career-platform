@@ -1,39 +1,45 @@
 export type UiLang = 'ar' | 'en';
 
 export const SPEC_LABELS: Readonly<Record<string, { ar: string; en: string }>> = {
-  BACKEND: { ar: 'باك إند (Backend)', en: 'Backend' },
-  FRONTEND: { ar: 'فرونت إند (Frontend)', en: 'Frontend' },
-  FULLSTACK: { ar: 'فول ستاك (Full-Stack)', en: 'Full-Stack' },
-  MOBILE: { ar: 'موبايل (Mobile)', en: 'Mobile' },
-  DEVOPS: { ar: 'ديف أوبس وسحابة (DevOps)', en: 'DevOps & Cloud' },
-  UIUX: { ar: 'تصميم UI/UX', en: 'UI/UX Design' },
-  DATA: { ar: 'البيانات والتحليل (Data)', en: 'Data & Analytics' },
-  QA: { ar: 'اختبار الجودة (QA)', en: 'QA & Testing' },
-  SECURITY: { ar: 'الأمن السيبراني (Security)', en: 'Cybersecurity' },
-  AI_ENGINEER: { ar: 'الذكاء الاصطناعي (AI/ML)', en: 'AI / ML' },
+  BACKEND: { ar: 'Backend', en: 'Backend' },
+  FRONTEND: { ar: 'Frontend', en: 'Frontend' },
+  FULLSTACK: { ar: 'Full-Stack', en: 'Full-Stack' },
+  MOBILE: { ar: 'Mobile', en: 'Mobile' },
+  DEVOPS: { ar: 'DevOps', en: 'DevOps' },
+  UIUX: { ar: 'UI/UX', en: 'UI/UX' },
+  DATA: { ar: 'Data', en: 'Data' },
+  QA: { ar: 'QA', en: 'QA' },
+  SECURITY: { ar: 'Security', en: 'Security' },
+  AI_ENGINEER: { ar: 'AI/ML', en: 'AI/ML' },
 };
 
 export const MARKET_LABELS: Readonly<Record<string, { ar: string; en: string }>> = {
-  '': { ar: 'كل الأسواق', en: 'All Markets' },
-  ARAB_REMOTE: { ar: 'عن بُعد (السوق العربي)', en: 'Arab Remote' },
-  GLOBAL_REMOTE: { ar: 'عن بُعد (دولي / عالمي)', en: 'Global Remote' },
-  LOCAL: { ar: 'محلي (حسب الدولة)', en: 'Local (By Country)' },
+  '': { ar: 'الكل', en: 'All' },
+  ARAB_REMOTE: { ar: 'عن بُعد (عربي)', en: 'Arab Remote' },
+  GLOBAL_REMOTE: { ar: 'عن بُعد (عالمي)', en: 'Global Remote' },
+  LOCAL: { ar: 'محلي', en: 'Local' },
 };
 
 export const EXPERIENCE_LABELS: Readonly<Record<string, { ar: string; en: string }>> = {
   ALL: { ar: 'كل المستويات', en: 'All Levels' },
-  INTERN: { ar: 'تدريب (Intern)', en: 'Intern' },
-  JUNIOR: { ar: 'مبتدئ (Junior)', en: 'Junior' },
-  MID: { ar: 'متوسط (Mid)', en: 'Mid-Level' },
-  SENIOR: { ar: 'خبير (Senior)', en: 'Senior' },
+  INTERN: { ar: 'Intern', en: 'Intern' },
+  JUNIOR: { ar: 'Junior', en: 'Junior' },
+  MID: { ar: 'Mid', en: 'Mid' },
+  SENIOR: { ar: 'Senior', en: 'Senior' },
 };
 
 export const WORK_TYPE_LABELS: Readonly<Record<string, { ar: string; en: string }>> = {
-  '': { ar: 'كل أنماط التعاقد', en: 'All Contract Types' },
+  '': { ar: 'الكل', en: 'All' },
   FULL_TIME: { ar: 'دوام كامل', en: 'Full-time' },
   PART_TIME: { ar: 'دوام جزئي', en: 'Part-time' },
-  CONTRACT: { ar: 'عقد / مستقل', en: 'Contract' },
+  CONTRACT: { ar: 'فريلانس / عقد', en: 'Freelance / Contract' },
   INTERNSHIP: { ar: 'تدريب', en: 'Internship' },
+};
+
+export const WINDOW_LABELS: Readonly<Record<'7d' | '3d' | '24h', { ar: string; en: string }>> = {
+  '7d': { ar: 'الكل (آخر 7 أيام)', en: 'All (Last 7 days)' },
+  '3d': { ar: 'آخر 3 أيام', en: 'Last 3 days' },
+  '24h': { ar: 'آخر 24 ساعة', en: 'Last 24 hours' },
 };
 
 export const COUNTRY_OPTIONS: ReadonlyArray<{ code: string; ar: string; en: string }> = [
@@ -57,27 +63,32 @@ export const UI_COPY = {
     brand: 'DeployMe',
     navJobs: 'الوظائف',
     navAbout: 'عن DeployMe',
-    botCta: 'بوت تيليجرام',
-    headline: 'وقف تدور في 20 موقع، خلي فرص تخصصك البرمجي توصلك',
+    botCta: 'بوت Telegram',
+    headlineLead: 'بدك تعرف شو مطلوب في مجالك هاليومين؟',
+    headlineAccent: 'تصفح أحدث الفرص على رواق',
     subtitle:
-      'تصفح وظائف البرمجة والتقنية عن بعد وهجين وفي المقر بمكان واحد، أو استلم الفرص اللي تناسبك كل مساء على Telegram.',
-    eveningBadge: 'ملخص تيليجرام يومي يجمع لك المهم فقط كل مساء',
-    searchPlaceholder: 'ابحث بالمهارة أو المسمى (مثل: Node.js, PostgreSQL, React, بايثون...)',
+      'تصفح وظائف البرمجة والتقنية عبر كل أنماط العمل بمكان واحد، أو استلم الفرص اللي تناسبك كل مساء على Telegram.',
+    eveningBadge: 'ملخص Telegram يومي يجمع لك المهم فقط كل مساء',
+    searchPlaceholder: 'ابحث بالمهارة أو المسمى (مثل: Node.js, PostgreSQL, React, Python...)',
+    clearSearch: 'مسح البحث',
     quickChipsLabel: 'تصفية سريعة:',
     specLabel: 'التخصص',
-    allSpecs: 'كل التخصصات (10 مسارات)',
-    frameworkLabel: 'الفريمورك / التقنية',
-    allFrameworks: 'كل الفريموركس',
-    marketLabel: 'نطاق العمل',
+    allSpecs: 'كل التخصصات',
+    frameworkLabel: 'المهارة / الأداة',
+    allFrameworks: 'كل التقنيات',
+    marketLabel: 'نظام العمل',
     countryLabel: 'الدولة',
     anyCountry: 'أي دولة',
     expLabel: 'الخبرة',
-    workLabel: 'نوع التعاقد',
+    workLabel: 'نوع الدوام',
     windowLabel: 'تاريخ النشر',
     resetFilters: 'إعادة ضبط',
+    activeFiltersLabel: 'الفلاتر المفعّلة:',
     resultsCount: (n: number) => `عرض ${n} فرصة مطابقة`,
+    loadingResults: 'جاري تحديث النتائج...',
+    pageCounter: (page: number, totalPages: number) => `صفحة ${page} من ${totalPages}`,
     emptyTitle: 'لا توجد فرص مطابقة لبحثك حالياً',
-    emptyHint: 'جرّب توسيع نافذة الوقت إلى 7 أيام أو تغيير التخصص أو البحث بكلمة أخرى.',
+    emptyHint: 'جرّب توسيع تاريخ النشر إلى 7 أيام أو تغيير التخصص أو البحث بكلمة أخرى.',
     apply: 'تقديم مباشر',
     preview: 'التفاصيل',
     close: 'إغلاق',
@@ -99,13 +110,27 @@ export const UI_COPY = {
     tickerTrending: 'الأكثر طلباً:',
     aboutTitle: 'عن',
     aboutSummary:
-      'أنا محمد أبو سمرة، مهندس برمجيات. عملت DeployMe لأن الواحد صار يتشتت بين مواقع توظيف كثيرة، والمهارات المطلوبة في السوق بتتغير كل يوم فمش سهل تلاحق شو المطلوب فعليا. الفكرة بسيطة: مكان واحد يجمع فرص التقنية الموثوقة بكل أنماط العمل عبر 10 تخصصات، مع بحث واضح بالتقنيات وملخص يوصلك كل مساء على تيليجرام بدون تسجيل دخول.',
+      'أنا محمد أبو سمرة، مهندس برمجيات. عملت DeployMe لأن الواحد صار يتشتت بين مواقع توظيف كثيرة، والمهارات المطلوبة في السوق بتتغير كل يوم فمش سهل تلاحق شو المطلوب فعلياً. الفكرة بسيطة: مكان واحد يجمع فرص التقنية الموثوقة بكل أنماط العمل، مع بحث واضح بالتقنيات وملخص يوصلك كل مساء على Telegram بدون تسجيل دخول.',
+    aboutHighlights: [
+      {
+        title: 'المهم بس:',
+        text: 'تخصصك والمهارات اللي بتهمك، بدون تسجيل دخول.',
+      },
+      {
+        title: 'روابط مفحوصة:',
+        text: 'فرص متجددة أول بأول بدون روابط معطلة أو مكررة.',
+      },
+      {
+        title: 'على راحتك:',
+        text: 'تصفحه على الويب وقت ما بدك، أو استلم ملخص هادي كل مساء على Telegram.',
+      },
+    ],
     contactTitle: 'للتواصل',
     contactSubtitle: 'يسعدني تواصلك لأي استفسار أو تعاون عبر:',
-    contactGithub: 'جيت هاب (GitHub)',
-    contactTelegram: 'تيليجرام (Telegram)',
-    contactWhatsapp: 'واتساب (WhatsApp)',
-    contactEmail: 'البريد الإلكتروني (Email)',
+    contactGithub: 'GitHub',
+    contactTelegram: 'Telegram',
+    contactWhatsapp: 'WhatsApp',
+    contactEmail: 'Email',
     footerText: 'DeployMe — رادار الفرص التقنية كل مساء',
   },
   en: {
@@ -113,26 +138,31 @@ export const UI_COPY = {
     navJobs: 'Jobs',
     navAbout: 'About',
     botCta: 'Telegram Bot',
-    headline: 'Stop checking 20 job boards, let the right software roles reach you',
+    headlineLead: 'Want to see what your field is hiring for right now?',
+    headlineAccent: 'Browse the latest roles calmly',
     subtitle:
-      'Browse remote, hybrid, and on-site software and tech jobs in one place, or receive roles matching your skills every evening on Telegram.',
+      'Browse software and tech roles across all work modes in one place, or receive matching opportunities every evening on Telegram.',
     eveningBadge: 'Daily Telegram digest with only what matters every evening',
     searchPlaceholder: 'Search by stack or role (e.g., Node.js, PostgreSQL, React, Python...)',
+    clearSearch: 'Clear search',
     quickChipsLabel: 'Quick stacks:',
-    specLabel: 'Track',
-    allSpecs: 'All 10 Tech Tracks',
-    frameworkLabel: 'Framework / Stack',
-    allFrameworks: 'All Frameworks',
-    marketLabel: 'Market Scope',
+    specLabel: 'Specialization',
+    allSpecs: 'All Specializations',
+    frameworkLabel: 'Skill / Tool',
+    allFrameworks: 'All Technologies',
+    marketLabel: 'Work Mode',
     countryLabel: 'Country',
     anyCountry: 'Any Country',
     expLabel: 'Experience',
-    workLabel: 'Contract Type',
+    workLabel: 'Job Type',
     windowLabel: 'Posted Within',
     resetFilters: 'Reset',
+    activeFiltersLabel: 'Active filters:',
     resultsCount: (n: number) => `Showing ${n} matching roles`,
+    loadingResults: 'Updating results...',
+    pageCounter: (page: number, totalPages: number) => `Page ${page} of ${totalPages}`,
     emptyTitle: 'No matching jobs found right now',
-    emptyHint: 'Try widening the time window to 7d or clearing one of the active filters.',
+    emptyHint: 'Try widening the time window to 7 days or clearing one of the active filters.',
     apply: 'Apply Direct',
     preview: 'Details',
     close: 'Close',
@@ -154,7 +184,21 @@ export const UI_COPY = {
     tickerTrending: 'Trending:',
     aboutTitle: 'About',
     aboutSummary:
-      "I'm Mohammed Abu Samra, a software engineer. I built DeployMe because searching across so many job boards gets scattered fast, and the skills the market asks for keep changing every day. The idea is simple: one place for verified tech roles across all work modes and 10 tracks, with clear stack search and a calm evening digest on Telegram, no login required.",
+      "I'm Mohammed Abu Samra, a software engineer. I built DeployMe because searching across so many job boards gets scattered fast, and the skills the market asks for keep changing every day. The idea is simple: one place for verified tech roles across all work modes, with clear stack search and a calm evening digest on Telegram, no login required.",
+    aboutHighlights: [
+      {
+        title: 'Only what matters:',
+        text: 'Your specialization and the skills you care about, no login required.',
+      },
+      {
+        title: 'Verified links:',
+        text: 'Fresh opportunities updated regularly with no broken or duplicate links.',
+      },
+      {
+        title: 'At your pace:',
+        text: 'Browse on the web whenever you want, or receive a calm evening digest on Telegram.',
+      },
+    ],
     contactTitle: 'Contact',
     contactSubtitle: 'Feel free to reach out for questions or collaboration:',
     contactGithub: 'GitHub',
@@ -166,9 +210,14 @@ export const UI_COPY = {
 } as const;
 
 const SPEC_LABEL_MAP = new Map<string, { ar: string; en: string }>(Object.entries(SPEC_LABELS));
+const MARKET_LABEL_MAP = new Map<string, { ar: string; en: string }>(Object.entries(MARKET_LABELS));
+const EXPERIENCE_LABEL_MAP = new Map<string, { ar: string; en: string }>(
+  Object.entries(EXPERIENCE_LABELS),
+);
 const WORK_TYPE_LABEL_MAP = new Map<string, { ar: string; en: string }>(
   Object.entries(WORK_TYPE_LABELS),
 );
+const WINDOW_LABEL_MAP = new Map<string, { ar: string; en: string }>(Object.entries(WINDOW_LABELS));
 
 export function getUiCopy(lang: UiLang) {
   return lang === 'en' ? UI_COPY.en : UI_COPY.ar;
@@ -183,9 +232,24 @@ export function getSpecLabel(spec: string, lang: UiLang): string {
   return pair ? getLocalizedText(pair, lang) : spec;
 }
 
+export function getMarketLabel(market: string, lang: UiLang): string {
+  const pair = MARKET_LABEL_MAP.get(market);
+  return pair ? getLocalizedText(pair, lang) : market;
+}
+
+export function getExperienceLabel(exp: string, lang: UiLang): string {
+  const pair = EXPERIENCE_LABEL_MAP.get(exp);
+  return pair ? getLocalizedText(pair, lang) : exp;
+}
+
 export function getWorkTypeLabel(workType: string, lang: UiLang): string {
   const pair = WORK_TYPE_LABEL_MAP.get(workType);
   return pair ? getLocalizedText(pair, lang) : workType;
+}
+
+export function getWindowLabel(win: string, lang: UiLang): string {
+  const pair = WINDOW_LABEL_MAP.get(win);
+  return pair ? getLocalizedText(pair, lang) : win;
 }
 
 const SOURCE_LABEL_MAP = new Map<string, { ar: string; en: string }>([
@@ -207,15 +271,15 @@ const SOURCE_LABEL_MAP = new Map<string, { ar: string; en: string }>([
   ['linkedin', { ar: 'LinkedIn', en: 'LinkedIn' }],
   ['wuzzuf', { ar: 'Wuzzuf', en: 'Wuzzuf' }],
   ['forasna', { ar: 'Forasna', en: 'Forasna' }],
-  ['baeed', { ar: 'بعيد (Baeed)', en: 'Baeed' }],
-  ['mostaql', { ar: 'مستقل (Mostaql)', en: 'Mostaql' }],
-  ['mostaqel', { ar: 'مستقل (Mostaql)', en: 'Mostaql' }],
+  ['baeed', { ar: 'Baeed', en: 'Baeed' }],
+  ['mostaql', { ar: 'Mostaql', en: 'Mostaql' }],
+  ['mostaqel', { ar: 'Mostaql', en: 'Mostaql' }],
   ['bayt', { ar: 'Bayt', en: 'Bayt' }],
   ['tanqeeb', { ar: 'Tanqeeb', en: 'Tanqeeb' }],
   ['naukrigulf', { ar: 'Naukrigulf', en: 'Naukrigulf' }],
   ['akhtaboot', { ar: 'Akhtaboot', en: 'Akhtaboot' }],
   ['gulftalent', { ar: 'GulfTalent', en: 'GulfTalent' }],
-  ['for9a', { ar: 'فرصة (For9a)', en: 'For9a' }],
+  ['for9a', { ar: 'For9a', en: 'For9a' }],
   ['remotive', { ar: 'Remotive', en: 'Remotive' }],
   ['arbeitnow', { ar: 'Arbeitnow', en: 'Arbeitnow' }],
   ['himalayas', { ar: 'Himalayas', en: 'Himalayas' }],

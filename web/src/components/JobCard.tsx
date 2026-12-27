@@ -1,6 +1,9 @@
 import { Building2, ExternalLink, MapPin } from 'lucide-react';
 import { getSpecLabel, getUiCopy, getWorkTypeLabel, type UiLang } from '../i18n/copy.js';
 import type { PublicJobItem } from '../types/publicApi.js';
+import { cleanJobSkills, formatRelativeDate } from '../utils/jobDisplay.js';
+
+export { formatRelativeDate };
 
 interface JobCardProps {
   job: PublicJobItem;
@@ -8,19 +11,11 @@ interface JobCardProps {
   onPreview: (job: PublicJobItem) => void;
 }
 
-export function formatRelativeDate(iso: string, lang: UiLang): string {
-  const diffHours = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000));
-  if (diffHours < 24) {
-    return lang === 'ar' ? `منذ ${diffHours} س` : `${diffHours}h ago`;
-  }
-  const days = Math.floor(diffHours / 24);
-  return lang === 'ar' ? `منذ ${days} ي` : `${days}d ago`;
-}
-
 export function JobCard({ job, lang, onPreview }: JobCardProps) {
   const t = getUiCopy(lang);
   const specLabel = getSpecLabel(job.primarySpecialization, lang);
   const workLabel = getWorkTypeLabel(job.workType, lang);
+  const visibleSkills = cleanJobSkills(job.skills, job.title).slice(0, 5);
 
   return (
     <article className="job-card">
@@ -36,12 +31,12 @@ export function JobCard({ job, lang, onPreview }: JobCardProps) {
       </button>
 
       <div className="job-company-row">
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+        <span className="job-meta-item">
           <Building2 size={14} />
           <span dir="auto">{job.company}</span>
         </span>
         {(job.location || job.country) && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span className="job-meta-item">
             <MapPin size={14} />
             <span dir="auto">{job.location || job.country}</span>
           </span>
@@ -49,17 +44,17 @@ export function JobCard({ job, lang, onPreview }: JobCardProps) {
       </div>
 
       <div className="badges-row">
-        <span className="badge badge-spec">{specLabel}</span>
+        <span className="badge badge-spec mono-ltr">{specLabel}</span>
         {job.workType && job.workType !== 'UNKNOWN' && (
           <span className="badge badge-green">{workLabel}</span>
         )}
         <span className="badge">{formatRelativeDate(job.publishedAt, lang)}</span>
       </div>
 
-      {job.skills.length > 0 && (
+      {visibleSkills.length > 0 && (
         <div className="stack-tags">
-          {job.skills.slice(0, 5).map((skill) => (
-            <span key={skill} className="stack-tag">
+          {visibleSkills.map((skill) => (
+            <span key={skill} className="stack-tag" dir="auto">
               {skill}
             </span>
           ))}
