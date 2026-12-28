@@ -1112,17 +1112,17 @@ html[dir='rtl'] .stats-ticker-track {
   pointer-events: none;
   z-index: 0;
   background-image:
-    linear-gradient(to right, rgba(56, 189, 248, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(56, 189, 248, 0.055) 1px, transparent 1px);
-  background-size: 96px 96px;
-  mask-image: radial-gradient(ellipse 86% 62% at 50% 6%, #000 28%, transparent 92%);
-  -webkit-mask-image: radial-gradient(ellipse 86% 62% at 50% 6%, #000 28%, transparent 92%);
+    linear-gradient(to right, rgba(56, 189, 248, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.12) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 95% 78% at 50% 10%, #000 35%, transparent 96%);
+  -webkit-mask-image: radial-gradient(ellipse 95% 78% at 50% 10%, #000 35%, transparent 96%);
 }
 
 [data-theme='light'] .bg-tiles {
   background-image:
-    linear-gradient(to right, rgba(2, 132, 199, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(2, 132, 199, 0.06) 1px, transparent 1px);
+    linear-gradient(to right, rgba(2, 132, 199, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(2, 132, 199, 0.12) 1px, transparent 1px);
 }
 
 .bg-aura {
@@ -1131,14 +1131,14 @@ html[dir='rtl'] .stats-ticker-track {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(62% 44% at 80% 4%, rgba(41, 182, 246, 0.12), transparent 70%),
-    radial-gradient(46% 36% at 14% 10%, rgba(34, 197, 94, 0.06), transparent 72%);
+    radial-gradient(66% 50% at 82% 6%, rgba(41, 182, 246, 0.19), transparent 72%),
+    radial-gradient(50% 40% at 14% 12%, rgba(34, 197, 94, 0.09), transparent 74%);
 }
 
 [data-theme='light'] .bg-aura {
   background:
-    radial-gradient(62% 44% at 80% 4%, rgba(2, 132, 199, 0.09), transparent 70%),
-    radial-gradient(46% 36% at 14% 10%, rgba(22, 163, 74, 0.05), transparent 72%);
+    radial-gradient(66% 50% at 82% 6%, rgba(2, 132, 199, 0.14), transparent 72%),
+    radial-gradient(50% 40% at 14% 12%, rgba(22, 163, 74, 0.08), transparent 74%);
 }
 
 .bg-grain {
@@ -1146,7 +1146,7 @@ html[dir='rtl'] .stats-ticker-track {
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.03;
+  opacity: 0.035;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 }
 
@@ -1163,17 +1163,29 @@ html[dir='rtl'] .stats-ticker-track {
 }
 
 .hero-banner {
-  border: 1px solid rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.24);
   border-radius: 14px;
   padding: 24px 26px;
-  background: linear-gradient(155deg, rgba(10, 24, 44, 0.72), rgba(7, 17, 32, 0.86));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  background: linear-gradient(155deg, rgba(10, 24, 44, 0.42), rgba(7, 17, 32, 0.56));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
 [data-theme='light'] .hero-banner {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.86), rgba(240, 249, 255, 0.92));
-  border-color: rgba(2, 132, 199, 0.2);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.68), rgba(240, 249, 255, 0.78));
+  border-color: rgba(2, 132, 199, 0.22);
   box-shadow: none;
+}
+
+.filters-panel {
+  background: rgba(13, 21, 34, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+[data-theme='light'] .filters-panel {
+  background: rgba(255, 255, 255, 0.78);
 }
 
 .status-legend {
