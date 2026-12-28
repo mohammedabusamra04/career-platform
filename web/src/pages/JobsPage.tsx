@@ -45,7 +45,10 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
       const next = new Set(prev);
       next.add(job.id);
       try {
-        window.localStorage.setItem('deployme_visited_jobs', JSON.stringify(Array.from(next).slice(-200)));
+        window.localStorage.setItem(
+          'deployme_visited_jobs',
+          JSON.stringify(Array.from(next).slice(-200)),
+        );
       } catch {
         // ignore storage quota errors
       }
@@ -55,12 +58,12 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
 
   const hasActiveFilter = Boolean(
     filters.q.trim() ||
-      filters.spec ||
-      filters.market ||
-      filters.country ||
-      filters.work ||
-      (filters.exp && filters.exp !== 'ALL') ||
-      filters.window !== '7d',
+    filters.spec ||
+    filters.market ||
+    filters.country ||
+    filters.work ||
+    (filters.exp && filters.exp !== 'ALL') ||
+    filters.window !== '7d',
   );
 
   const chips = useMemo(
@@ -202,7 +205,8 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
           <div className="jobs-grid">
             {data.jobs.map((job) => {
               const publishedMs = Date.parse(job.publishedAt);
-              const isFresh = Number.isFinite(publishedMs) && Date.now() - publishedMs <= 24 * 60 * 60 * 1000;
+              const isFresh =
+                Number.isFinite(publishedMs) && Date.now() - publishedMs <= 24 * 60 * 60 * 1000;
               return (
                 <JobCard
                   key={job.id}
