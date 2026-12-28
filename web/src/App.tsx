@@ -94,9 +94,7 @@ export function App() {
             <span className="brand-deploy">Deploy</span>
             <span className="brand-me">Me</span>
           </span>{' '}
-          {lang === 'ar'
-            ? '— رادار الفرص التقنية كل مساء'
-            : '— Your calm evening tech job radar'}
+          {lang === 'ar' ? '— رادار الفرص التقنية كل مساء' : '— Your calm evening tech job radar'}
         </div>
       </footer>
     </div>
