@@ -5,7 +5,10 @@ import { ForasnaJobSource } from '../../src/modules/jobs/sources/regionalMena/fo
 import { For9aJobSource } from '../../src/modules/jobs/sources/regionalMena/for9a.source.js';
 import { GreenhouseJobSource } from '../../src/modules/jobs/sources/globalApi/greenhouse.source.js';
 import { LeverJobSource } from '../../src/modules/jobs/sources/globalApi/lever.source.js';
-import { AshbyJobSource } from '../../src/modules/jobs/sources/globalApi/ashby.source.js';
+import {
+  AshbyJobSource,
+  DEFAULT_ASHBY_BOARDS,
+} from '../../src/modules/jobs/sources/globalApi/ashby.source.js';
 import { JobSourceType } from '../../src/modules/jobs/job.types.js';
 import { ExperienceLevel } from '../../src/shared/types/job.js';
 import { JobCollectionService } from '../../src/modules/jobs/job.collection.service.js';
@@ -169,6 +172,32 @@ describe('TASK-61 (RED/GREEN): Free Arab & Global Internship Ingestion (Zero-Pay
       url: 'https://jobs.ashbyhq.com/linear/ashby-1',
       applicationUrl: 'https://jobs.ashbyhq.com/linear/ashby-1/application',
     });
+  });
+
+  it('DEFAULT_ASHBY_BOARDS includes Batch 1 slugs and single-encodes spaces once', async () => {
+    expect(DEFAULT_ASHBY_BOARDS).toEqual(
+      expect.arrayContaining([
+        'linear',
+        'vercel',
+        'supabase',
+        'posthog',
+        'resend',
+        'qdrant.tech',
+        'scale army careers',
+      ]),
+    );
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ jobs: [] }),
+    });
+    global.fetch = fetchMock;
+
+    await new AshbyJobSource(['scale army careers']).fetchJobs();
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.ashbyhq.com/posting-api/job-board/scale%20army%20careers',
+      expect.any(Object),
+    );
   });
 
   it('JobCollectionService.ingestJobs unwraps Google Alerts links and drops paywalled internship URLs', async () => {

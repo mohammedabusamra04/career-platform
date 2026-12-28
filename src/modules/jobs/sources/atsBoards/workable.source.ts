@@ -27,6 +27,14 @@ export const DEFAULT_WORKABLE_BOARDS: readonly string[] = [
   'open-252',
   'remotebase',
   'arabicai',
+  'workmotion',
+  'bask-health-1',
+  'mrsool-3',
+  'sihamco',
+  'mullers-solutions-1',
+  'robustagroup',
+  '99brightminds',
+  'parcelat',
 ];
 
 interface WorkableLocation {
