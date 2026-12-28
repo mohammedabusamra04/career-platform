@@ -38,7 +38,7 @@ export function AboutPage({ lang }: AboutPageProps) {
           </span>
         </h1>
 
-       <p className="about-summary">
+        <p className="about-summary">
           {t.aboutSummary.split('DeployMe').map((part, idx, arr) => (
             <span key={idx}>
               {part}
