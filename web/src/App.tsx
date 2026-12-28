@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getUiCopy, type UiLang } from './i18n/copy.js';
+import type { UiLang } from './i18n/copy.js';
 import type { PublicStatsData } from './types/publicApi.js';
 import { Header } from './components/Header.js';
 import { StatsTicker } from './components/StatsTicker.js';
@@ -68,6 +68,9 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <div className="bg-tiles" aria-hidden="true" />
+      <div className="bg-aura" aria-hidden="true" />
+      <div className="bg-grain" aria-hidden="true" />
       <Header
         currentPath={path}
         onNavigate={navigate}
@@ -81,12 +84,20 @@ export function App() {
         }}
       />
 
-      <StatsTicker stats={stats} lang={lang} />
+      {path !== '/about' && <StatsTicker stats={stats} lang={lang} />}
 
       {path === '/about' ? <AboutPage lang={lang} /> : <JobsPage lang={lang} stats={stats} />}
 
       <footer className="site-footer">
-        <div className="container">{getUiCopy(lang).footerText}</div>
+        <div className="container">
+          <span className="brand-wordmark" dir="ltr">
+            <span className="brand-deploy">Deploy</span>
+            <span className="brand-me">Me</span>
+          </span>{' '}
+          {lang === 'ar'
+            ? '— رادار الفرص التقنية كل مساء'
+            : '— Your calm evening tech job radar'}
+        </div>
       </footer>
     </div>
   );
