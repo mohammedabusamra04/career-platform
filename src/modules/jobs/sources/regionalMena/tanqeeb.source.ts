@@ -11,6 +11,13 @@ import {
   isListingOlderThan,
   type PageParseResult,
 } from '../core/paginatedSourceCollector.js';
+import {
+  isClosedOrExpiredListing,
+  isExcludedNonTechTitle,
+  isInvalidScrapedTitle,
+  isPaywalledOrMiddlemanUrl,
+  resolveWorkMode,
+} from '../core/regionalJobSupport.js';
 
 /**
  * Scrapes Tanqeeb (MENA/Arabic job search engine) across paginated pages and all 10 specializations.
@@ -79,7 +86,13 @@ export class TanqeebJobSource extends BaseJobSource {
         link = `https://www.tanqeeb.com${link.startsWith('/') ? '' : '/'}${link}`;
       }
 
-      if (seenUrls.has(link)) {
+      if (
+        seenUrls.has(link) ||
+        isPaywalledOrMiddlemanUrl(link) ||
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing($(el).text()) ||
+        isExcludedNonTechTitle(title)
+      ) {
         continue;
       }
       seenUrls.add(link);
@@ -108,9 +121,10 @@ export class TanqeebJobSource extends BaseJobSource {
         $(el).find('.job-card-description-source, .card-desc, p, .snippet').first().text().trim() ||
         `${title} at ${company} in ${location}`;
 
-      const isRemote =
-        query.workType === WorkType.REMOTE ||
-        /remote|عن بعد/i.test(`${title} ${location} ${description}`);
+      const workType = resolveWorkMode(`${title} ${location} ${description}`, {
+        remote: /remote|عن بعد/i.test(`${title} ${location} ${description}`),
+      });
+      const isRemote = workType === WorkType.REMOTE;
       const publishedAt = explicitDate ?? context.now;
 
       items.push({
@@ -122,7 +136,7 @@ export class TanqeebJobSource extends BaseJobSource {
         location,
         country: undefined,
         remote: isRemote,
-        workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.ON_SITE,
+        workType,
         experienceLevel: ExperienceLevel.UNKNOWN,
         description,
         skills: query.skills || [],

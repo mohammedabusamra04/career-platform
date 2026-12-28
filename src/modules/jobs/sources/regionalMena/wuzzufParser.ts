@@ -13,7 +13,13 @@ import {
   logZeroYieldHtml,
   type PageParseResult,
 } from '../core/paginatedSourceCollector.js';
-import { isPaywalledOrMiddlemanUrl } from '../core/regionalJobSupport.js';
+import {
+  isClosedOrExpiredListing,
+  isExcludedNonTechTitle,
+  isInvalidScrapedTitle,
+  isPaywalledOrMiddlemanUrl,
+  resolveWorkMode,
+} from '../core/regionalJobSupport.js';
 
 export interface WuzzufApiAttributes {
   title?: string;
@@ -81,7 +87,17 @@ function parseWuzzufJsonApiPage(
         : attrs.slug
           ? `${baseUrl}/jobs/p/${attrs.slug}`
           : '';
-      if (!link || isPaywalledOrMiddlemanUrl(link)) continue;
+      const title = attrs.title.trim();
+      const rawDesc = [attrs.description, attrs.requirements].filter(Boolean).join(' ');
+      if (
+        !link ||
+        isPaywalledOrMiddlemanUrl(link) ||
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(`${title} ${rawDesc}`) ||
+        isExcludedNonTechTitle(title)
+      ) {
+        continue;
+      }
 
       const company =
         (entry.relationships?.company?.data?.id
@@ -91,15 +107,15 @@ function parseWuzzufJsonApiPage(
         [attrs.location?.city?.name, attrs.location?.country?.name].filter(Boolean).join(', ') ||
         query.location ||
         'Egypt';
-      const isRemote =
-        query.workType === WorkType.REMOTE ||
-        attrs.workplaceArrangement?.translations?.displayed_name?.en === 'remote' ||
-        /remote|عن بعد/i.test(`${attrs.title} ${location}`);
-      const rawDesc = [attrs.description, attrs.requirements].filter(Boolean).join(' ');
+      const workplaceName = attrs.workplaceArrangement?.translations?.displayed_name?.en;
+      const workType = resolveWorkMode(`${title} ${location} ${rawDesc}`, {
+        workplace: workplaceName,
+        remote: workplaceName === 'remote' || /remote|عن بعد/i.test(`${title} ${location}`),
+      });
 
       items.push(
         buildPaginatedJob({
-          title: attrs.title.trim(),
+          title,
           company,
           source: JobSourceType.WUZZUF,
           link,
@@ -107,7 +123,8 @@ function parseWuzzufJsonApiPage(
           description: rawDesc
             ? sanitizeSingleLine(rawDesc)
             : `${attrs.title} at ${company} in ${location}`,
-          isRemote,
+          isRemote: workType === WorkType.REMOTE,
+          workType,
           publishedAt: explicitDate ?? context.now,
           scrapedAt: context.now,
           query,
@@ -153,7 +170,16 @@ function parseWuzzufHtmlPage(
     if (link && !link.startsWith('http')) {
       link = `${baseUrl}${link}`;
     }
-    if (!title || !link || isPaywalledOrMiddlemanUrl(link)) continue;
+    if (
+      !title ||
+      !link ||
+      isPaywalledOrMiddlemanUrl(link) ||
+      isInvalidScrapedTitle(title) ||
+      isClosedOrExpiredListing($(el).text()) ||
+      isExcludedNonTechTitle(title)
+    ) {
+      continue;
+    }
 
     const company =
       $(el).find('a.css-ipsyv7, a[class*="company"], .css-d7j1kk').first().text().trim() ||
@@ -162,8 +188,9 @@ function parseWuzzufHtmlPage(
       $(el).find('span.css-5wys0k, span[class*="location"]').first().text().trim() ||
       query.location ||
       'Egypt';
-    const isRemote =
-      query.workType === WorkType.REMOTE || /remote|عن بعد/i.test(`${title} ${location}`);
+    const workType = resolveWorkMode(`${title} ${location}`, {
+      remote: /remote|عن بعد/i.test(`${title} ${location}`),
+    });
 
     items.push(
       buildPaginatedJob({
@@ -173,7 +200,8 @@ function parseWuzzufHtmlPage(
         link,
         location,
         description: `${title} at ${company} in ${location}`,
-        isRemote,
+        isRemote: workType === WorkType.REMOTE,
+        workType,
         publishedAt: explicitDate ?? context.now,
         scrapedAt: context.now,
         query,

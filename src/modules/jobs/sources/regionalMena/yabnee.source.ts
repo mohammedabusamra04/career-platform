@@ -19,6 +19,7 @@ import {
   isInvalidScrapedTitle,
   matchesSearchQuery,
   resolveAbsoluteUrl,
+  resolveWorkMode,
 } from '../core/regionalJobSupport.js';
 import { resolveGeoMetadata } from '../core/geoEligibilityFilter.js';
 
@@ -138,7 +139,10 @@ export class YabneeJobSource extends BaseJobSource {
         continue;
       }
 
-      const isRemote = REMOTE_HINT_RE.test(`${title} ${rawLocation} ${snippet}`);
+      const workType = resolveWorkMode(`${title} ${rawLocation} ${snippet}`, {
+        remote: REMOTE_HINT_RE.test(`${title} ${rawLocation} ${snippet}`),
+      });
+      const isRemote = workType === WorkType.REMOTE;
       const geo = resolveGeoMetadata(rawLocation, isRemote);
 
       items.push(
@@ -151,7 +155,7 @@ export class YabneeJobSource extends BaseJobSource {
           country: geo.country,
           remote: isRemote,
           remoteScope: geo.remoteScope,
-          workType: isRemote ? WorkType.REMOTE : WorkType.ON_SITE,
+          workType,
           description: snippet || `${title} at ${company} in ${geo.location}`,
           skills: query?.skills || [],
           publishedAt: extractHtmlListingDate($, el, now) ?? now,

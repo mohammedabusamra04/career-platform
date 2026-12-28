@@ -23,7 +23,7 @@ export class For9aJobSource extends BaseJobSource {
     const isBackgroundCycle = !query?.jobTitle?.trim();
 
     if (wantsInternships) {
-      return this.fetchSection('/opportunities/internships?remote=1', query);
+      return this.fetchSection('/opportunities/internships', query);
     }
 
     const jobs = await this.fetchSection('/opportunities/jobs', query);
@@ -31,12 +31,7 @@ export class For9aJobSource extends BaseJobSource {
       return jobs;
     }
 
-    const internships = await this.fetchSection(
-      '/opportunities/internships?remote=1',
-      query,
-      25,
-      2,
-    );
+    const internships = await this.fetchSection('/opportunities/internships', query, 25, 2);
     return mergeUniqueJobsByUrl(jobs, internships);
   }
 

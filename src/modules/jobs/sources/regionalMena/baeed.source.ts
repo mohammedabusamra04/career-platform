@@ -5,6 +5,12 @@ import { BaseJobSource } from '../core/base.source.js';
 import { WorkType } from '../../../../shared/types/job.js';
 import logger from '../../../../shared/utils/logger.js';
 import {
+  isClosedOrExpiredListing,
+  isExcludedNonTechTitle,
+  isInvalidScrapedTitle,
+  isPaywalledOrMiddlemanUrl,
+} from '../core/regionalJobSupport.js';
+import {
   DEFAULT_HTML_HEADERS,
   DEFAULT_MAX_JOBS_PER_SOURCE,
   DEFAULT_MAX_PAGES_PER_QUERY,
@@ -81,6 +87,14 @@ export class BaeedJobSource extends BaseJobSource {
 
       if (!link.startsWith('http')) {
         link = `${this.baseUrl}${link.startsWith('/') ? '' : '/'}${link}`;
+      }
+      if (
+        isPaywalledOrMiddlemanUrl(link) ||
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing($(el).text()) ||
+        isExcludedNonTechTitle(title)
+      ) {
+        continue;
       }
 
       const company =

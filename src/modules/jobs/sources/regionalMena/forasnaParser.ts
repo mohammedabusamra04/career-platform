@@ -13,7 +13,13 @@ import {
   logZeroYieldHtml,
   type PageParseResult,
 } from '../core/paginatedSourceCollector.js';
-import { isPaywalledOrMiddlemanUrl } from '../core/regionalJobSupport.js';
+import {
+  isClosedOrExpiredListing,
+  isExcludedNonTechTitle,
+  isInvalidScrapedTitle,
+  isPaywalledOrMiddlemanUrl,
+  resolveWorkMode,
+} from '../core/regionalJobSupport.js';
 
 export interface ForasnaApiItem {
   id?: string;
@@ -76,11 +82,19 @@ function parseForasnaJsonApiPage(
       const description = attrs.description
         ? sanitizeSingleLine(attrs.description)
         : `${title} at ${company} in ${location}`;
-      const isRemote =
-        query.workType === WorkType.REMOTE ||
-        /remote|عن بعد/i.test(`${title} ${location} ${description}`);
       const link = `${baseUrl}/job/p/${entry.id}`;
-      if (isPaywalledOrMiddlemanUrl(link)) continue;
+      if (
+        isPaywalledOrMiddlemanUrl(link) ||
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(`${title} ${description}`) ||
+        isExcludedNonTechTitle(title)
+      ) {
+        continue;
+      }
+
+      const workType = resolveWorkMode(`${title} ${location} ${description}`, {
+        remote: /remote|عن بعد/i.test(`${title} ${location} ${description}`),
+      });
 
       items.push(
         buildPaginatedJob({
@@ -90,7 +104,8 @@ function parseForasnaJsonApiPage(
           link,
           location,
           description,
-          isRemote,
+          isRemote: workType === WorkType.REMOTE,
+          workType,
           publishedAt: explicitDate ?? context.now,
           scrapedAt: context.now,
           query,
@@ -133,14 +148,24 @@ function parseForasnaHtmlPage(
     if (link && !link.startsWith('http')) {
       link = `${baseUrl}${link}`;
     }
-    if (!title || !link || isPaywalledOrMiddlemanUrl(link)) continue;
+    if (
+      !title ||
+      !link ||
+      isPaywalledOrMiddlemanUrl(link) ||
+      isInvalidScrapedTitle(title) ||
+      isClosedOrExpiredListing($(el).text()) ||
+      isExcludedNonTechTitle(title)
+    ) {
+      continue;
+    }
 
     const company =
       $(el).find('[class*="company"], .employer-name').first().text().trim() || 'فرصنا Employer';
     const location =
       $(el).find('[class*="location"]').first().text().trim() || query.location || 'Egypt';
-    const isRemote =
-      query.workType === WorkType.REMOTE || /remote|عن بعد/i.test(`${title} ${location}`);
+    const workType = resolveWorkMode(`${title} ${location}`, {
+      remote: /remote|عن بعد/i.test(`${title} ${location}`),
+    });
 
     items.push(
       buildPaginatedJob({
@@ -150,7 +175,8 @@ function parseForasnaHtmlPage(
         link,
         location,
         description: `${title} at ${company} in ${location}`,
-        isRemote,
+        isRemote: workType === WorkType.REMOTE,
+        workType,
         publishedAt: explicitDate ?? context.now,
         scrapedAt: context.now,
         query,

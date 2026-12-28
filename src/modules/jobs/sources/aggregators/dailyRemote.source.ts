@@ -9,7 +9,11 @@ import {
 } from '../core/paginatedSourceCollector.js';
 import { extractJsonLdJobPostings } from '../core/jsonLdJobExtractor.js';
 import {
+  DEFAULT_SOURCE_MAX_AGE_MS,
   buildNormalizedScrapedJob,
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
   resolveAbsoluteUrl,
@@ -38,6 +42,24 @@ export class DailyRemoteJobSource extends BaseJobSource {
     return this.parseHtml(html, query);
   }
 
+  private isEligibleListing(
+    title: string,
+    rawLocation: string | undefined,
+    statusText: string,
+  ): boolean {
+    return (
+      !isInvalidScrapedTitle(title) &&
+      !isClosedOrExpiredListing(statusText) &&
+      isAllowedTechCategory([title]) &&
+      isGeoEligibleLocation(rawLocation, {
+        allowPalestine: true,
+        allowEmea: false,
+        allowMena: false,
+        allowEmptyAsWorldwide: false,
+      })
+    );
+  }
+
   private parseHtml(html: string, query?: JobSearchQuery): Job[] {
     const now = new Date();
     const jsonLd = extractJsonLdJobPostings(html, {
@@ -46,19 +68,14 @@ export class DailyRemoteJobSource extends BaseJobSource {
       fallbackCompany: 'DailyRemote Employer',
       fallbackLocation: '',
       defaultRemote: true,
-      maxAgeMs: Number.MAX_SAFE_INTEGER,
+      maxAgeMs: DEFAULT_SOURCE_MAX_AGE_MS,
       now,
     });
 
     if (jsonLd.items.length > 0) {
       return jsonLd.items
         .filter((job) =>
-          isGeoEligibleLocation(job.location, {
-            allowPalestine: true,
-            allowEmea: false,
-            allowMena: false,
-            allowEmptyAsWorldwide: false,
-          }),
+          this.isEligibleListing(job.title, job.location, `${job.title} ${job.description || ''}`),
         )
         .filter((job) =>
           matchesSearchQuery(`${job.title} ${job.company} ${job.description}`, query),
@@ -86,14 +103,7 @@ export class DailyRemoteJobSource extends BaseJobSource {
         card.find('.location, .job-location, .card-location, [class*="location"]').first().text(),
       );
 
-      if (
-        !isGeoEligibleLocation(rawLocation, {
-          allowPalestine: true,
-          allowEmea: false,
-          allowMena: false,
-          allowEmptyAsWorldwide: false,
-        })
-      ) {
+      if (!this.isEligibleListing(title, rawLocation, card.text())) {
         continue;
       }
 
