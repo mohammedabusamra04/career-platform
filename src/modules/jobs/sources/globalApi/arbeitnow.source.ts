@@ -4,6 +4,12 @@ import { BaseJobSource } from '../core/base.source.js';
 import { ExperienceLevel, WorkType } from '../../../../shared/types/job.js';
 import { extractDirectAtsUrl, isPaywalledOrMiddlemanUrl } from '../../sanitization/urlSanitizer.js';
 import { normalizeLocation } from '../../sanitization/locationNormalizer.js';
+import {
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
+  resolveWorkMode,
+} from '../core/regionalJobSupport.js';
 import logger from '../../../../shared/utils/logger.js';
 
 interface ArbeitnowJobItem {
@@ -32,7 +38,7 @@ export class ArbeitnowJobSource extends BaseJobSource {
   private readonly apiUrl = 'https://www.arbeitnow.com/api/job-board-api';
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
-    const effectiveQuery: JobSearchQuery = query ?? { jobTitle: 'Developer' };
+    const effectiveQuery: JobSearchQuery = query ?? { jobTitle: '' };
     try {
       const response = await fetch(this.apiUrl, {
         headers: {
@@ -54,10 +60,19 @@ export class ArbeitnowJobSource extends BaseJobSource {
 
       const keywords = [effectiveQuery.jobTitle, ...(effectiveQuery.skills || [])]
         .filter(Boolean)
-        .map((k) => (k as string).toLowerCase().trim());
+        .map((k) => (k as string).toLowerCase().trim())
+        .filter(Boolean);
 
       const filtered = data.data.filter((item) => {
         if (!item.title || !item.url) {
+          return false;
+        }
+        const tags = Array.isArray(item.tags) ? item.tags.filter(Boolean) : [];
+        if (
+          isInvalidScrapedTitle(item.title) ||
+          isClosedOrExpiredListing(`${item.title} ${item.description || ''}`) ||
+          !isAllowedTechCategory(tags.length > 0 ? [...tags, item.title] : [item.title])
+        ) {
           return false;
         }
 
@@ -65,7 +80,7 @@ export class ArbeitnowJobSource extends BaseJobSource {
           return true;
         }
 
-        const tagsText = Array.isArray(item.tags) ? item.tags.join(' ') : '';
+        const tagsText = tags.join(' ');
         const combined =
           `${item.title} ${item.company_name || ''} ${tagsText} ${item.location || ''}`.toLowerCase();
 
@@ -106,6 +121,10 @@ export class ArbeitnowJobSource extends BaseJobSource {
     }
 
     const loc = normalizeLocation(item.location, isRemote);
+    const workType = resolveWorkMode(
+      `${item.title || ''} ${item.location || ''} ${cleanDescription}`,
+      { remote: isRemote },
+    );
 
     return {
       title: item.title || query.jobTitle,
@@ -115,8 +134,8 @@ export class ArbeitnowJobSource extends BaseJobSource {
       url: listingUrl,
       location: item.location || (isRemote ? 'Remote (Worldwide)' : 'Europe'),
       country: loc.country,
-      remote: isRemote,
-      workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.HYBRID,
+      remote: workType === WorkType.REMOTE,
+      workType,
       experienceLevel: ExperienceLevel.UNKNOWN,
       description: cleanDescription || `${item.title} at ${item.company_name}`,
       skills: Array.isArray(item.tags) ? item.tags : query.skills || [],

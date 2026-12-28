@@ -4,7 +4,13 @@ import { WorkType } from '../../../../shared/types/job.js';
 import { BaseJobSource } from '../core/base.source.js';
 import { extractDirectAtsUrl, isPaywalledOrMiddlemanUrl } from '../../sanitization/urlSanitizer.js';
 import { DEFAULT_MAX_JOBS_PER_SOURCE } from '../core/paginatedSourceCollector.js';
-import { buildNormalizedScrapedJob, matchesSearchQuery } from '../core/regionalJobSupport.js';
+import {
+  buildNormalizedScrapedJob,
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
+  matchesSearchQuery,
+} from '../core/regionalJobSupport.js';
 import { parseRssOrAtomFeed } from '../core/rssFeedParser.js';
 
 export const REAL_WORK_FROM_ANYWHERE_FEEDS: readonly string[] = [
@@ -76,6 +82,15 @@ export class RealWorkFromAnywhereJobSource extends BaseJobSource {
         if (isPaywalledOrMiddlemanUrl(applyUrl)) continue;
 
         const { title, company } = splitTitleAndCompany(entry.title, entry.company);
+        if (
+          isInvalidScrapedTitle(title) ||
+          isClosedOrExpiredListing(`${title} ${entry.description}`) ||
+          !isAllowedTechCategory(
+            entry.categories.length > 0 ? [...entry.categories, title] : [title],
+          )
+        ) {
+          continue;
+        }
         const searchable = `${title} ${company} ${entry.categories.join(' ')} ${entry.description}`;
         if (!matchesSearchQuery(searchable, query)) continue;
 

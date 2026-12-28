@@ -8,8 +8,12 @@ import {
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
   formatSlugDisplayName,
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
+  resolveWorkMode,
 } from '../core/regionalJobSupport.js';
 
 export const DEFAULT_GREENHOUSE_BOARDS: readonly string[] = [
@@ -95,6 +99,15 @@ export class GreenhouseJobSource extends BaseJobSource {
         const departments = Array.isArray(item.departments)
           ? item.departments.map((d) => d.name || '').filter(Boolean)
           : [];
+        const hasValidDept = departments.length === 0 || isAllowedTechCategory(departments);
+        if (
+          isInvalidScrapedTitle(title) ||
+          isClosedOrExpiredListing(`${title} ${item.content || ''}`) ||
+          !hasValidDept ||
+          !isAllowedTechCategory([title])
+        ) {
+          continue;
+        }
         const searchable = `${title} ${companyName} ${location} ${departments.join(' ')} ${item.content || ''}`;
 
         if (!matchesSearchQuery(searchable, query)) {
@@ -102,7 +115,10 @@ export class GreenhouseJobSource extends BaseJobSource {
         }
 
         seenUrls.add(jobUrl);
-        const isRemote = REMOTE_HINT_RE.test(`${title} ${location}`);
+        const workType = resolveWorkMode(`${title} ${location} ${item.content || ''}`, {
+          remote: REMOTE_HINT_RE.test(`${title} ${location}`),
+        });
+        const isRemote = workType === WorkType.REMOTE;
         const publishedAt =
           tryParsePublicationDate(item.updated_at || item.first_published, now) ?? now;
 
@@ -115,9 +131,9 @@ export class GreenhouseJobSource extends BaseJobSource {
             applicationUrl: jobUrl,
             location: location || (isRemote ? 'Remote' : ''),
             remote: isRemote,
-            workType: isRemote ? WorkType.REMOTE : query?.workType || WorkType.ON_SITE,
+            workType,
             description: item.content,
-            skills: query?.skills || [],
+            skills: [...departments, ...(query?.skills || [])],
             publishedAt,
             now,
           }),

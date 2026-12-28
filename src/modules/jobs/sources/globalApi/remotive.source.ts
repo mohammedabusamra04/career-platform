@@ -5,7 +5,11 @@ import { ExperienceLevel, WorkType } from '../../../../shared/types/job.js';
 import { RemoteScope } from '../../../../shared/types/domain.types.js';
 import { extractDirectAtsUrl, isPaywalledOrMiddlemanUrl } from '../../sanitization/urlSanitizer.js';
 import { normalizeLocation } from '../../sanitization/locationNormalizer.js';
-import { isAllowedTechCategory, isInvalidScrapedTitle } from '../core/regionalJobSupport.js';
+import {
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
+} from '../core/regionalJobSupport.js';
 import logger from '../../../../shared/utils/logger.js';
 
 interface RemotiveJobItem {
@@ -30,9 +34,10 @@ export class RemotiveJobSource extends BaseJobSource {
   public readonly displayName = { ar: 'ريموتيف (Remotive)', en: 'Remotive' };
 
   async fetchJobs(query?: JobSearchQuery): Promise<Job[]> {
-    const effectiveQuery: JobSearchQuery = query ?? { jobTitle: 'Software' };
+    const effectiveQuery: JobSearchQuery = query ?? { jobTitle: '' };
     const searchTerm = effectiveQuery.jobTitle.trim();
-    const url = `https://remotive.com/api/remote-jobs?category=software-dev&search=${encodeURIComponent(searchTerm)}`;
+    const searchParam = searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : '';
+    const url = `https://remotive.com/api/remote-jobs?category=software-dev${searchParam}`;
 
     try {
       const response = await fetch(url, {
@@ -66,7 +71,13 @@ export class RemotiveJobSource extends BaseJobSource {
     if (!item.title || isInvalidScrapedTitle(item.title)) {
       return null;
     }
+    if (isClosedOrExpiredListing(`${item.title} ${item.description || ''}`)) {
+      return null;
+    }
     if (item.category && !isAllowedTechCategory([item.category])) {
+      return null;
+    }
+    if (!isAllowedTechCategory([item.title])) {
       return null;
     }
     const cleanDescription = (item.description || '')
