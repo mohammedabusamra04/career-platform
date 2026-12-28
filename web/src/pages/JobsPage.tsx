@@ -28,6 +28,40 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
   const [data, setData] = useState<PublicJobsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedJob, setSelectedJob] = useState<PublicJobItem | null>(null);
+  const [visitedIds, setVisitedIds] = useState<Set<string>>(() => {
+    try {
+      const raw = window.localStorage.getItem('deployme_visited_jobs');
+      const arr = raw ? (JSON.parse(raw) as string[]) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch {
+      return new Set();
+    }
+  });
+
+  const handlePreviewJob = (job: PublicJobItem) => {
+    setSelectedJob(job);
+    setVisitedIds((prev) => {
+      if (prev.has(job.id)) return prev;
+      const next = new Set(prev);
+      next.add(job.id);
+      try {
+        window.localStorage.setItem('deployme_visited_jobs', JSON.stringify(Array.from(next).slice(-200)));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const hasActiveFilter = Boolean(
+    filters.q.trim() ||
+      filters.spec ||
+      filters.market ||
+      filters.country ||
+      filters.work ||
+      (filters.exp && filters.exp !== 'ALL') ||
+      filters.window !== '7d',
+  );
 
   const chips = useMemo(
     () =>
@@ -150,11 +184,39 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
           ))}
         </div>
       ) : data && data.jobs.length > 0 ? (
-        <div className="jobs-grid">
-          {data.jobs.map((job) => (
-            <JobCard key={job.id} job={job} lang={lang} onPreview={setSelectedJob} />
-          ))}
-        </div>
+        <>
+          <div className="status-legend" aria-hidden="true">
+            <span className="legend-item">
+              <span className="legend-bar fresh" />
+              <span>{lang === 'ar' ? 'آخر 24 ساعة' : 'Last 24h'}</span>
+            </span>
+            <span className="legend-item">
+              <span className="legend-bar match" />
+              <span>{lang === 'ar' ? 'مطابق للفلتر' : 'Matches filter'}</span>
+            </span>
+            <span className="legend-item">
+              <span className="legend-bar visited" />
+              <span>{lang === 'ar' ? 'تمت زيارتها' : 'Visited'}</span>
+            </span>
+          </div>
+          <div className="jobs-grid">
+            {data.jobs.map((job) => {
+              const publishedMs = Date.parse(job.publishedAt);
+              const isFresh = Number.isFinite(publishedMs) && Date.now() - publishedMs <= 24 * 60 * 60 * 1000;
+              return (
+                <JobCard
+                  key={job.id}
+                  job={job}
+                  lang={lang}
+                  onPreview={handlePreviewJob}
+                  isFresh={isFresh}
+                  hasActiveFilter={hasActiveFilter}
+                  isVisited={visitedIds.has(job.id)}
+                />
+              );
+            })}
+          </div>
+        </>
       ) : (
         <div className="about-card empty-state-card">
           <h3 className="empty-state-title">{t.emptyTitle}</h3>
