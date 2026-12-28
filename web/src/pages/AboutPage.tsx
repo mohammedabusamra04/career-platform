@@ -50,7 +50,7 @@ export function AboutPage({ lang }: AboutPageProps) {
               )}
             </span>
           ))}
-        </p> 
+        </p>
 
         <div className="about-highlights">
           {t.aboutHighlights.map((item, idx) => (
