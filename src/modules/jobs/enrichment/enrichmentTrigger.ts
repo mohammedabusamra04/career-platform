@@ -18,6 +18,8 @@ export const ALWAYS_FULL_API_SOURCES = new Set<string>([
   'remote_ok',
   'remoteok',
   'real_work_from_anywhere',
+  'recruitee',
+  'neptune_careers',
 ]);
 
 export const HYBRID_API_OR_FALLBACK_SOURCES = new Set<string>(['wuzzuf', 'linkedin']);
@@ -50,6 +52,19 @@ export const SNIPPET_FALLBACK_SOURCES = new Set<string>([
   'yabnee',
   'workable',
   'teamtailor',
+  'breezy_hr',
+  'smart_recruiters',
+  'only_frontend_jobs',
+  'remotely_scaled',
+  'coding_job_board',
+  'jobspresso',
+  'remote_only',
+  'deel_careers',
+  'dynamite_jobs',
+  'opentrain_ai',
+  'career_spotlight',
+  'mawahebna',
+  'build_saudi',
 ]);
 
 const TRAILING_ELLIPSIS_RE = /(?:\.\.\.|…)\s*$/;

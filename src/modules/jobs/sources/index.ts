@@ -69,11 +69,51 @@ export { UnifonicJobSource, UNIFONIC_OFFERS_API_URL } from './regionalMena/unifo
 export { WorkableJobSource, DEFAULT_WORKABLE_BOARDS } from './atsBoards/workable.source.js';
 export { TeamtailorJobSource, DEFAULT_TEAMTAILOR_BOARDS } from './atsBoards/teamtailor.source.js';
 export {
+  RecruiteeJobSource,
+  DEFAULT_RECRUITEE_BOARDS,
+  RECRUITEE_ORIGIN_OVERRIDES,
+} from './atsBoards/recruitee.source.js';
+export { BreezyHrJobSource, DEFAULT_BREEZY_BOARDS } from './atsBoards/breezyHr.source.js';
+export {
+  SmartRecruitersJobSource,
+  DEFAULT_SMART_RECRUITERS_BOARDS,
+} from './atsBoards/smartRecruiters.source.js';
+export {
   RemoteFirstJobsJobSource,
   REMOTE_FIRST_JOBS_FEEDS,
 } from './globalApi/remoteFirstJobs.source.js';
 export { DjinniJobSource, DJINNI_RSS_FEEDS } from './globalApi/djinni.source.js';
 export { RemoteYeahJobSource, REMOTE_YEAH_RSS_FEEDS } from './globalApi/remoteYeah.source.js';
+export {
+  OnlyFrontendJobsJobSource,
+  ONLY_FRONTEND_JOBS_FEED_URL,
+} from './globalApi/onlyFrontendJobs.source.js';
+export {
+  RemotelyScaledJobSource,
+  REMOTELY_SCALED_TECH_FEEDS,
+} from './globalApi/remotelyScaled.source.js';
+export {
+  CodingJobBoardJobSource,
+  CODING_JOB_BOARD_URL,
+} from './globalApi/codingJobBoard.source.js';
+export { JobspressoJobSource, JOBSPRESSO_TECH_PAGES } from './globalApi/jobspresso.source.js';
+export { RemoteOnlyJobSource, REMOTE_ONLY_FEEDS } from './globalApi/remoteOnly.source.js';
+export { DeelCareersJobSource, DEEL_CAREERS_URL } from './globalApi/deelCareers.source.js';
+export { DynamiteJobsJobSource, DYNAMITE_JOBS_URL } from './aggregators/dynamiteJobs.source.js';
+export {
+  OpenTrainAiJobSource,
+  OPENTRAIN_PALESTINE_URL,
+} from './regionalMena/openTrainAi.source.js';
+export {
+  CareerSpotlightJobSource,
+  CAREER_SPOTLIGHT_MENA_URL,
+} from './regionalMena/careerSpotlight.source.js';
+export { MawahebnaJobSource, MAWAHEBNA_JOBS_URL } from './regionalMena/mawahebna.source.js';
+export {
+  NeptuneCareersJobSource,
+  NEPTUNE_CAREERS_RSS_URL,
+} from './regionalMena/neptuneCareers.source.js';
+export { BuildSaudiJobSource, BUILDSAUDI_JOBS_URL } from './regionalMena/buildSaudi.source.js';
 export { GoogleBooleanJobSource } from './aggregators/googleBoolean.source.js';
 export {
   SPECIALIZATION_SEARCH_QUERIES,

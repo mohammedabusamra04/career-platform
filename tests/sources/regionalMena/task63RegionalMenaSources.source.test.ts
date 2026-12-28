@@ -71,7 +71,7 @@ describe('TASK-63 Palestine & Arab/MENA Sources', () => {
   });
 
   describe('TabbyJobSource', () => {
-    it('filters Tabby careers strictly for Remote tech, infrastructure, and data openings', async () => {
+    it('collects Tabby tech, infrastructure, and data openings across Remote, Hybrid, and On-site while excluding non-tech', async () => {
       const html = `
         <div class="job-card">
           <h3><a href="/en-AE/careers/1">Senior Data Infrastructure Engineer</a></h3>
@@ -88,6 +88,11 @@ describe('TASK-63 Palestine & Arab/MENA Sources', () => {
           <span class="department">Engineering</span>
           <span class="location">Riyadh, On-site</span>
         </div>
+        <div class="job-card">
+          <h3><a href="/en-AE/careers/4">Mobile iOS Engineer</a></h3>
+          <span class="department">Engineering</span>
+          <span class="location">Dubai, Hybrid</span>
+        </div>
       `;
 
       global.fetch = vi.fn().mockResolvedValue({
@@ -99,11 +104,20 @@ describe('TASK-63 Palestine & Arab/MENA Sources', () => {
       const jobs = await source.fetchJobs();
 
       expect(source.type).toBe(JobSourceType.TABBY);
-      expect(jobs).toHaveLength(1);
+      expect(jobs).toHaveLength(3);
       expect(jobs[0]).toMatchObject({
         title: 'Senior Data Infrastructure Engineer',
         company: 'Tabby',
         remote: true,
+        workType: 'remote',
+      });
+      expect(jobs[1]).toMatchObject({
+        title: 'Office Backend Engineer',
+        workType: 'on-site',
+      });
+      expect(jobs[2]).toMatchObject({
+        title: 'Mobile iOS Engineer',
+        workType: 'hybrid',
       });
     });
   });
