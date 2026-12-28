@@ -11,6 +11,7 @@ import {
   buildNormalizedScrapedJob,
   isPaywalledOrMiddlemanUrl,
   resolveAbsoluteUrl,
+  resolveWorkMode,
 } from './regionalJobSupport.js';
 import logger from '../../../../shared/utils/logger.js';
 
@@ -209,12 +210,16 @@ export function extractJsonLdJobPostings(
     const company =
       (org && typeof org.name === 'string' ? org.name : '') || options.fallbackCompany;
     const extractedLoc = resolveFallbackJsonLdLocation(node);
+    const rawDesc = typeof node.description === 'string' ? node.description : '';
     const isTelecommute =
       Boolean(options.defaultRemote) ||
       String(node.jobLocationType || '').toUpperCase() === 'TELECOMMUTE' ||
       REMOTE_HINT_RE.test(`${title} ${extractedLoc}`);
     const geo = resolveJsonLdScopeAndCountry(node, extractedLoc, isTelecommute);
     const location = geo.location || options.fallbackLocation;
+    const workType = resolveWorkMode(`${title} ${location} ${rawDesc}`, {
+      remote: isTelecommute,
+    });
 
     items.push(
       buildNormalizedScrapedJob({
@@ -224,10 +229,10 @@ export function extractJsonLdJobPostings(
         url: link,
         location,
         country: geo.country,
-        remote: isTelecommute,
+        remote: workType === WorkType.REMOTE,
         remoteScope: geo.remoteScope,
-        workType: isTelecommute ? WorkType.REMOTE : WorkType.ON_SITE,
-        description: typeof node.description === 'string' ? node.description : undefined,
+        workType,
+        description: rawDesc || undefined,
         skills: options.skills,
         publishedAt: explicitDate ?? options.now,
         now: options.now,

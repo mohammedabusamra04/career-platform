@@ -11,8 +11,12 @@ import { extractJsonLdJobPostings } from './jsonLdJobExtractor.js';
 import {
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
+  isClosedOrExpiredListing,
+  isExcludedNonTechTitle,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   resolveAbsoluteUrl,
+  resolveWorkMode,
 } from './regionalJobSupport.js';
 
 export interface RegionalHtmlPageConfig {
@@ -50,7 +54,15 @@ export function parseRegionalHtmlPage(
   });
 
   if (jsonLdResult.items.length > 0 || jsonLdResult.reachedStaleCutoff) {
-    return jsonLdResult;
+    return {
+      items: jsonLdResult.items.filter(
+        (job) =>
+          !isInvalidScrapedTitle(job.title) &&
+          !isClosedOrExpiredListing(`${job.title} ${job.description || ''}`) &&
+          !isExcludedNonTechTitle(job.title),
+      ),
+      reachedStaleCutoff: jsonLdResult.reachedStaleCutoff,
+    };
   }
 
   const $ = cheerio.load(html);
@@ -77,6 +89,14 @@ export function parseRegionalHtmlPage(
       continue;
     }
 
+    if (
+      isInvalidScrapedTitle(title) ||
+      isClosedOrExpiredListing(card.text()) ||
+      isExcludedNonTechTitle(title)
+    ) {
+      continue;
+    }
+
     seenUrls.add(link);
     const company =
       sanitizeSingleLine(card.find(config.companySelector).first().text()) ||
@@ -88,9 +108,10 @@ export function parseRegionalHtmlPage(
     const description =
       sanitizeSingleLine(card.find(config.descriptionSelector).first().text()) ||
       `${title} at ${company} in ${location}`;
-    const isRemote =
-      query.workType === WorkType.REMOTE ||
-      REMOTE_HINT_RE.test(`${title} ${location} ${description}`);
+
+    const workType = resolveWorkMode(`${title} ${location} ${description}`, {
+      remote: REMOTE_HINT_RE.test(`${title} ${location} ${description}`),
+    });
 
     items.push(
       buildNormalizedScrapedJob({
@@ -99,8 +120,8 @@ export function parseRegionalHtmlPage(
         source: config.source,
         url: link,
         location,
-        remote: isRemote,
-        workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.ON_SITE,
+        remote: workType === WorkType.REMOTE,
+        workType,
         description,
         skills: query.skills,
         publishedAt: explicitDate ?? context.now,

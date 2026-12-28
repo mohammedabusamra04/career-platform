@@ -14,8 +14,34 @@ import {
 } from '../../classifier/negativeExclusion.matcher.js';
 
 export const REMOTE_HINT_RE = /\b(?:remote|telecommute|work from home|wfh|anywhere)\b|عن\s*بعد/i;
-const HYBRID_HINT_RE = /\bhybrid\b|\bdays?\s+(?:a\s+week\s+|per\s+week\s+)?in[- ]?office\b/i;
-const ONSITE_HINT_RE = /\bon[- ]?site\b|\bin[- ]?office\b|\bin[- ]?person\b/i;
+export const HYBRID_HINT_RE =
+  /\bhybrid\b|\bdays?\s+(?:a\s+week\s+|per\s+week\s+)?in[- ]?office\b|هجين/i;
+export const ONSITE_HINT_RE =
+  /\bon[- ]?site\b|\bin[- ]?office\b|\bin[- ]?person\b|حضوري|في\s*المقر/i;
+
+/**
+ * Resolves `WorkType` (`REMOTE`, `HYBRID`, or `ON_SITE`) from structured ATS/API hints and text cues.
+ */
+export function resolveWorkMode(
+  text: string,
+  hints?: { remote?: boolean; hybrid?: boolean; onSite?: boolean; workplace?: string },
+): WorkType {
+  const normWorkplace = (hints?.workplace || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '');
+  if (hints?.hybrid || normWorkplace === 'hybrid') return WorkType.HYBRID;
+  if (hints?.remote || normWorkplace === 'remote' || normWorkplace === 'telecommute') {
+    return WorkType.REMOTE;
+  }
+  if (hints?.onSite || normWorkplace === 'onsite' || normWorkplace === 'inoffice') {
+    return WorkType.ON_SITE;
+  }
+  if (HYBRID_HINT_RE.test(text)) return WorkType.HYBRID;
+  if (ONSITE_HINT_RE.test(text) && !REMOTE_HINT_RE.test(text)) return WorkType.ON_SITE;
+  if (REMOTE_HINT_RE.test(text)) return WorkType.REMOTE;
+  return WorkType.ON_SITE;
+}
 
 export interface ScrapedJobFields {
   title: string;
@@ -79,16 +105,12 @@ export function buildNormalizedScrapedJob(fields: ScrapedJobFields): Job {
   const url = cleanUrl(rawUrl) || rawUrl;
   const applicationUrl = cleanUrl(rawApplyUrl) || rawApplyUrl;
   const searchable = `${title} ${location} ${description}`;
-  const isRemote = fields.remote ?? REMOTE_HINT_RE.test(searchable);
   const resolvedWorkType =
     fields.workType ??
-    (ONSITE_HINT_RE.test(searchable) && !REMOTE_HINT_RE.test(searchable)
-      ? WorkType.ON_SITE
-      : HYBRID_HINT_RE.test(searchable)
-        ? WorkType.HYBRID
-        : isRemote
-          ? WorkType.REMOTE
-          : WorkType.ON_SITE);
+    resolveWorkMode(searchable, {
+      remote: fields.remote,
+    });
+  const isRemote = fields.remote ?? resolvedWorkType === WorkType.REMOTE;
 
   return {
     title,
@@ -98,7 +120,7 @@ export function buildNormalizedScrapedJob(fields: ScrapedJobFields): Job {
     url,
     location,
     country: fields.country,
-    remote: fields.remote ?? resolvedWorkType === WorkType.REMOTE,
+    remote: isRemote,
     ...(fields.remoteScope ? { remoteScope: fields.remoteScope } : {}),
     workType: resolvedWorkType,
     experienceLevel: ExperienceLevel.UNKNOWN,
@@ -171,11 +193,17 @@ const CONCATENATED_CLOSED_RE = /(?<=[a-z])Closed\b/;
 const NON_TECH_CATEGORY_ONLY_RE =
   /\b(?:finance|financial|procurement|logistics|shipping|customer\s+support|operations|admin(?:istrative|istration)?|executive\s+assistant)\b/i;
 
+const NON_SOFTWARE_ENGINEERING_RE =
+  /\b(?:bridge|traffic\s+control|civil|structural|mechanical|electrical|architectural|interior|landscape|hvac|piping|geotechnical|petroleum|mining|chemical)\s+engineer(?:ing)?\b|\barchitectural\b/i;
+
+const NON_TECH_BUILDING_ARCHITECT_RE =
+  /^(?!.*\b(?:software|cloud|solutions|system|systems|data|security|cybersecurity|enterprise|network|infrastructure|platform|backend|frontend|full[- ]?stack|devops|ml|ai\s+systems|it)\b).*\barchitect\b/i;
+
 const NON_IC_PRODUCT_OR_PROJECT_RE =
   /\b(?:product\s+(?:manager|owner|lead)|project\s+manager|scrum\s+master)\b/i;
 
 const TECH_CATEGORY_RE =
-  /\b(?:engineering|engineer|software|developer|development|back[- ]?end|front[- ]?end|full[- ]?stack|mobile|devops|sre|cloud|platform|data|ai|ml|machine\s+learning|security|cybersecurity|secops|infra|qa|quality\s+assurance|testing|ui|ux|design|designer|it|tech|technology|analytics)\b|(?:مطور|مبرمج|مهندس|برمجة|تطبيقات|تطوير|تقنية|بيانات|ذكاء\s*اصطناعي|أمن\s*سيبراني|اختبار|جودة|تصميم|واجهات|سحابة|شبكات|محلل\s*نظم)/i;
+  /\b(?:engineering|engineer|software|developer|programmer|development|back[- ]?end|front[- ]?end|full[- ]?stack|mobile|ios|android|flutter|devops|sre|sysadmin|cloud|platform|data(?:\s+scien(?:ce|tist)|\s+analy(?:st|tics))?|dba|database|ai|ml|mlops|machine\s+learning|deep\s+learning|security|cybersecurity|secops|infosec|appsec|pentest|infra|qa|sdet|quality\s+assurance|testing|ui|ux|design|designer|it|tech|technology|analytics)\b|(?:مطور|مبرمج|مهندس|برمجة|تطبيقات|تطوير|تقنية|بيانات|علم\s*البيانات|تحليل\s*البيانات|ذكاء\s*اصطناعي|أمن\s*سيبراني|اختبار|جودة|تصميم|واجهات|تجربة\s*المستخدم|سحابة|شبكات|محلل\s*نظم)/i;
 
 /**
  * Detects closed or expired listing markers in English or Arabic card text/titles.
@@ -197,6 +225,25 @@ export function isInvalidScrapedTitle(title: string): boolean {
 }
 
 /**
+ * Rejects unambiguous non-technical titles (Finance, HR, Sales, Marketing, Legal, Operations,
+ * Product/Project Manager, C-suite) without requiring a positive keyword match on pre-searched feeds.
+ */
+export function isExcludedNonTechTitle(title: string): boolean {
+  const cleaned = sanitizeSingleLine(title).trim();
+  if (!cleaned) return true;
+  if (
+    findMatchingExclusionRule(cleaned, UNAMBIGUOUS_NON_TECH_RULES) ||
+    NON_IC_PRODUCT_OR_PROJECT_RE.test(cleaned) ||
+    NON_SOFTWARE_ENGINEERING_RE.test(cleaned) ||
+    NON_TECH_BUILDING_ARCHITECT_RE.test(cleaned)
+  ) {
+    return true;
+  }
+  const techCheckText = cleaned.replace(/\bbusiness\s+development\b/gi, ' ');
+  return NON_TECH_CATEGORY_ONLY_RE.test(cleaned) && !TECH_CATEGORY_RE.test(techCheckText);
+}
+
+/**
  * Structured allowlist/denylist check for API/ATS category, department, or tag fields.
  * Returns true when no category metadata is supplied (handled downstream by the specialization gate).
  */
@@ -207,7 +254,9 @@ export function isAllowedTechCategory(values: string[]): boolean {
   const joined = cleaned.join(' ');
   if (
     findMatchingExclusionRule(joined, UNAMBIGUOUS_NON_TECH_RULES) ||
-    NON_IC_PRODUCT_OR_PROJECT_RE.test(joined)
+    NON_IC_PRODUCT_OR_PROJECT_RE.test(joined) ||
+    NON_SOFTWARE_ENGINEERING_RE.test(joined) ||
+    NON_TECH_BUILDING_ARCHITECT_RE.test(joined)
   ) {
     return false;
   }
