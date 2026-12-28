@@ -96,7 +96,17 @@ export function Header({
               onNavigate('/about');
             }}
           >
-            {t.navAbout}
+            {lang === 'ar' ? (
+              <>
+                عن{' '}
+                <span className="brand-wordmark" dir="ltr">
+                  <span className="brand-deploy">Deploy</span>
+                  <span className="brand-me">Me</span>
+                </span>
+              </>
+            ) : (
+              t.navAbout
+            )}
           </a>
         </nav>
 
