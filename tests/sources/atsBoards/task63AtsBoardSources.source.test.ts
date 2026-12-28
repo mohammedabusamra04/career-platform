@@ -158,9 +158,25 @@ describe('TASK-63 Shared ATS Board Adapters (Workable & Teamtailor)', () => {
           'open-252',
           'remotebase',
           'arabicai',
+          'workmotion',
+          'bask-health-1',
+          'mrsool-3',
+          'sihamco',
+          'mullers-solutions-1',
+          'robustagroup',
+          '99brightminds',
+          'parcelat',
         ]),
       );
-      expect(DEFAULT_TEAMTAILOR_BOARDS).toEqual(expect.arrayContaining(['foothill', 'virtasant']));
+      expect(DEFAULT_TEAMTAILOR_BOARDS).toEqual(
+        expect.arrayContaining([
+          'foothill',
+          'virtasant',
+          'printfulinc',
+          'worksterjobs',
+          'propertyfinder',
+        ]),
+      );
     });
 
     it('blocks non-tech roles inside hybrid Workable departments while keeping real tech roles', async () => {

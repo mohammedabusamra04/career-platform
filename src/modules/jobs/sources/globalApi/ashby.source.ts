@@ -18,6 +18,8 @@ export const DEFAULT_ASHBY_BOARDS: readonly string[] = [
   'supabase',
   'posthog',
   'resend',
+  'qdrant.tech',
+  'scale army careers',
 ];
 
 interface AshbyJobItem {

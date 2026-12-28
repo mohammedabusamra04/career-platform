@@ -22,7 +22,13 @@ import {
 } from '../core/regionalJobSupport.js';
 import { resolveGeoMetadata } from '../core/geoEligibilityFilter.js';
 
-export const DEFAULT_TEAMTAILOR_BOARDS: readonly string[] = ['foothill', 'virtasant'];
+export const DEFAULT_TEAMTAILOR_BOARDS: readonly string[] = [
+  'foothill',
+  'virtasant',
+  'printfulinc',
+  'worksterjobs',
+  'propertyfinder',
+];
 
 const TEAMTAILOR_HOST_OVERRIDES: Record<string, string> = {
   foothill: 'https://foothill.na.teamtailor.com',
