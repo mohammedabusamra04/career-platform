@@ -13,9 +13,13 @@ import {
 } from '../core/paginatedSourceCollector.js';
 
 import {
+  isClosedOrExpiredListing,
+  isExcludedNonTechTitle,
   isInternshipQuery,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   mergeUniqueJobsByUrl,
+  resolveWorkMode,
 } from '../core/regionalJobSupport.js';
 
 export const BAYT_INTERNSHIP_FEED_URLS: readonly string[] = [
@@ -152,12 +156,21 @@ export class BaytJobSource extends BaseJobSource {
         query.location ||
         'Middle East';
 
-      if (!title || !link || isPaywalledOrMiddlemanUrl(link)) {
+      if (
+        !title ||
+        !link ||
+        isPaywalledOrMiddlemanUrl(link) ||
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing($(el).text()) ||
+        isExcludedNonTechTitle(title)
+      ) {
         continue;
       }
 
-      const isRemote =
-        query.workType === WorkType.REMOTE || /remote|عن بعد/i.test(`${title} ${location}`);
+      const workType = resolveWorkMode(`${title} ${location}`, {
+        remote: /remote|عن بعد/i.test(`${title} ${location}`),
+      });
+      const isRemote = workType === WorkType.REMOTE;
       const publishedAt = explicitDate ?? context.now;
 
       items.push({
@@ -169,7 +182,7 @@ export class BaytJobSource extends BaseJobSource {
         location,
         country: undefined,
         remote: isRemote,
-        workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.ON_SITE,
+        workType,
         experienceLevel: ExperienceLevel.UNKNOWN,
         description: `${title} at ${company} in ${location}`,
         skills: query.skills || [],

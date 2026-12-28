@@ -13,7 +13,11 @@ import {
 import { parseRegionalHtmlPage } from '../core/regionalJobParser.js';
 import {
   buildNormalizedScrapedJob,
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
+  matchesSearchQuery,
   resolveAbsoluteUrl,
 } from '../core/regionalJobSupport.js';
 import logger from '../../../../shared/utils/logger.js';
@@ -112,7 +116,21 @@ export class JobMatchPalestineJobSource extends BaseJobSource {
         const title = (row.title || '').trim();
         const rawLink = row.url || (row.slug ? `/jobs/${row.slug}` : '');
         const link = resolveAbsoluteUrl(rawLink, this.baseUrl);
-        if (!title || !link || isPaywalledOrMiddlemanUrl(link)) {
+        if (
+          !title ||
+          !link ||
+          isPaywalledOrMiddlemanUrl(link) ||
+          isInvalidScrapedTitle(title) ||
+          isClosedOrExpiredListing(`${title} ${row.description || ''}`) ||
+          !isAllowedTechCategory([title])
+        ) {
+          continue;
+        }
+        const company = row.company_name || row.company || 'Palestinian Tech Employer';
+        const location = row.location || query.location || 'Palestine';
+        if (
+          !matchesSearchQuery(`${title} ${company} ${location} ${row.description || ''}`, query)
+        ) {
           continue;
         }
 
@@ -128,10 +146,10 @@ export class JobMatchPalestineJobSource extends BaseJobSource {
         items.push(
           buildNormalizedScrapedJob({
             title,
-            company: row.company_name || row.company || 'Palestinian Tech Employer',
+            company,
             source: JobSourceType.JOBMATCH_PALESTINE,
             url: link,
-            location: row.location || query.location || 'Palestine',
+            location,
             remote: row.remote,
             description: row.description,
             skills: query.skills,

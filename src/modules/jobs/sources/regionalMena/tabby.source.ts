@@ -9,19 +9,21 @@ import {
 } from '../core/paginatedSourceCollector.js';
 import { extractJsonLdJobPostings } from '../core/jsonLdJobExtractor.js';
 import {
-  REMOTE_HINT_RE,
+  DEFAULT_SOURCE_MAX_AGE_MS,
   buildNormalizedScrapedJob,
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
   resolveAbsoluteUrl,
+  resolveWorkMode,
 } from '../core/regionalJobSupport.js';
 import { resolveGeoMetadata } from '../core/geoEligibilityFilter.js';
 
-const TECH_INFRA_DATA_RE =
-  /\b(?:engineer|developer|software|backend|frontend|fullstack|full[- ]stack|mobile|ios|android|devops|sre|infrastructure|cloud|platform|data|analytics|ml|ai|machine learning|security|qa|quality|architect|tech|it|product manager|scrum)\b/i;
-
 /**
- * Scrapes `https://tabby.ai/en-AE/careers`, filtering for Remote tech, infrastructure, and data openings.
+ * Scrapes `https://tabby.ai/en-AE/careers`, filtering for tech, infrastructure, and data openings
+ * across all work modes (`Remote`, `Hybrid`, `On-site`).
  */
 export class TabbyJobSource extends BaseJobSource {
   public readonly type = JobSourceType.TABBY;
@@ -41,24 +43,35 @@ export class TabbyJobSource extends BaseJobSource {
     return this.parseHtml(html, query);
   }
 
+  private isEligibleTechListing(title: string, department: string, statusText: string): boolean {
+    const hasValidDept = !department || isAllowedTechCategory([department]);
+    return (
+      !isInvalidScrapedTitle(title) &&
+      !isClosedOrExpiredListing(statusText) &&
+      hasValidDept &&
+      isAllowedTechCategory([title])
+    );
+  }
+
   private parseHtml(html: string, query?: JobSearchQuery): Job[] {
     const now = new Date();
     const jsonLd = extractJsonLdJobPostings(html, {
       source: JobSourceType.TABBY,
       baseUrl: this.baseUrl,
       fallbackCompany: 'Tabby',
-      fallbackLocation: 'Remote (MENA / UAE)',
-      maxAgeMs: Number.MAX_SAFE_INTEGER,
+      fallbackLocation: 'UAE / MENA',
+      maxAgeMs: DEFAULT_SOURCE_MAX_AGE_MS,
       now,
     });
 
     if (jsonLd.items.length > 0) {
       return jsonLd.items
-        .filter((job) => {
-          const text = `${job.title} ${job.location || ''} ${job.description || ''}`;
-          return Boolean(job.remote || REMOTE_HINT_RE.test(text)) && TECH_INFRA_DATA_RE.test(text);
-        })
-        .filter((job) => matchesSearchQuery(`${job.title} ${job.description}`, query))
+        .filter((job) =>
+          this.isEligibleTechListing(job.title, '', `${job.title} ${job.description || ''}`),
+        )
+        .filter((job) =>
+          matchesSearchQuery(`${job.title} ${job.location || ''} ${job.description || ''}`, query),
+        )
         .slice(0, DEFAULT_MAX_JOBS_PER_SOURCE);
     }
 
@@ -102,7 +115,7 @@ export class TabbyJobSource extends BaseJobSource {
       const snippet = sanitizeSingleLine(card.find('.description, p').first().text());
       const combined = `${title} ${department} ${location} ${snippet}`;
 
-      if (!REMOTE_HINT_RE.test(combined) || !TECH_INFRA_DATA_RE.test(combined)) {
+      if (!this.isEligibleTechListing(title, department, card.text())) {
         continue;
       }
 
@@ -111,7 +124,9 @@ export class TabbyJobSource extends BaseJobSource {
       }
 
       seenUrls.add(link);
-      const geo = resolveGeoMetadata(location || 'Remote (MENA)', true);
+      const workType = resolveWorkMode(combined);
+      const isRemote = workType === WorkType.REMOTE;
+      const geo = resolveGeoMetadata(location || (isRemote ? 'Remote (MENA)' : 'UAE'), isRemote);
 
       collected.push(
         buildNormalizedScrapedJob({
@@ -121,9 +136,9 @@ export class TabbyJobSource extends BaseJobSource {
           url: link,
           location: geo.location,
           country: geo.country,
-          remote: true,
+          remote: isRemote,
           remoteScope: geo.remoteScope,
-          workType: WorkType.REMOTE,
+          workType,
           description: snippet || `${title}${department ? ` (${department})` : ''} at Tabby`,
           skills: [department, ...(query?.skills || [])].filter(Boolean),
           publishedAt: extractHtmlListingDate($, el, now) ?? now,

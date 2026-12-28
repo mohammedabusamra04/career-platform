@@ -8,8 +8,12 @@ import {
   REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
   formatSlugDisplayName,
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
+  resolveWorkMode,
 } from '../core/regionalJobSupport.js';
 
 export const DEFAULT_LEVER_BOARDS: readonly string[] = [
@@ -107,10 +111,20 @@ export class LeverJobSource extends BaseJobSource {
         }
 
         const location = (item.categories?.location || item.country || '').trim();
-        const teamMeta = [item.categories?.team, item.categories?.department]
-          .filter(Boolean)
-          .join(' ');
+        const deptList = [item.categories?.team, item.categories?.department].filter(
+          (v): v is string => Boolean(v && v.trim()),
+        );
+        const teamMeta = deptList.join(' ');
         const rawDescription = item.descriptionPlain || item.description || '';
+        const hasValidDept = deptList.length === 0 || isAllowedTechCategory(deptList);
+        if (
+          isInvalidScrapedTitle(title) ||
+          isClosedOrExpiredListing(`${title} ${rawDescription}`) ||
+          !hasValidDept ||
+          !isAllowedTechCategory([title])
+        ) {
+          continue;
+        }
         const searchable = `${title} ${companyName} ${location} ${teamMeta} ${rawDescription}`;
 
         if (!matchesSearchQuery(searchable, query)) {
@@ -118,9 +132,10 @@ export class LeverJobSource extends BaseJobSource {
         }
 
         seenUrls.add(hostedUrl);
-        const isRemote =
-          (item.workplaceType || '').toLowerCase() === 'remote' ||
-          REMOTE_HINT_RE.test(`${title} ${location}`);
+        const workType = item.workplaceType
+          ? mapLeverWorkType(item.workplaceType, REMOTE_HINT_RE.test(`${title} ${location}`))
+          : resolveWorkMode(`${title} ${location} ${rawDescription}`);
+        const isRemote = workType === WorkType.REMOTE;
         const publishedAt = tryParsePublicationDate(item.createdAt, now) ?? now;
 
         collected.push(
@@ -132,9 +147,9 @@ export class LeverJobSource extends BaseJobSource {
             applicationUrl: applyUrl,
             location: location || (isRemote ? 'Remote' : ''),
             remote: isRemote,
-            workType: mapLeverWorkType(item.workplaceType, isRemote),
+            workType,
             description: rawDescription,
-            skills: query?.skills || [],
+            skills: [...deptList, ...(query?.skills || [])],
             publishedAt,
             now,
           }),

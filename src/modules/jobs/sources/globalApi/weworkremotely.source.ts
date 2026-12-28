@@ -5,6 +5,11 @@ import { ExperienceLevel, WorkType } from '../../../../shared/types/job.js';
 import { RemoteScope } from '../../../../shared/types/domain.types.js';
 import { extractDirectAtsUrl, isPaywalledOrMiddlemanUrl } from '../../sanitization/urlSanitizer.js';
 import { normalizeLocation } from '../../sanitization/locationNormalizer.js';
+import {
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
+} from '../core/regionalJobSupport.js';
 import logger from '../../../../shared/utils/logger.js';
 
 export class WeWorkRemotelyJobSource extends BaseJobSource {
@@ -79,6 +84,14 @@ export class WeWorkRemotelyJobSource extends BaseJobSource {
         .replace(/<[^>]*>?/gm, ' ')
         .replace(/\s+/g, ' ')
         .trim();
+
+      if (
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing(`${title} ${cleanDescription}`) ||
+        !isAllowedTechCategory([title])
+      ) {
+        continue;
+      }
 
       const combinedText = `${title} ${cleanDescription}`.toLowerCase();
       const matchesKeyword =

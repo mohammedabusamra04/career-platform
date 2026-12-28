@@ -17,7 +17,7 @@ export const UNAMBIGUOUS_NON_TECH_RULES: readonly ExclusionRule[] = [
   {
     label: 'recruiter',
     pattern:
-      /\b(?:recruiter|recruiting|recruitment|talent\s+acquisition|headhunter|human\s+resources|hr)\b/i,
+      /\b(?:recruiter|recruiting|recruitment|talent\s+acquisition|executive\s+search|sourcer|headhunter|human\s+resources|hr)\b/i,
   },
   {
     label: 'sales',
@@ -35,7 +35,8 @@ export const UNAMBIGUOUS_NON_TECH_RULES: readonly ExclusionRule[] = [
   },
   {
     label: 'legal/compliance',
-    pattern: /\b(?:legal|compliance|dpo|data\s+protection\s+officer|paralegal)\b/i,
+    pattern:
+      /\b(?:legal|compliance|dpo|data\s+protection\s+officer|paralegal|general\s+counsel|counsel|attorney|lawyer)\b/i,
   },
   {
     label: 'c_suite',

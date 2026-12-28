@@ -19,6 +19,7 @@ import {
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
   resolveAbsoluteUrl,
+  resolveWorkMode,
 } from '../core/regionalJobSupport.js';
 import { resolveGeoMetadata } from '../core/geoEligibilityFilter.js';
 
@@ -170,7 +171,10 @@ export class TeamtailorJobSource extends BaseJobSource {
         continue;
       }
 
-      const isRemote = REMOTE_HINT_RE.test(`${title} ${rawLocation} ${metaText}`);
+      const workType = resolveWorkMode(`${title} ${rawLocation} ${metaText}`, {
+        remote: REMOTE_HINT_RE.test(`${title} ${rawLocation} ${metaText}`),
+      });
+      const isRemote = workType === WorkType.REMOTE;
       const geo = resolveGeoMetadata(rawLocation || 'Remote', isRemote);
 
       jobs.push(
@@ -183,7 +187,7 @@ export class TeamtailorJobSource extends BaseJobSource {
           country: geo.country,
           remote: isRemote,
           remoteScope: geo.remoteScope,
-          workType: isRemote ? WorkType.REMOTE : WorkType.ON_SITE,
+          workType,
           description: `${title} at ${companyName}${geo.location ? ` in ${geo.location}` : ''}`,
           skills: [department, ...(query?.skills || [])].filter(Boolean),
           publishedAt: extractHtmlListingDate($, el, now) ?? now,

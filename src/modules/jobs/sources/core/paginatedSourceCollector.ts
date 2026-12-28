@@ -4,6 +4,7 @@ import type { Job, JobSearchQuery, JobSourceType } from '../../job.types.js';
 import { ExperienceLevel, WorkType } from '../../../../shared/types/job.js';
 import { tryParsePublicationDate } from '../../sanitization/dateNormalizer.js';
 import { buildSpecializationQueries } from './specializationSearchQueries.js';
+import { resolveWorkMode } from './regionalJobSupport.js';
 import logger from '../../../../shared/utils/logger.js';
 
 export type CheerioRoot = ReturnType<typeof cheerio.load>;
@@ -114,6 +115,7 @@ export interface BuildPaginatedJobInput {
   location: string;
   description: string;
   isRemote: boolean;
+  workType?: WorkType;
   publishedAt: Date;
   scrapedAt: Date;
   query: JobSearchQuery;
@@ -124,6 +126,11 @@ export interface BuildPaginatedJobInput {
  * Builds a normalized raw Job record without injecting synthetic seniority or country guesses.
  */
 export function buildPaginatedJob(input: BuildPaginatedJobInput): Job {
+  const workType =
+    input.workType ??
+    resolveWorkMode(`${input.title} ${input.location} ${input.description}`, {
+      remote: input.isRemote,
+    });
   return {
     title: input.title,
     company: input.company,
@@ -132,8 +139,8 @@ export function buildPaginatedJob(input: BuildPaginatedJobInput): Job {
     url: input.link,
     location: input.location,
     country: undefined,
-    remote: input.isRemote,
-    workType: input.isRemote ? WorkType.REMOTE : input.query.workType || WorkType.ON_SITE,
+    remote: workType === WorkType.REMOTE,
+    workType,
     experienceLevel: ExperienceLevel.UNKNOWN,
     description: input.description,
     skills: input.skills ?? input.query.skills ?? [],

@@ -16,6 +16,13 @@ import {
   logZeroYieldHtml,
   type PageParseResult,
 } from '../core/paginatedSourceCollector.js';
+import {
+  isClosedOrExpiredListing,
+  isExcludedNonTechTitle,
+  isInvalidScrapedTitle,
+  isPaywalledOrMiddlemanUrl,
+  resolveWorkMode,
+} from '../core/regionalJobSupport.js';
 
 interface NaukrigulfApiJob {
   Designation?: string;
@@ -101,6 +108,14 @@ export class NaukrigulfJobSource extends BaseJobSource {
         if (!link.startsWith('http')) {
           link = `${this.baseUrl}${link.startsWith('/') ? '' : '/'}${link}`;
         }
+        if (
+          isPaywalledOrMiddlemanUrl(link) ||
+          isInvalidScrapedTitle(title) ||
+          isClosedOrExpiredListing(`${title} ${job.jobInfo || ''}`) ||
+          isExcludedNonTechTitle(title)
+        ) {
+          continue;
+        }
 
         const company = job.Company?.Name?.trim() || 'Gulf Employer';
         const location = job.Location?.trim() || query.location || 'Gulf Region / Middle East';
@@ -111,9 +126,9 @@ export class NaukrigulfJobSource extends BaseJobSource {
           .map((s) => s.trim())
           .filter(Boolean);
         const skills = parsedSkills.length > 0 ? parsedSkills : query.skills || [];
-        const isRemote =
-          query.workType === WorkType.REMOTE ||
-          /remote|عن بعد/i.test(`${title} ${location} ${description}`);
+        const workType = resolveWorkMode(`${title} ${location} ${description}`, {
+          remote: /remote|عن بعد/i.test(`${title} ${location} ${description}`),
+        });
 
         items.push(
           buildPaginatedJob({
@@ -123,7 +138,8 @@ export class NaukrigulfJobSource extends BaseJobSource {
             link,
             location,
             description,
-            isRemote,
+            isRemote: workType === WorkType.REMOTE,
+            workType,
             publishedAt: explicitDate ?? context.now,
             scrapedAt: context.now,
             query,
@@ -170,6 +186,14 @@ export class NaukrigulfJobSource extends BaseJobSource {
       if (!link.startsWith('http')) {
         link = `${this.baseUrl}${link.startsWith('/') ? '' : '/'}${link}`;
       }
+      if (
+        isPaywalledOrMiddlemanUrl(link) ||
+        isInvalidScrapedTitle(title) ||
+        isClosedOrExpiredListing($(el).text()) ||
+        isExcludedNonTechTitle(title)
+      ) {
+        continue;
+      }
 
       const company =
         $(el)
@@ -184,9 +208,9 @@ export class NaukrigulfJobSource extends BaseJobSource {
       const description =
         $(el).find('.job-desc, .desc, p, .snippet').first().text().trim() ||
         `${title} at ${company} in ${location}`;
-      const isRemote =
-        query.workType === WorkType.REMOTE ||
-        /remote|عن بعد/i.test(`${title} ${location} ${description}`);
+      const workType = resolveWorkMode(`${title} ${location} ${description}`, {
+        remote: /remote|عن بعد/i.test(`${title} ${location} ${description}`),
+      });
 
       items.push(
         buildPaginatedJob({
@@ -196,7 +220,8 @@ export class NaukrigulfJobSource extends BaseJobSource {
           link,
           location,
           description,
-          isRemote,
+          isRemote: workType === WorkType.REMOTE,
+          workType,
           publishedAt: explicitDate ?? context.now,
           scrapedAt: context.now,
           query,

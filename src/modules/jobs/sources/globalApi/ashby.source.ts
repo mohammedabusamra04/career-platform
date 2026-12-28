@@ -5,11 +5,14 @@ import { WorkType } from '../../../../shared/types/job.js';
 import { tryParsePublicationDate } from '../../sanitization/dateNormalizer.js';
 import { DEFAULT_MAX_JOBS_PER_SOURCE } from '../core/paginatedSourceCollector.js';
 import {
-  REMOTE_HINT_RE,
   buildNormalizedScrapedJob,
   formatSlugDisplayName,
+  isAllowedTechCategory,
+  isClosedOrExpiredListing,
+  isInvalidScrapedTitle,
   isPaywalledOrMiddlemanUrl,
   matchesSearchQuery,
+  resolveWorkMode,
 } from '../core/regionalJobSupport.js';
 
 export const DEFAULT_ASHBY_BOARDS: readonly string[] = [
@@ -102,8 +105,20 @@ export class AshbyJobSource extends BaseJobSource {
         }
 
         const location = (item.location || '').trim();
-        const meta = [item.department, item.team, item.employmentType].filter(Boolean).join(' ');
+        const depts = [item.department, item.team].filter((v): v is string =>
+          Boolean(v && v.trim()),
+        );
+        const meta = [...depts, item.employmentType].filter(Boolean).join(' ');
         const rawDescription = item.descriptionPlain || item.descriptionHtml || '';
+        const hasValidDept = depts.length === 0 || isAllowedTechCategory(depts);
+        if (
+          isInvalidScrapedTitle(title) ||
+          isClosedOrExpiredListing(`${title} ${rawDescription}`) ||
+          !hasValidDept ||
+          !isAllowedTechCategory([title])
+        ) {
+          continue;
+        }
         const searchable = `${title} ${companyName} ${location} ${meta} ${rawDescription}`;
 
         if (!matchesSearchQuery(searchable, query)) {
@@ -111,7 +126,10 @@ export class AshbyJobSource extends BaseJobSource {
         }
 
         seenUrls.add(jobUrl);
-        const isRemote = Boolean(item.isRemote) || REMOTE_HINT_RE.test(`${title} ${location}`);
+        const workType = item.workplaceType
+          ? mapAshbyWorkType(item.workplaceType, item.isRemote)
+          : resolveWorkMode(`${title} ${location} ${rawDescription}`, { remote: item.isRemote });
+        const isRemote = workType === WorkType.REMOTE;
         const publishedAt = tryParsePublicationDate(item.publishedAt, now) ?? now;
         const enrichedDesc = item.employmentType
           ? `${item.employmentType}: ${rawDescription}`.trim()
@@ -126,9 +144,9 @@ export class AshbyJobSource extends BaseJobSource {
             applicationUrl: applyUrl,
             location: location || (isRemote ? 'Remote' : ''),
             remote: isRemote,
-            workType: mapAshbyWorkType(item.workplaceType, isRemote),
+            workType,
             description: enrichedDesc,
-            skills: query?.skills || [],
+            skills: [...depts, ...(query?.skills || [])],
             publishedAt,
             now,
           }),
