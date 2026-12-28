@@ -38,7 +38,19 @@ export function AboutPage({ lang }: AboutPageProps) {
           </span>
         </h1>
 
-        <p className="about-summary">{t.aboutSummary}</p>
+        <p className="about-summary">
+          {t.aboutSummary.split('DeployMe').map((part, idx, arr) => (
+            <span key={idx}>
+              {part}
+              {idx < arr.length - 1 && (
+                <strong className="brand-wordmark" dir="ltr">
+                  <span className="brand-deploy">Deploy</span>
+                  <span className="brand-me">Me</span>
+                </strong>
+              )}
+            </span>
+          ))}
+        </p>
 
         <div className="about-highlights">
           {t.aboutHighlights.map((item, idx) => (
