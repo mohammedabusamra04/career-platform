@@ -2,6 +2,7 @@ import type { Job, JobSearchQuery } from '../../job.types.js';
 import { JobSourceType } from '../../job.types.js';
 import { BaseJobSource } from '../core/base.source.js';
 import { ExperienceLevel, WorkType } from '../../../../shared/types/job.js';
+import { resolveWorkMode } from '../core/regionalJobSupport.js';
 import logger from '../../../../shared/utils/logger.js';
 
 interface FirecrawlJobItem {
@@ -104,8 +105,8 @@ export class FirecrawlLinkedInSource extends BaseJobSource {
     const link =
       item.url && item.url.startsWith('http') ? item.url : 'https://www.linkedin.com/jobs';
 
-    const isRemote =
-      query.workType === WorkType.REMOTE || /remote|عن بعد/i.test(`${title} ${location}`);
+    const workType = resolveWorkMode(`${title} ${location} ${item.description || ''}`);
+    const isRemote = workType === WorkType.REMOTE;
 
     return {
       title,
@@ -116,7 +117,7 @@ export class FirecrawlLinkedInSource extends BaseJobSource {
       location,
       country: undefined,
       remote: isRemote,
-      workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.HYBRID,
+      workType,
       experienceLevel: ExperienceLevel.UNKNOWN,
       description: item.description?.trim() || `${title} at ${company} in ${location}`,
       skills: query.skills || [],
