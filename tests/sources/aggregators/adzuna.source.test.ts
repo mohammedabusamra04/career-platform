@@ -41,7 +41,7 @@ describe('AdzunaJobSource (TASK-25.2: Fixture Testing)', () => {
       url: 'https://www.adzuna.com/land/ad/101',
       location: 'London, UK',
       remote: false,
-      workType: WorkType.HYBRID,
+      workType: WorkType.ON_SITE,
       salaryMin: 85000,
       salaryMax: 110000,
       currency: 'GBP',
