@@ -102,8 +102,8 @@ export class AdzunaJobSource extends BaseJobSource {
       .trim();
 
     const locationName = item.location?.display_name || 'United Kingdom';
-     const workType = resolveWorkMode(`${cleanTitle} ${locationName} ${cleanDescription}`);
-        const isRemote = workType === WorkType.REMOTE;
+    const workType = resolveWorkMode(`${cleanTitle} ${locationName} ${cleanDescription}`);
+    const isRemote = workType === WorkType.REMOTE;
 
     const pubDate = item.created ? new Date(item.created) : new Date();
     const validPubDate = Number.isNaN(pubDate.getTime()) ? new Date() : pubDate;
