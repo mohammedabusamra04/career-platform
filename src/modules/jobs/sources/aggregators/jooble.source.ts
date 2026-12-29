@@ -333,7 +333,7 @@ export class JoobleJobSource extends BaseJobSource {
       .replace(/\s+/g, ' ')
       .trim();
 
-     const location = item.location || 'Not specified';
+    const location = item.location || 'Not specified';
     const workType = resolveWorkMode(`${cleanTitle} ${location} ${cleanSnippet}`);
     const isRemote = workType === WorkType.REMOTE;
 
