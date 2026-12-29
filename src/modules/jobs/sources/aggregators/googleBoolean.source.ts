@@ -148,7 +148,8 @@ export class GoogleBooleanJobSource extends BaseJobSource {
             jobs.push({
               title,
               company: this.extractCompany(rawTitle, normalizedUrl),
-              location: query?.location ||
+              location:
+                query?.location ||
                 (remote ? 'Remote' : workType === WorkType.HYBRID ? 'Hybrid' : 'Not specified'),
               remote,
               workType,
