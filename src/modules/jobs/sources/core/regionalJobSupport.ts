@@ -14,6 +14,8 @@ import {
 } from '../../classifier/negativeExclusion.matcher.js';
 
 export const REMOTE_HINT_RE = /\b(?:remote|telecommute|work from home|wfh|anywhere)\b|عن\s*بعد/i;
+export const REMOTE_NEGATION_RE =
+  /\b(?:not\s+(?:a\s+|fully\s+)?remote|no\s+remote|non[- ]?remote|not\s+(?:available|eligible|open)\s+(?:for\s+|to\s+)?remote|remote\s+(?:interview|hiring|onboarding|recruitment|screening|assessment)s?)\b|غير\s+متاح\s+عن\s*بعد|ليس\s+عن\s*بعد|لا\s+يدعم\s+العمل\s+عن\s*بعد/gi;
 export const HYBRID_HINT_RE =
   /\bhybrid\b|\bdays?\s+(?:a\s+week\s+|per\s+week\s+)?in[- ]?office\b|هجين/i;
 export const ONSITE_HINT_RE =
@@ -37,9 +39,10 @@ export function resolveWorkMode(
   if (hints?.onSite || normWorkplace === 'onsite' || normWorkplace === 'inoffice') {
     return WorkType.ON_SITE;
   }
+  const sanitizedText = text.replace(REMOTE_NEGATION_RE, ' ');
   if (HYBRID_HINT_RE.test(text)) return WorkType.HYBRID;
-  if (ONSITE_HINT_RE.test(text) && !REMOTE_HINT_RE.test(text)) return WorkType.ON_SITE;
-  if (REMOTE_HINT_RE.test(text)) return WorkType.REMOTE;
+  if (ONSITE_HINT_RE.test(text) && !REMOTE_HINT_RE.test(sanitizedText)) return WorkType.ON_SITE;
+  if (REMOTE_HINT_RE.test(sanitizedText)) return WorkType.REMOTE;
   return WorkType.ON_SITE;
 }
 
