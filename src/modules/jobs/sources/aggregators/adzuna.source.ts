@@ -2,6 +2,7 @@ import type { Job, JobSearchQuery } from '../../job.types.js';
 import { JobSourceType } from '../../job.types.js';
 import { BaseJobSource } from '../core/base.source.js';
 import { ExperienceLevel, WorkType } from '../../../../shared/types/job.js';
+import { resolveWorkMode } from '../core/regionalJobSupport.js';
 import logger from '../../../../shared/utils/logger.js';
 
 interface AdzunaJobItem {
@@ -101,9 +102,8 @@ export class AdzunaJobSource extends BaseJobSource {
       .trim();
 
     const locationName = item.location?.display_name || 'United Kingdom';
-    const isRemote = /remote|work from home|telecommute/i.test(
-      `${cleanTitle} ${cleanDescription} ${locationName}`,
-    );
+     const workType = resolveWorkMode(`${cleanTitle} ${locationName} ${cleanDescription}`);
+        const isRemote = workType === WorkType.REMOTE;
 
     const pubDate = item.created ? new Date(item.created) : new Date();
     const validPubDate = Number.isNaN(pubDate.getTime()) ? new Date() : pubDate;
@@ -120,7 +120,7 @@ export class AdzunaJobSource extends BaseJobSource {
       location: locationName,
       country: /^[A-Z]{2}$/.test(normalizedCountry) ? normalizedCountry : undefined,
       remote: isRemote,
-      workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.HYBRID,
+      workType,
       experienceLevel: ExperienceLevel.UNKNOWN,
       description: cleanDescription || `${cleanTitle} in ${locationName}`,
       skills: query.skills || [],
