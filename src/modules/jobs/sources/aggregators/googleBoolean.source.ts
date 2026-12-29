@@ -5,7 +5,8 @@ import {
   isInvalidCompanyPlaceholder,
   sanitizeCompanyName,
 } from '../../sanitization/companySanitizer.js';
-import { formatSlugDisplayName } from '../core/regionalJobSupport.js';
+import { WorkType } from '../../../../shared/types/job.js';
+import { formatSlugDisplayName, resolveWorkMode } from '../core/regionalJobSupport.js';
 import env from '../../../../config/env.js';
 import logger from '../../../../shared/utils/logger.js';
 
@@ -140,12 +141,18 @@ export class GoogleBooleanJobSource extends BaseJobSource {
               continue;
             }
 
+            const description = item.snippet?.trim() ?? '';
+            const workType = resolveWorkMode(`${rawTitle} ${description}`);
+            const remote = workType === WorkType.REMOTE;
             const now = new Date();
             jobs.push({
               title,
               company: this.extractCompany(rawTitle, normalizedUrl),
-              location: query?.location ?? 'Remote',
-              description: item.snippet?.trim() ?? '',
+              location: query?.location ||
+                (remote ? 'Remote' : workType === WorkType.HYBRID ? 'Hybrid' : 'Not specified'),
+              remote,
+              workType,
+              description,
               source: JobSourceType.GOOGLE_BOOLEAN,
               url: normalizedUrl,
               applicationUrl: normalizedUrl,
