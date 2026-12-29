@@ -2,6 +2,7 @@ import type { Job, JobSearchQuery } from '../../job.types.js';
 import { JobSourceType } from '../../job.types.js';
 import { BaseJobSource } from '../core/base.source.js';
 import { ExperienceLevel, WorkType } from '../../../../shared/types/job.js';
+import { resolveWorkMode } from '../core/regionalJobSupport.js';
 import { extractJobPostingDetails, readCappedResponseHtml } from '../../jobDetailEnricher.js';
 import logger from '../../../../shared/utils/logger.js';
 
@@ -332,8 +333,9 @@ export class JoobleJobSource extends BaseJobSource {
       .replace(/\s+/g, ' ')
       .trim();
 
-    const location = item.location || 'Remote';
-    const isRemote = /remote|عن بعد|telecommute/i.test(`${cleanTitle} ${location} ${cleanSnippet}`);
+     const location = item.location || 'Not specified';
+    const workType = resolveWorkMode(`${cleanTitle} ${location} ${cleanSnippet}`);
+    const isRemote = workType === WorkType.REMOTE;
 
     const pubDate = item.updated ? new Date(item.updated) : new Date();
     const validPubDate = Number.isNaN(pubDate.getTime()) ? new Date() : pubDate;
@@ -348,7 +350,7 @@ export class JoobleJobSource extends BaseJobSource {
       location,
       country: undefined,
       remote: isRemote,
-      workType: isRemote ? WorkType.REMOTE : query.workType || WorkType.HYBRID,
+      workType,
       experienceLevel: ExperienceLevel.UNKNOWN,
       description: cleanSnippet || `${cleanTitle} at ${item.company || 'Employer'}`,
       skills: query.skills || [],
