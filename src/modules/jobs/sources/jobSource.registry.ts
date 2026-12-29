@@ -1,4 +1,5 @@
 import type { JobSource, SourceDisplayName } from './core/jobSource.interface.js';
+import { INVALID_COMPANY_PLACEHOLDERS } from '../sanitization/companySanitizer.js';
 import logger from '../../../shared/utils/logger.js';
 
 export class JobSourceRegistry {
@@ -110,7 +111,19 @@ export class JobSourceRegistry {
         const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
         if (!host.includes('linkedin.com')) {
           const parts = host.split('.');
-          const domainName = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+          const domainName = (parts.length >= 2 ? parts[parts.length - 2] : parts[0]).toLowerCase();
+          const ignoredHosts = new Set([
+            'onrender',
+            'vercel',
+            'netlify',
+            'herokuapp',
+            'railway',
+            'pages',
+            'localhost',
+          ]);
+          if (INVALID_COMPANY_PLACEHOLDERS.has(domainName) || ignoredHosts.has(domainName)) {
+            return isAr ? 'المنصة: تقديم مباشر' : 'Platform: Direct';
+          }
           const capitalized = domainName.charAt(0).toUpperCase() + domainName.slice(1);
           return isAr ? `المنصة: ${capitalized}` : `Platform: ${capitalized}`;
         }
