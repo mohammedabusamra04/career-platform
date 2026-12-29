@@ -135,7 +135,7 @@ describe('Job Source Fixture Testing & Mock Harness (TASK-25.2)', () => {
 
     // Fallbacks
     expect(jobs[1].company).toBe('Jooble Employer');
-    expect(jobs[1].location).toBe('Remote');
+    expect(jobs[1].location).toBe('Not specified');
   });
 
   it('validates LinkedIn (JSearch) JSON parser extraction and metadata', async () => {
