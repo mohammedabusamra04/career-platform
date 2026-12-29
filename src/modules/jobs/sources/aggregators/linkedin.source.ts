@@ -2,6 +2,7 @@ import type { Job, JobSearchQuery } from '../../job.types.js';
 import { JobSourceType } from '../../job.types.js';
 import { BaseJobSource } from '../core/base.source.js';
 import { ExperienceLevel, WorkType } from '../../../../shared/types/job.js';
+import { resolveWorkMode } from '../core/regionalJobSupport.js';
 import logger from '../../../../shared/utils/logger.js';
 
 interface JSearchJobItem {
@@ -91,9 +92,15 @@ export class LinkedinJobSource extends BaseJobSource {
       applicationUrl,
       url: applicationUrl,
       location: item.job_city || (item.job_is_remote ? 'Remote' : 'Worldwide'),
+      ...(() => {
+        const workType = resolveWorkMode(
+          `${item.job_title || ''} ${item.job_city || ''} ${item.job_description || ''}`,
+          { remote: Boolean(item.job_is_remote) },
+        );
+        return { remote: workType === WorkType.REMOTE, workType };
+      })(),
       country: item.job_country || undefined,
-      remote: Boolean(item.job_is_remote),
-      workType: item.job_is_remote ? WorkType.REMOTE : query.workType || WorkType.ON_SITE,
+
       experienceLevel: ExperienceLevel.UNKNOWN,
       description: item.job_description || item.job_title || '',
       skills: Array.isArray(item.job_required_skills)
