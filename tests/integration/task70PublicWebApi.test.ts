@@ -489,4 +489,103 @@ describe('TASK-70.2: Public Web API (/api/public/jobs, /api/public/stats, /go/:j
     const body3d = (await res3d.json()) as any;
     expect(body3d.data.total).toBe(6);
   });
+
+  it('TASK-75.2: LOCAL without country never returns a US-only job; default feed excludes non-MENA COUNTRY jobs and keeps ARAB_REMOTE unchanged', async () => {
+    const now = Date.now();
+    const mixedMarketJobs = [
+      makeJob({
+        id: 'mkt-worldwide',
+        title: 'Global Platform Engineer',
+        remoteScope: RemoteScope.WORLDWIDE,
+        location: 'Worldwide',
+        country: null,
+        publishedAt: new Date(now - ms('2h')),
+      }),
+      makeJob({
+        id: 'mkt-mena-region',
+        title: 'MENA Backend Engineer',
+        remoteScope: RemoteScope.REGION,
+        location: 'MENA Remote',
+        country: null,
+        publishedAt: new Date(now - ms('3h')),
+      }),
+      makeJob({
+        id: 'mkt-mena-country',
+        title: 'Gaza Fullstack Engineer',
+        remoteScope: RemoteScope.COUNTRY,
+        source: 'baeed',
+        location: 'Gaza, Palestine',
+        country: 'PS',
+        publishedAt: new Date(now - ms('4h')),
+      }),
+      makeJob({
+        id: 'mkt-us-country',
+        title: 'US Only Backend Engineer',
+        remoteScope: RemoteScope.COUNTRY,
+        location: 'New York, US',
+        country: 'US',
+        publishedAt: new Date(now - ms('5h')),
+      }),
+      makeJob({
+        id: 'mkt-uk-country',
+        title: 'UK Only DevOps Engineer',
+        remoteScope: RemoteScope.COUNTRY,
+        location: 'London, UK',
+        country: 'GB',
+        publishedAt: new Date(now - ms('6h')),
+      }),
+      makeJob({
+        id: 'mkt-in-country',
+        title: 'India Only Data Engineer',
+        remoteScope: RemoteScope.COUNTRY,
+        location: 'Bengaluru, India',
+        country: 'IN',
+        publishedAt: new Date(now - ms('7h')),
+      }),
+    ];
+
+    sampleJobs.length = 0;
+    sampleJobs.push(...mixedMarketJobs);
+
+    // 1. LOCAL without country rejects request cleanly and never exposes US-only or full table
+    const localMissingRes = await fetch(`${baseUrl}/api/public/jobs?marketScope=LOCAL&window=7d`);
+    const localMissingBody = (await localMissingRes.json()) as any;
+    expect(localMissingRes.status).toBe(400);
+    expect(localMissingBody.status).toBe(false);
+    expect(localMissingBody.data?.jobs ?? []).not.toContainEqual(
+      expect.objectContaining({ id: 'mkt-us-country' }),
+    );
+
+    // 2. Default unfiltered feed includes MENA + WORLDWIDE only, excludes non-MENA COUNTRY jobs
+    const defaultRes = await fetch(`${baseUrl}/api/public/jobs?window=7d&pageSize=20`);
+    const defaultBody = (await defaultRes.json()) as any;
+    expect(defaultRes.status).toBe(200);
+    expect(defaultBody.data.jobs.map((j: any) => j.id)).toEqual([
+      'mkt-worldwide',
+      'mkt-mena-region',
+      'mkt-mena-country',
+    ]);
+    expect(defaultBody.data.meta.activeMarket).toBe('MENA_WORLDWIDE');
+
+    // 3. ARAB_REMOTE semantics remain unchanged (WORLDWIDE + MENA region/country, zero non-MENA COUNTRY)
+    const arabRes = await fetch(
+      `${baseUrl}/api/public/jobs?marketScope=ARAB_REMOTE&window=7d&pageSize=20`,
+    );
+    const arabBody = (await arabRes.json()) as any;
+    expect(arabRes.status).toBe(200);
+    expect(arabBody.data.jobs.map((j: any) => j.id)).toEqual([
+      'mkt-worldwide',
+      'mkt-mena-region',
+      'mkt-mena-country',
+    ]);
+    expect(arabBody.data.meta.activeMarket).toBe('ARAB_REMOTE');
+
+    // 4. LOCAL with country=US still returns the explicit US job when visitor chooses it
+    const localUsRes = await fetch(
+      `${baseUrl}/api/public/jobs?marketScope=LOCAL&country=US&window=7d`,
+    );
+    const localUsBody = (await localUsRes.json()) as any;
+    expect(localUsRes.status).toBe(200);
+    expect(localUsBody.data.jobs.map((j: any) => j.id)).toEqual(['mkt-us-country']);
+  });
 });
