@@ -36,7 +36,10 @@ export const WORK_TYPE_LABELS: Readonly<Record<string, { ar: string; en: string 
   INTERNSHIP: { ar: 'تدريب', en: 'Internship' },
 };
 
-export const WINDOW_LABELS: Readonly<Record<'7d' | '3d' | '24h', { ar: string; en: string }>> = {
+export const WINDOW_LABELS: Readonly<
+  Record<'30d' | '7d' | '3d' | '24h', { ar: string; en: string }>
+> = {
+  '30d': { ar: 'آخر 30 يوم', en: 'Last 30 days' },
   '7d': { ar: 'الكل (آخر 7 أيام)', en: 'All (Last 7 days)' },
   '3d': { ar: 'آخر 3 أيام', en: 'Last 3 days' },
   '24h': { ar: 'آخر 24 ساعة', en: 'Last 24 hours' },
@@ -64,10 +67,9 @@ export const UI_COPY = {
     navJobs: 'الوظائف',
     navAbout: 'عن DeployMe',
     botCta: 'بوت Telegram',
-    headlineLead: 'بدك تعرف شو مطلوب في مجالك هاليومين؟',
-    headlineAccent: 'تصفح أحدث الفرص على رواق',
-    subtitle:
-      'تصفح وظائف البرمجة والتقنية عبر كل أنماط العمل بمكان واحد، أو استلم الفرص اللي تناسبك كل مساء على Telegram.',
+    headlineLead: 'أحدث فرص البرمجة والتقنية على',
+    headlineAccent: 'DeployMe',
+    subtitle: 'ابحث بالتقنية ونظام العمل بمكان واحد، أو استلم ملخصك اليومي على Telegram.',
     eveningBadge: 'ملخص Telegram يومي يجمع لك المهم فقط كل مساء',
     searchPlaceholder: 'ابحث بالمهارة أو المسمى (مثل: Node.js, PostgreSQL, React, Python...)',
     clearSearch: 'مسح البحث',
@@ -82,13 +84,19 @@ export const UI_COPY = {
     expLabel: 'الخبرة',
     workLabel: 'نوع الدوام',
     windowLabel: 'تاريخ النشر',
+    sortLabel: 'الترتيب',
+    sortLatest: 'الأحدث نزولاً',
+    sortBestMatch: 'الأكثر تطابقاً',
+    sortBestMatchNeedsQuery:
+      'أدخل كلمة بحث أو تقنية لتفعيل الترتيب حسب التطابق؛ يتم العرض الآن حسب الأحدث.',
+    locationNotSpecified: 'غير محدد',
     resetFilters: 'إعادة ضبط',
     activeFiltersLabel: 'الفلاتر المفعّلة:',
     resultsCount: (n: number) => `عرض ${n} فرصة مطابقة`,
     loadingResults: 'جاري تحديث النتائج...',
     pageCounter: (page: number, totalPages: number) => `صفحة ${page} من ${totalPages}`,
     emptyTitle: 'لا توجد فرص مطابقة لبحثك حالياً',
-    emptyHint: 'جرّب توسيع تاريخ النشر إلى 7 أيام أو تغيير التخصص أو البحث بكلمة أخرى.',
+    emptyHint: 'جرّب توسيع تاريخ النشر إلى 30 يوم أو تغيير التخصص أو البحث بكلمة أخرى.',
     apply: 'تقديم مباشر',
     preview: 'التفاصيل',
     close: 'إغلاق',
@@ -116,9 +124,10 @@ export const UI_COPY = {
         title: 'المهم بس:',
         text: 'تخصصك والمهارات اللي بتهمك، بدون تسجيل دخول.',
       },
+      // Note: Restore stronger "verified links / no broken or duplicate links" wording only after #317 (link liveness) and #314 (dedupe) are merged.
       {
-        title: 'روابط مفحوصة:',
-        text: 'فرص متجددة أول بأول بدون روابط معطلة أو مكررة.',
+        title: 'روابط مباشرة:',
+        text: 'فرص متجددة يومياً بروابط تقديم مباشرة مع إتاحة الإبلاغ عن أي رابط معطل.',
       },
       {
         title: 'على راحتك:',
@@ -138,10 +147,9 @@ export const UI_COPY = {
     navJobs: 'Jobs',
     navAbout: 'About',
     botCta: 'Telegram Bot',
-    headlineLead: 'Want to see what your field is hiring for right now?',
-    headlineAccent: 'Browse the latest roles calmly',
-    subtitle:
-      'Browse software and tech roles across all work modes in one place, or receive matching opportunities every evening on Telegram.',
+    headlineLead: 'Latest software & tech roles on',
+    headlineAccent: 'DeployMe',
+    subtitle: 'Search by stack and work mode in one place, or get a daily Telegram digest.',
     eveningBadge: 'Daily Telegram digest with only what matters every evening',
     searchPlaceholder: 'Search by stack or role (e.g., Node.js, PostgreSQL, React, Python...)',
     clearSearch: 'Clear search',
@@ -156,13 +164,18 @@ export const UI_COPY = {
     expLabel: 'Experience',
     workLabel: 'Job Type',
     windowLabel: 'Posted Within',
+    sortLabel: 'Sort by',
+    sortLatest: 'Latest first',
+    sortBestMatch: 'Best match',
+    sortBestMatchNeedsQuery: 'Enter a search query or stack for best match — showing latest first.',
+    locationNotSpecified: 'Not specified',
     resetFilters: 'Reset',
     activeFiltersLabel: 'Active filters:',
     resultsCount: (n: number) => `Showing ${n} matching roles`,
     loadingResults: 'Updating results...',
     pageCounter: (page: number, totalPages: number) => `Page ${page} of ${totalPages}`,
     emptyTitle: 'No matching jobs found right now',
-    emptyHint: 'Try widening the time window to 7 days or clearing one of the active filters.',
+    emptyHint: 'Try widening the time window to 30 days or clearing one of the active filters.',
     apply: 'Apply Direct',
     preview: 'Details',
     close: 'Close',
@@ -190,9 +203,10 @@ export const UI_COPY = {
         title: 'Only what matters:',
         text: 'Your specialization and the skills you care about, no login required.',
       },
+      // Note: Restore stronger "Verified links: no broken or duplicate links" wording only after #317 (link liveness) and #314 (dedupe) are merged.
       {
-        title: 'Verified links:',
-        text: 'Fresh opportunities updated regularly with no broken or duplicate links.',
+        title: 'Direct apply links:',
+        text: 'Fresh listings updated regularly with direct application links and community broken-link reporting.',
       },
       {
         title: 'At your pace:',

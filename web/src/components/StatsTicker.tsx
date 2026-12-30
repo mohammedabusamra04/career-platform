@@ -1,5 +1,18 @@
+import { useEffect, useState } from 'react';
 import { getUiCopy, type UiLang } from '../i18n/copy.js';
 import type { PublicStatsData } from '../types/publicApi.js';
+
+export const MOBILE_TICKER_MIN_WIDTH_PX = 480;
+
+export function isMobileTickerHidden(viewportWidth?: number): boolean {
+  if (typeof viewportWidth === 'number') {
+    return viewportWidth < MOBILE_TICKER_MIN_WIDTH_PX;
+  }
+  if (typeof window !== 'undefined' && typeof window.innerWidth === 'number') {
+    return window.innerWidth < MOBILE_TICKER_MIN_WIDTH_PX;
+  }
+  return false;
+}
 
 interface StatsTickerProps {
   stats: PublicStatsData | null;
@@ -7,7 +20,20 @@ interface StatsTickerProps {
 }
 
 export function StatsTicker({ stats, lang }: StatsTickerProps) {
-  if (!stats) {
+  const [hiddenBelow480, setHiddenBelow480] = useState<boolean>(() => isMobileTickerHidden());
+
+  useEffect(() => {
+    const updateVisibility = () => {
+      setHiddenBelow480(isMobileTickerHidden());
+    };
+    updateVisibility();
+    window.addEventListener('resize', updateVisibility);
+    return () => {
+      window.removeEventListener('resize', updateVisibility);
+    };
+  }, []);
+
+  if (!stats || hiddenBelow480) {
     return null;
   }
 
@@ -52,6 +78,7 @@ export function StatsTicker({ stats, lang }: StatsTickerProps) {
 
   return (
     <div className="stats-ticker-wrap" role="region" aria-label="Live market statistics">
+      <style>{`@media (max-width: 479px) { .stats-ticker-wrap { display: none; } }`}</style>
       <div className="stats-ticker-track">
         {renderGroup('primary', false)}
         {renderGroup('clone', true)}

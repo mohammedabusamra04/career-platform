@@ -45,6 +45,48 @@ export function formatRelativeDate(iso: string, lang: UiLang, nowMs: number = Da
   return `منذ ${days} يوم`;
 }
 
+const UNSPECIFIED_LOCATION_PATTERN =
+  /^(?:not\s+specified|unspecified|unknown|n\/?a|none|-|غير\s+محدد)$/i;
+
+/**
+ * Formats a job location with localized fallback when missing or set to a placeholder string.
+ */
+export function formatJobLocation(
+  location: string | null | undefined,
+  country: string | null | undefined,
+  lang: UiLang,
+): string {
+  const fallback = lang === 'ar' ? 'غير محدد' : 'Not specified';
+  const cleanLocation = location?.trim() ?? '';
+  if (cleanLocation && !UNSPECIFIED_LOCATION_PATTERN.test(cleanLocation)) {
+    return cleanLocation;
+  }
+  const cleanCountry = country?.trim() ?? '';
+  if (cleanCountry && !UNSPECIFIED_LOCATION_PATTERN.test(cleanCountry)) {
+    return cleanCountry;
+  }
+  return fallback;
+}
+
+/**
+ * Formats salary min/max and currency when known, otherwise returns null.
+ */
+export function formatJobSalary(
+  salaryMin: number | null | undefined,
+  salaryMax: number | null | undefined,
+  currency: string | null | undefined,
+): string | null {
+  if (salaryMin == null && salaryMax == null) {
+    return null;
+  }
+  const range =
+    salaryMin != null && salaryMax != null
+      ? `${salaryMin} - ${salaryMax}`
+      : String(salaryMin ?? salaryMax);
+  const cleanCurrency = currency?.trim() ?? '';
+  return cleanCurrency ? `${range} ${cleanCurrency}` : range;
+}
+
 /**
  * Removes noisy placeholder tags (e.g. "All"), duplicates, and tags identical to the job title.
  */

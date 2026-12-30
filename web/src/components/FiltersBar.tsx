@@ -117,6 +117,16 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
     });
   }
 
+  if (filters.sort !== 'latest') {
+    activeFilterChips.push({
+      key: 'sort',
+      label: `${t.sortLabel}: ${t.sortBestMatch}`,
+      onRemove: () => {
+        onUpdate({ sort: 'latest', page: 1 });
+      },
+    });
+  }
+
   return (
     <section className="filters-panel" aria-label="Job search filters">
       <div className="search-row">
@@ -304,6 +314,40 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
             ))}
           </select>
         </label>
+      </div>
+
+      <div
+        className="chips-row"
+        style={{ marginTop: '12px', marginBottom: 0 }}
+        role="group"
+        aria-label={t.sortLabel}
+      >
+        <span className="filter-label">{t.sortLabel}</span>
+        <button
+          type="button"
+          className={`chip-btn ${filters.sort === 'latest' ? 'active' : ''}`}
+          aria-pressed={filters.sort === 'latest'}
+          onClick={() => {
+            onUpdate({ sort: 'latest', page: 1 });
+          }}
+        >
+          {t.sortLatest}
+        </button>
+        <button
+          type="button"
+          className={`chip-btn ${filters.sort === 'best_match' ? 'active' : ''}`}
+          aria-pressed={filters.sort === 'best_match'}
+          onClick={() => {
+            onUpdate({ sort: 'best_match', page: 1 });
+          }}
+        >
+          {t.sortBestMatch}
+        </button>
+        {filters.sort === 'best_match' && !filters.q.trim() && (
+          <span className="filter-label" role="status">
+            {t.sortBestMatchNeedsQuery}
+          </span>
+        )}
       </div>
 
       {activeFilterChips.length > 0 && (
