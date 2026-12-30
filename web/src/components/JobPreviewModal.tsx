@@ -10,6 +10,7 @@ import {
 import type { PublicJobItem, ReportBrokenLinkResult } from '../types/publicApi.js';
 import {
   cleanJobSkills,
+  formatDateSourceLabel,
   formatJobLocation,
   formatJobSalary,
   formatRelativeDate,
@@ -112,7 +113,8 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
             {t.sourceLabel}: {sourceLabel}
           </span>
           <span className="badge">
-            {t.postedLabel}: {formatRelativeDate(job.publishedAt, lang)}
+            {formatDateSourceLabel(job.dateSource, lang)}:{' '}
+            {formatRelativeDate(job.publishedAt, lang)}
           </span>
           {scopeLabel && (
             <span className="badge">

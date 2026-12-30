@@ -9,6 +9,8 @@ import type {
   WorkType,
 } from '../../../shared/types/domain.types.js';
 
+export type JobDateSource = 'PUBLISHED' | 'SCRAPED';
+
 export interface JobEntity {
   id: string;
   deduplicationKey: string;
@@ -32,6 +34,7 @@ export interface JobEntity {
   currency: string | null;
   publishedAt: Date;
   scrapedAt: Date;
+  dateSource?: JobDateSource;
   lastSeenAt: Date;
   status: JobStatus;
   analysisStatus?: JobAnalysisStatus;
@@ -64,6 +67,7 @@ export interface NormalizedJobInput {
   currency?: string | null;
   publishedAt: Date;
   scrapedAt?: Date;
+  dateSource?: JobDateSource;
   lastSeenAt?: Date;
   status?: JobStatus;
   analysisStatus?: JobAnalysisStatus;

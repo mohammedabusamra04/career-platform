@@ -436,4 +436,45 @@ describe('TASK-70.2: Public Web API (/api/public/jobs, /api/public/stats, /go/:j
     expect(resBestNoQ.status).toBe(200);
     expect(bodyBestNoQ.data.jobs[0].id).toBe('job-node-newest-desc');
   });
+
+  it('GET /api/public/jobs exposes dateSource (SCRAPED vs PUBLISHED) without changing 24h/3d/7d counts', async () => {
+    const now = Date.now();
+    sampleJobs.push(
+      makeJob({
+        id: 'job-provenance-published',
+        title: 'Published Date Job',
+        publishedAt: new Date(now - ms('6h')),
+        scrapedAt: new Date(now - ms('1h')),
+        dateSource: 'PUBLISHED',
+      } as any),
+      makeJob({
+        id: 'job-provenance-scraped',
+        title: 'Scraped Fallback Date Job',
+        publishedAt: new Date(now - ms('1h')),
+        scrapedAt: new Date(now - ms('1h')),
+        dateSource: 'SCRAPED',
+      } as any),
+    );
+
+    const res7d = await fetch(`${baseUrl}/api/public/jobs?window=7d&pageSize=20`);
+    const body7d = (await res7d.json()) as any;
+    expect(res7d.status).toBe(200);
+    expect(body7d.data.total).toBe(7);
+
+    const pubItem = body7d.data.jobs.find((j: any) => j.id === 'job-provenance-published');
+    const scrapedItem = body7d.data.jobs.find((j: any) => j.id === 'job-provenance-scraped');
+    const fallbackItem = body7d.data.jobs.find((j: any) => j.id === 'job-scraped-fallback');
+
+    expect(pubItem.dateSource).toBe('PUBLISHED');
+    expect(scrapedItem.dateSource).toBe('SCRAPED');
+    expect(fallbackItem.dateSource).toBe('SCRAPED');
+
+    const res24h = await fetch(`${baseUrl}/api/public/jobs?window=24h&pageSize=20`);
+    const body24h = (await res24h.json()) as any;
+    expect(body24h.data.total).toBe(5);
+
+    const res3d = await fetch(`${baseUrl}/api/public/jobs?window=3d&pageSize=20`);
+    const body3d = (await res3d.json()) as any;
+    expect(body3d.data.total).toBe(6);
+  });
 });
