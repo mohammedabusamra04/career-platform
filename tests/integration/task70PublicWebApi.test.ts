@@ -323,4 +323,117 @@ describe('TASK-70.2: Public Web API (/api/public/jobs, /api/public/stats, /go/:j
     );
     expect(mockRepo.updateStatus).toHaveBeenCalledWith('job-node-title', JobStatus.EXPIRED);
   });
+
+  it('GET /api/public/jobs supports window=30d boundary and walks past 500 results via pagination', async () => {
+    const now = Date.now();
+    sampleJobs.push(
+      makeJob({
+        id: 'job-20d-inside-30d',
+        title: 'Mid Go Developer',
+        skills: ['Go'],
+        publishedAt: new Date(now - ms('20d')),
+        scrapedAt: new Date(now - ms('20d')),
+      }),
+      makeJob({
+        id: 'job-35d-outside-30d',
+        title: 'Ancient Perl Developer',
+        skills: ['Perl'],
+        publishedAt: new Date(now - ms('35d')),
+        scrapedAt: new Date(now - ms('35d')),
+      }),
+    );
+
+    const res30d = await fetch(`${baseUrl}/api/public/jobs?window=30d&pageSize=20`);
+    const body30d = (await res30d.json()) as any;
+    expect(res30d.status).toBe(200);
+    const ids30d = body30d.data.jobs.map((j: any) => j.id);
+    expect(ids30d).toContain('job-old-outside-7d');
+    expect(ids30d).toContain('job-20d-inside-30d');
+    expect(ids30d).not.toContain('job-35d-outside-30d');
+
+    // Full page walk across 525 jobs with cursor-aware repo
+    const largePool = Array.from({ length: 525 }, (_, idx) =>
+      makeJob({
+        id: `bulk-${String(idx + 1).padStart(4, '0')}`,
+        title: `Software Engineer ${idx + 1}`,
+        publishedAt: new Date(now - idx * ms('1h')),
+        scrapedAt: new Date(now - idx * ms('1h')),
+      }),
+    );
+    mockRepo.findPublicJobsCandidates.mockImplementation(async (query: any) => {
+      const sorted = [...largePool].sort((a, b) => {
+        const diff = b.publishedAt.getTime() - a.publishedAt.getTime();
+        return diff !== 0 ? diff : b.id.localeCompare(a.id);
+      });
+      const after = query?.cursor
+        ? sorted.filter(
+            (r) =>
+              r.publishedAt.getTime() < query.cursor.publishedAt.getTime() ||
+              (r.publishedAt.getTime() === query.cursor.publishedAt.getTime() &&
+                r.id < query.cursor.id),
+          )
+        : sorted;
+      return after.slice(0, query?.pageSize ?? query?.limit ?? 500);
+    });
+
+    const seen = new Set<string>();
+    let total = 0;
+    let totalPages = 1;
+    for (let page = 1; page <= totalPages; page++) {
+      const res = await fetch(`${baseUrl}/api/public/jobs?window=30d&page=${page}&pageSize=50`);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      total = body.data.total;
+      totalPages = body.data.totalPages;
+      for (const job of body.data.jobs) {
+        seen.add(job.id);
+      }
+    }
+
+    expect(total).toBe(525);
+    expect(totalPages).toBe(11);
+    expect(seen.size).toBe(525);
+
+    const beyondRes = await fetch(`${baseUrl}/api/public/jobs?window=30d&page=99&pageSize=50`);
+    const beyondBody = (await beyondRes.json()) as any;
+    expect(beyondRes.status).toBe(200);
+    expect(beyondBody.data.jobs).toEqual([]);
+    expect(beyondBody.data.totalPages).toBe(11);
+  });
+
+  it('GET /api/public/jobs supports sort=latest and sort=best_match with distinct cache keys', async () => {
+    const now = Date.now();
+    sampleJobs.push(
+      makeJob({
+        id: 'job-node-newest-desc',
+        title: 'Cloud Architect',
+        skills: ['Terraform'],
+        description: 'Works closely with Node.js teams.',
+        publishedAt: new Date(now - ms('1h')),
+        scrapedAt: new Date(now - ms('1h')),
+      }),
+    );
+
+    const resLatest = await fetch(`${baseUrl}/api/public/jobs?q=nodejs&window=7d&sort=latest`);
+    const bodyLatest = (await resLatest.json()) as any;
+    expect(resLatest.status).toBe(200);
+    expect(bodyLatest.data.jobs[0].id).toBe('job-node-newest-desc');
+    expect(mockRepo.findPublicJobsCandidates).toHaveBeenCalledTimes(1);
+
+    const resBest = await fetch(`${baseUrl}/api/public/jobs?q=nodejs&window=7d&sort=best_match`);
+    const bodyBest = (await resBest.json()) as any;
+    expect(resBest.status).toBe(200);
+    expect(bodyBest.data.jobs[0].id).toBe('job-node-title');
+    expect(mockRepo.findPublicJobsCandidates).toHaveBeenCalledTimes(2);
+
+    // Repeating sort=best_match hits the sort-keyed cache
+    await fetch(`${baseUrl}/api/public/jobs?q=nodejs&window=7d&sort=best_match`);
+    expect(mockRepo.findPublicJobsCandidates).toHaveBeenCalledTimes(2);
+
+    // sort=best_match without query falls back to latest ordering
+    const resBestNoQ = await fetch(`${baseUrl}/api/public/jobs?window=7d&sort=best_match`);
+    const bodyBestNoQ = (await resBestNoQ.json()) as any;
+    expect(resBestNoQ.status).toBe(200);
+    expect(bodyBestNoQ.data.jobs[0].id).toBe('job-node-newest-desc');
+  });
 });
