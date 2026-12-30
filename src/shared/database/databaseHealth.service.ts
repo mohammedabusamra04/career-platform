@@ -41,8 +41,8 @@ export class DatabaseHealthService implements IDatabaseHealthChecker {
     if (typeof this.db.ping === 'function') {
       return this.db.ping();
     }
-    if (typeof this.db.$queryRawUnsafe === 'function') {
-      await this.db.$queryRawUnsafe('SELECT 1');
+    if (typeof this.db.$queryRaw === 'function') {
+      await this.db.$queryRaw`SELECT 1`;
       return true;
     }
     return true;

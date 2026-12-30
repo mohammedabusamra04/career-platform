@@ -11,25 +11,26 @@ describe('AdvisoryLockService - PostgreSQL Advisory Locks (TASK-26.1)', () => {
 
   beforeEach(() => {
     mockPrisma = {
-      $queryRawUnsafe: vi.fn(),
+      $queryRaw: vi.fn(),
     };
     service = new AdvisoryLockService(mockPrisma as unknown as PrismaClient);
   });
 
   describe('tryAcquire', () => {
     it('returns true when PostgreSQL pg_try_advisory_lock succeeds', async () => {
-      mockPrisma.$queryRawUnsafe.mockResolvedValueOnce([{ acquired: true }]);
+      mockPrisma.$queryRaw.mockResolvedValueOnce([{ acquired: true }]);
 
       const acquired = await service.tryAcquire(JOB_COLLECTION_ADVISORY_LOCK_ID);
 
       expect(acquired).toBe(true);
-      expect(mockPrisma.$queryRawUnsafe).toHaveBeenCalledWith(
-        `SELECT pg_try_advisory_lock(${JOB_COLLECTION_ADVISORY_LOCK_ID}) AS acquired;`,
+      expect(mockPrisma.$queryRaw).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.stringContaining('pg_try_advisory_lock(')]),
+        JOB_COLLECTION_ADVISORY_LOCK_ID,
       );
     });
 
     it('returns false when PostgreSQL pg_try_advisory_lock is already held', async () => {
-      mockPrisma.$queryRawUnsafe.mockResolvedValueOnce([{ acquired: false }]);
+      mockPrisma.$queryRaw.mockResolvedValueOnce([{ acquired: false }]);
 
       const acquired = await service.tryAcquire(JOB_COLLECTION_ADVISORY_LOCK_ID);
 
@@ -37,7 +38,7 @@ describe('AdvisoryLockService - PostgreSQL Advisory Locks (TASK-26.1)', () => {
     });
 
     it('returns false safely when query fails or throws', async () => {
-      mockPrisma.$queryRawUnsafe.mockRejectedValueOnce(new Error('Connection lost'));
+      mockPrisma.$queryRaw.mockRejectedValueOnce(new Error('Connection lost'));
 
       const acquired = await service.tryAcquire(JOB_COLLECTION_ADVISORY_LOCK_ID);
 
@@ -47,18 +48,19 @@ describe('AdvisoryLockService - PostgreSQL Advisory Locks (TASK-26.1)', () => {
 
   describe('release', () => {
     it('returns true when pg_advisory_unlock succeeds', async () => {
-      mockPrisma.$queryRawUnsafe.mockResolvedValueOnce([{ released: true }]);
+      mockPrisma.$queryRaw.mockResolvedValueOnce([{ released: true }]);
 
       const released = await service.release(JOB_COLLECTION_ADVISORY_LOCK_ID);
 
       expect(released).toBe(true);
-      expect(mockPrisma.$queryRawUnsafe).toHaveBeenCalledWith(
-        `SELECT pg_advisory_unlock(${JOB_COLLECTION_ADVISORY_LOCK_ID}) AS released;`,
+      expect(mockPrisma.$queryRaw).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.stringContaining('pg_advisory_unlock(')]),
+        JOB_COLLECTION_ADVISORY_LOCK_ID,
       );
     });
 
     it('handles query rejection safely during unlock', async () => {
-      mockPrisma.$queryRawUnsafe.mockRejectedValueOnce(new Error('DB error'));
+      mockPrisma.$queryRaw.mockRejectedValueOnce(new Error('DB error'));
 
       const released = await service.release(JOB_COLLECTION_ADVISORY_LOCK_ID);
 
@@ -68,7 +70,7 @@ describe('AdvisoryLockService - PostgreSQL Advisory Locks (TASK-26.1)', () => {
 
   describe('withLock', () => {
     it('executes action when lock is acquired and releases in finally', async () => {
-      mockPrisma.$queryRawUnsafe
+      mockPrisma.$queryRaw
         .mockResolvedValueOnce([{ acquired: true }]) // tryAcquire
         .mockResolvedValueOnce([{ released: true }]); // release in finally
 
@@ -79,11 +81,11 @@ describe('AdvisoryLockService - PostgreSQL Advisory Locks (TASK-26.1)', () => {
       expect(outcome.executed).toBe(true);
       expect(outcome.result).toBe('success-result');
       expect(action).toHaveBeenCalledTimes(1);
-      expect(mockPrisma.$queryRawUnsafe).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(2);
     });
 
     it('skips execution when lock cannot be acquired', async () => {
-      mockPrisma.$queryRawUnsafe.mockResolvedValueOnce([{ acquired: false }]);
+      mockPrisma.$queryRaw.mockResolvedValueOnce([{ acquired: false }]);
 
       const action = vi.fn();
 
@@ -92,11 +94,11 @@ describe('AdvisoryLockService - PostgreSQL Advisory Locks (TASK-26.1)', () => {
       expect(outcome.executed).toBe(false);
       expect(outcome.reason).toContain('already held');
       expect(action).not.toHaveBeenCalled();
-      expect(mockPrisma.$queryRawUnsafe).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(1);
     });
 
     it('unconditionally releases lock even if action throws error', async () => {
-      mockPrisma.$queryRawUnsafe
+      mockPrisma.$queryRaw
         .mockResolvedValueOnce([{ acquired: true }])
         .mockResolvedValueOnce([{ released: true }]);
 
@@ -107,10 +109,11 @@ describe('AdvisoryLockService - PostgreSQL Advisory Locks (TASK-26.1)', () => {
       );
 
       // Verify release was still called in finally block
-      expect(mockPrisma.$queryRawUnsafe).toHaveBeenCalledTimes(2);
-      expect(mockPrisma.$queryRawUnsafe).toHaveBeenNthCalledWith(
+      expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.$queryRaw).toHaveBeenNthCalledWith(
         2,
-        `SELECT pg_advisory_unlock(${JOB_COLLECTION_ADVISORY_LOCK_ID}) AS released;`,
+        expect.arrayContaining([expect.stringContaining('pg_advisory_unlock(')]),
+        JOB_COLLECTION_ADVISORY_LOCK_ID,
       );
     });
   });

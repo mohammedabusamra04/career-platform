@@ -167,7 +167,7 @@ export class PrismaService extends PrismaClient {
 
   public async ping(): Promise<boolean> {
     try {
-      await this.$queryRawUnsafe('SELECT 1');
+      await this.$queryRaw`SELECT 1`;
       return true;
     } catch (err: unknown) {
       logger.warn(`[PrismaService] Ping probe failed: ${(err as Error).message}`);

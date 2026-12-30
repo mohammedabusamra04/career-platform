@@ -192,6 +192,10 @@ Each unique job is analyzed once per cycle, and subscribers sharing identical pr
 - `/stop` — Unsubscribe and permanently delete stored user data.
 - `/help` — Command reference.
 
+### Bot Deployment Model
+
+The Telegram bot runs in **long polling** mode via grammY (`bot.start({ drop_pending_updates: true })` in `src/server.ts`). Because Telegram Bot API permits only one active `getUpdates` consumer per bot token, the service runs as a **single instance**, and `drop_pending_updates: true` intentionally discards queued updates that accumulated while the process was stopped on restart.
+
 ---
 
 ## Observability & Health

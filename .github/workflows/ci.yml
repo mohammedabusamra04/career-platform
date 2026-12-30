@@ -5,11 +5,14 @@ on:
     branches: [main, master, develop]
   pull_request:
     branches: [main, master, develop]
+  schedule:
+    - cron: '0 4 * * 1'
   workflow_dispatch:
 
 jobs:
   test-and-build:
     name: Lint, Test & Build
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -25,6 +28,41 @@ jobs:
 
       - name: Install Dependencies
         run: npm ci
+
+      - name: Production Dependency Audit
+        # Documented baseline advisories tolerated until scheduled Dependabot/major upgrades (TASK-78):
+        # Update/remove entries as dependencies are upgraded; any new high/critical advisory fails CI.
+        env:
+          AUDIT_ALLOWLIST_GHSAS: >-
+            GHSA-27r3-jxmh-p828,GHSA-2m5v-pch6-74hx,GHSA-37g9-w4hg-h9qr,GHSA-42h4-gpjh-8xhf,GHSA-4w7w-5xrc-9h26,GHSA-67qx-9g9r-35qr,GHSA-7589-6fvf-x4pw,GHSA-ggr8-5vv4-36mx,GHSA-jqcg-44mw-7w3h,GHSA-mrhx-c7xc-m3w5,GHSA-qrxm-fqhp-jwvm,GHSA-wp8c-jm64-5g84,GHSA-xjj6-f33q-929c
+        run: |
+          node -e "
+            const { execSync } = require('node:child_process');
+            const allow = new Set((process.env.AUDIT_ALLOWLIST_GHSAS || '').split(',').map((s) => s.trim()).filter(Boolean));
+            let raw = '';
+            try {
+              raw = execSync('npm audit --omit=dev --audit-level=high --json', { encoding: 'utf8' });
+            } catch (err) {
+              raw = err.stdout || '{}';
+            }
+            const report = JSON.parse(raw);
+            const unallowlisted = [];
+            for (const vuln of Object.values(report.vulnerabilities || {})) {
+              for (const via of (vuln.via || [])) {
+                if (via && typeof via === 'object' && (via.severity === 'high' || via.severity === 'critical')) {
+                  const id = String(via.url || '').split('/').pop();
+                  if (!allow.has(id)) {
+                    unallowlisted.push(id + ' (' + via.name + ': ' + via.severity + ')');
+                  }
+                }
+              }
+            }
+            if (unallowlisted.length > 0) {
+              console.error('Unallowlisted high/critical production advisories found:\n' + [...new Set(unallowlisted)].join('\n'));
+              process.exit(1);
+            }
+            console.log('Dependency audit passed (0 unallowlisted high/critical advisories).');
+          "
 
       - name: Type Check
         run: npm run typecheck
@@ -53,3 +91,27 @@ jobs:
 
       - name: Build Docker Image
         run: docker build .
+
+  codeql:
+    name: CodeQL Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@v3
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
