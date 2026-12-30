@@ -227,5 +227,21 @@ export interface IJobRepository {
   recordLinkVerificationResults?(
     verdicts: readonly LinkVerificationUpdateInput[],
   ): Promise<{ updated: number; expired: number }>;
+  findJobsPage?(options: {
+    cursorId?: string;
+    limit: number;
+    status?: JobStatus;
+  }): Promise<JobEntity[]>;
+  updateJobFingerprints?(
+    updates: readonly { id: string; deduplicationKey: string; semanticKey: string }[],
+  ): Promise<number>;
+  markJobsClosedWithReason?(
+    updates: readonly { id: string; reason: string; archivedDeduplicationKey?: string }[],
+  ): Promise<number>;
+  flagNonTechJobs?(flags: readonly { id: string; reasonCode: string }[]): Promise<number>;
+  deleteJobsByIds?(ids: readonly string[]): Promise<number>;
+  updateJobTagging?(
+    updates: readonly { id: string; experienceLevel: ExperienceLevel; workType: WorkType }[],
+  ): Promise<number>;
   updateStatus(id: string, status: JobStatus): Promise<JobEntity>;
 }
