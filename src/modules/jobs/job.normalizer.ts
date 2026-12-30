@@ -18,6 +18,19 @@ import {
   sanitizeCompanyName,
   normalizeLocation,
 } from './job.sanitizer.js';
+import { isPlaceholderCompany } from './sanitization/companySanitizer.js';
+
+function extractEmployerFromTitleSuffix(title: string): string | null {
+  const match = title.match(/(?:^|\s)@\s*([^@\n]+?)\s*$/);
+  if (!match?.[1]) {
+    return null;
+  }
+  const candidate = sanitizeSingleLine(match[1]);
+  if (!candidate || isPlaceholderCompany(candidate)) {
+    return null;
+  }
+  return candidate;
+}
 
 export interface NormalizedJob extends Job {
   dateSource?: JobDateSource;
@@ -82,9 +95,15 @@ export function normalizeJob(rawJob: RawJob): NormalizedJob {
   // Prefer explicit country from source, otherwise inferred country code
   const country = rawJob.country?.trim() || loc.country;
 
+  const cleanTitle = sanitizeSingleLine(rawJob.title);
+  const repairedCompany = isPlaceholderCompany(rawJob.company)
+    ? extractEmployerFromTitleSuffix(cleanTitle)
+    : null;
+  const company = repairedCompany ?? sanitizeCompanyName(rawJob.company);
+
   return {
-    title: sanitizeSingleLine(rawJob.title),
-    company: sanitizeCompanyName(rawJob.company),
+    title: cleanTitle,
+    company,
     source: rawJob.source ?? JobSourceType.OTHER,
     applicationUrl,
     url: applicationUrl,

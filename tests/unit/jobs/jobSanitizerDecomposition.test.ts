@@ -14,6 +14,12 @@ import {
 } from '../../../src/modules/jobs/sanitization/urlSanitizer.js';
 import { parsePublicationDate } from '../../../src/modules/jobs/sanitization/dateNormalizer.js';
 import { normalizeLocation } from '../../../src/modules/jobs/sanitization/locationNormalizer.js';
+import {
+  INVALID_COMPANY_PLACEHOLDERS,
+  isPlaceholderCompany,
+  sanitizeCompanyName,
+} from '../../../src/modules/jobs/sanitization/companySanitizer.js';
+import { normalizeJob } from '../../../src/modules/jobs/job.normalizer.js';
 
 describe('TASK-51 Job Sanitizer Decomposition Edge Cases', () => {
   it('decodes decimal and hexadecimal HTML entities in htmlSanitizer', () => {
@@ -56,5 +62,78 @@ describe('TASK-51 Job Sanitizer Decomposition Edge Cases', () => {
     expect(countryOnly.city).toBeUndefined();
     expect(countryOnly.country).toBe('DE');
     expect(countryOnly.isRemote).toBe(false);
+  });
+
+  describe('TASK-74.1: Placeholder Company Predicate & Title Suffix Repair', () => {
+    it('exports a unified placeholder set and isPlaceholderCompany predicate', () => {
+      const requiredPlaceholders = [
+        'goto',
+        'Company',
+        'Direct Employer',
+        'Djinni Employer',
+        'Unknown',
+        'N/A',
+      ];
+
+      for (const placeholder of requiredPlaceholders) {
+        expect(isPlaceholderCompany(placeholder)).toBe(true);
+        expect(INVALID_COMPANY_PLACEHOLDERS.has(placeholder.toLowerCase())).toBe(true);
+      }
+
+      expect(isPlaceholderCompany('  direct   employer  ')).toBe(true);
+      expect(isPlaceholderCompany('')).toBe(true);
+      expect(isPlaceholderCompany('   ')).toBe(true);
+      expect(isPlaceholderCompany(null)).toBe(true);
+      expect(isPlaceholderCompany(undefined)).toBe(true);
+
+      expect(isPlaceholderCompany('Headway')).toBe(false);
+      expect(isPlaceholderCompany('Stripe')).toBe(false);
+      expect(isPlaceholderCompany('Vercel')).toBe(false);
+    });
+
+    it('repairs placeholder company from "@ Employer" title suffix in normalizeJob without changing title', () => {
+      const title = 'Senior Product Designer, Patient Growth @ Headway';
+      const repairedFromDirect = normalizeJob({
+        title,
+        company: 'Direct Employer',
+        url: 'https://boards.greenhouse.io/headway/jobs/1',
+      });
+      const repairedFromGoto = normalizeJob({
+        title,
+        company: 'goto',
+        url: 'https://boards.greenhouse.io/headway/jobs/1',
+      });
+
+      expect(repairedFromDirect.company).toBe('Headway');
+      expect(repairedFromDirect.title).toBe(title);
+      expect(repairedFromGoto.company).toBe('Headway');
+      expect(repairedFromGoto.title).toBe(title);
+    });
+
+    it('keeps placeholder status when no real "@ Employer" suffix is present and does not overwrite real companies', () => {
+      const unresolved = normalizeJob({
+        title: 'Backend Engineer',
+        company: 'Company',
+        url: 'https://example.com/jobs/2',
+      });
+      expect(unresolved.title).toBe('Backend Engineer');
+      expect(isPlaceholderCompany(unresolved.company)).toBe(true);
+      expect(sanitizeCompanyName('Company', '')).toBe('');
+
+      const placeholderInTitle = normalizeJob({
+        title: 'Backend Engineer @ Unknown',
+        company: 'goto',
+        url: 'https://example.com/jobs/3',
+      });
+      expect(placeholderInTitle.title).toBe('Backend Engineer @ Unknown');
+      expect(isPlaceholderCompany(placeholderInTitle.company)).toBe(true);
+
+      const alreadyReal = normalizeJob({
+        title: 'Senior Frontend Engineer @ LegacyName',
+        company: 'Stripe',
+        url: 'https://stripe.com/jobs/4',
+      });
+      expect(alreadyReal.company).toBe('Stripe');
+    });
   });
 });

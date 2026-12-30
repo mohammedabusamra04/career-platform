@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type { Job } from '../jobs/job.types.js';
 import { TRACKING_QUERY_PARAMS } from '../jobs/job.sanitizer.js';
+import { isPlaceholderCompany } from '../jobs/sanitization/companySanitizer.js';
 import logger from '../../shared/utils/logger.js';
 
 /**
@@ -11,22 +12,26 @@ import logger from '../../shared/utils/logger.js';
  *
  * Implements:
  * 1. Level 1: Deterministic composite hashing (deduplicationKey)
- *    Formula: SHA256(canonical(title) + "|" + canonical(company) + "|" + cleanUrl(url))
+ *    Formula (real employer): SHA256(canonical(title) + "|" + canonical(company) + "|" + cleanUrl(url))
+ *    Formula (placeholder company): SHA256(canonical(title) + "|" + cleanUrl(url))
  * 2. Level 2: Cross-source semantic hashing (semanticKey)
- *    Formula: SHA256(canonicalSemanticTitle(title) + "|" + canonicalCompany(company))
+ *    Formula (real employer only): SHA256(canonicalSemanticTitle(title) + "|" + canonicalCompany(company))
  */
 export class FingerprintService {
   /**
    * Generates the primary composite fingerprint (Level 1) for a job posting.
-   * Matches identical listings from the same source/URL.
-   *
-   * Formula: SHA256(canonical(title) + "|" + canonical(company) + "|" + cleanUrl(url))
+   * Omits placeholder company names so company-label drift does not create new identities.
    */
   generate(job: Partial<Job>): string {
     const canonicalTitle = this.canonicalizeTitle(job.title || '');
-    const canonicalCompany = this.canonicalizeCompany(job.company || '');
     const canonicalUrl = this.canonicalizeUrl(job.applicationUrl || job.url || '');
 
+    if (isPlaceholderCompany(job.company)) {
+      const data = `${canonicalTitle}|${canonicalUrl}`;
+      return createHash('sha256').update(data).digest('hex');
+    }
+
+    const canonicalCompany = this.canonicalizeCompany(job.company || '');
     const data = `${canonicalTitle}|${canonicalCompany}|${canonicalUrl}`;
     return createHash('sha256').update(data).digest('hex');
   }
@@ -39,14 +44,19 @@ export class FingerprintService {
   }
 
   /**
-   * Generates a semantic fingerprint (Level 2) based on canonical title variants and company.
-   * Enables consolidating duplicate listings posted across different job boards (e.g. Adzuna & Remotive).
-   *
-   * Formula: SHA256(canonicalSemanticTitle(title) + "|" + canonicalCompany(company))
+   * Generates a semantic fingerprint (Level 2) based on canonical title variants and a real company.
+   * Returns empty string for placeholder companies so Level 2 falls back to Level 1 only.
    */
   generateSemanticFingerprint(job: Partial<Job>): string {
+    if (isPlaceholderCompany(job.company)) {
+      return '';
+    }
+
     const canonicalTitle = this.canonicalizeSemanticTitle(job.title || '');
     const canonicalCompany = this.canonicalizeCompany(job.company || '');
+    if (!canonicalCompany) {
+      return '';
+    }
 
     const data = `${canonicalTitle}|${canonicalCompany}`;
     return createHash('sha256').update(data).digest('hex');

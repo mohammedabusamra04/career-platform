@@ -202,6 +202,13 @@ export interface IJobRepository {
   findPublicStatsCandidates?(since: Date): Promise<PublicStatsCandidateRow[]>;
   existsAny?(): Promise<boolean>;
   expireStaleJobs(retentionDays?: number, now?: Date): Promise<number>;
-  markJobAsClosed(idOrDeduplicationKey: string): Promise<JobEntity>;
+  markJobAsClosed(idOrDeduplicationKey: string, reason?: string): Promise<JobEntity>;
+  reassignSentJobs?(fromJobIds: string[], toJobId: string): Promise<number>;
+  findActiveJobIdentities?(): Promise<
+    Pick<
+      JobEntity,
+      'id' | 'title' | 'company' | 'url' | 'applicationUrl' | 'publishedAt' | 'createdAt'
+    >[]
+  >;
   updateStatus(id: string, status: JobStatus): Promise<JobEntity>;
 }

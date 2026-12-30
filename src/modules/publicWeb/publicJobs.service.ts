@@ -118,6 +118,8 @@ export class PublicJobsService {
       window: parsed.window,
     });
 
+    let excludedUnknownExperienceCount = 0;
+
     const filtered = candidates.filter((job) => {
       if (!isPublicJobEligible(job, cutoff)) return false;
 
@@ -139,6 +141,9 @@ export class PublicJobsService {
         return false;
       }
       if (experience !== 'ALL' && !hardFilterEngine.isExperienceCompatible(job, experience)) {
+        if (!job.experienceLevel || job.experienceLevel === 'UNKNOWN') {
+          excludedUnknownExperienceCount += 1;
+        }
         return false;
       }
       return true;
@@ -164,6 +169,9 @@ export class PublicJobsService {
       totalPages,
       window: parsed.window,
       canonicalQuery: canonicalQ,
+      meta: {
+        excludedUnknownExperienceCount,
+      },
     };
 
     if (this.cache) {

@@ -14,6 +14,7 @@
     "pipeline:run": "tsx src/scripts/runPipeline.ts",
     "test:sources:live": "tsx src/scripts/testAllSources.ts",
     "db:prune": "tsx src/scripts/dbPrune.ts",
+    "db:merge-placeholder-duplicates": "tsx src/scripts/mergePlaceholderDuplicates.ts",
     "analysis:requeue": "tsx src/scripts/requeueFailedAnalyses.ts",
     "test:load": "vitest run tests/load",
     "test:load:10k": "tsx src/scripts/loadTest10k.ts",
