@@ -1,51 +1,75 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import env from '../../config/env.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { resolveClientIp } from '../../shared/network/clientIp.js';
+import {
+  KeyedTokenBucketRateLimiter,
+  type IKeyedRateLimiter,
+} from '../delivery/tokenBucket.rateLimiter.js';
 import type { PublicJobsService } from './publicJobs.service.js';
 import type { PublicStatsService } from './publicStats.service.js';
 import type { PublicJobReportService } from './publicJobReport.service.js';
-import { reportBrokenLinkBodySchema } from './publicWeb.types.js';
+import { reportBrokenLinkBodySchema, type PublicWebRateLimiters } from './publicWeb.types.js';
 
 export interface PublicWebRouterDeps {
   publicJobsService: PublicJobsService;
   publicStatsService: PublicStatsService;
   publicJobReportService: PublicJobReportService;
+  rateLimiters?: PublicWebRateLimiters;
+}
+
+function createIpRateLimitMiddleware(limiter: IKeyedRateLimiter) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const clientIp = resolveClientIp(req);
+    const decision = limiter.consume(clientIp);
+    if (!decision.allowed) {
+      res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+      next(new AppError('Too many requests, please try again later.', 429));
+      return;
+    }
+    next();
+  };
 }
 
 export function createPublicWebRouter(deps: PublicWebRouterDeps): Router {
   const router = Router();
 
-  const handleGetJobs = async (
-    req: Parameters<Parameters<typeof router.get>[1]>[0],
-    res: Parameters<Parameters<typeof router.get>[1]>[1],
-  ): Promise<void> => {
+  const jobsLimiter =
+    deps.rateLimiters?.jobs ??
+    new KeyedTokenBucketRateLimiter({
+      capacity: env.publicJobsRateLimit,
+      windowMs: env.publicRateLimitWindowMs,
+    });
+  const statsLimiter =
+    deps.rateLimiters?.stats ??
+    new KeyedTokenBucketRateLimiter({
+      capacity: env.publicStatsRateLimit,
+      windowMs: env.publicRateLimitWindowMs,
+    });
+  const reportLimiter =
+    deps.rateLimiters?.report ??
+    new KeyedTokenBucketRateLimiter({
+      capacity: env.publicReportRateLimit,
+      windowMs: env.publicRateLimitWindowMs,
+    });
+
+  const handleGetJobs = async (req: Request, res: Response): Promise<void> => {
     const data = await deps.publicJobsService.searchJobs(req.query);
     res.success({ data });
   };
 
-  const handleGetStats = async (
-    _req: Parameters<Parameters<typeof router.get>[1]>[0],
-    res: Parameters<Parameters<typeof router.get>[1]>[1],
-  ): Promise<void> => {
+  const handleGetStats = async (_req: Request, res: Response): Promise<void> => {
     const data = await deps.publicStatsService.getStats();
     res.success({ data });
   };
 
-  const handlePostReport = async (
-    req: Parameters<Parameters<typeof router.post>[1]>[0],
-    res: Parameters<Parameters<typeof router.post>[1]>[1],
-  ): Promise<void> => {
+  const handlePostReport = async (req: Request, res: Response): Promise<void> => {
     const parsedBody = reportBrokenLinkBodySchema.safeParse(req.body ?? {});
     if (!parsedBody.success) {
       throw new AppError('Invalid report payload', 400);
     }
 
-    const forwardedFor = req.headers['x-forwarded-for'];
-    const clientIp =
-      (typeof forwardedFor === 'string' ? forwardedFor.split(',')[0]?.trim() : undefined) ||
-      req.ip ||
-      req.socket.remoteAddress ||
-      'unknown';
-
+    const clientIp = resolveClientIp(req);
     const rawJobId = req.params.jobId;
     const jobId = Array.isArray(rawJobId) ? rawJobId[0] : rawJobId;
     const data = await deps.publicJobReportService.reportBrokenLink(
@@ -56,17 +80,21 @@ export function createPublicWebRouter(deps: PublicWebRouterDeps): Router {
     res.success({ data });
   };
 
-  router.get('/jobs', (req, res, next) => {
+  router.get('/jobs', createIpRateLimitMiddleware(jobsLimiter), (req, res, next) => {
     void handleGetJobs(req, res).catch(next);
   });
 
-  router.get('/stats', (req, res, next) => {
+  router.get('/stats', createIpRateLimitMiddleware(statsLimiter), (req, res, next) => {
     void handleGetStats(req, res).catch(next);
   });
 
-  router.post('/jobs/:jobId/report', (req, res, next) => {
-    void handlePostReport(req, res).catch(next);
-  });
+  router.post(
+    '/jobs/:jobId/report',
+    createIpRateLimitMiddleware(reportLimiter),
+    (req, res, next) => {
+      void handlePostReport(req, res).catch(next);
+    },
+  );
 
   return router;
 }

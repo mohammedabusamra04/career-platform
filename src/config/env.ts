@@ -69,6 +69,13 @@ export const envSchema = z.object({
   ADMIN_CHAT_ID: z.string().optional().default(''),
   ADMIN_TELEGRAM_ID: z.string().optional().default(''),
   TELEGRAM_BOT_USERNAME: z.string().optional().default('DeployMeRadarBot'),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(20).default(1),
+  PUBLIC_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
+  PUBLIC_JOBS_RATE_LIMIT: z.coerce.number().int().positive().default(60),
+  PUBLIC_STATS_RATE_LIMIT: z.coerce.number().int().positive().default(60),
+  PUBLIC_REPORT_RATE_LIMIT: z.coerce.number().int().positive().default(10),
+  PUBLIC_REPORT_MAX_PER_JOB: z.coerce.number().int().positive().default(10),
+  PUBLIC_REPORT_JOB_WINDOW_MS: z.coerce.number().int().positive().default(86_400_000),
 });
 
 export type RawEnv = z.infer<typeof envSchema>;
@@ -132,6 +139,13 @@ const env = {
   serperApiKey: rawValidated.SERPER_API_KEY,
   adminChatId: rawValidated.ADMIN_CHAT_ID || rawValidated.ADMIN_TELEGRAM_ID || '',
   telegramBotUsername: rawValidated.TELEGRAM_BOT_USERNAME || 'DeployMeRadarBot',
+  trustProxyHops: rawValidated.TRUST_PROXY_HOPS,
+  publicRateLimitWindowMs: rawValidated.PUBLIC_RATE_LIMIT_WINDOW_MS,
+  publicJobsRateLimit: rawValidated.PUBLIC_JOBS_RATE_LIMIT,
+  publicStatsRateLimit: rawValidated.PUBLIC_STATS_RATE_LIMIT,
+  publicReportRateLimit: rawValidated.PUBLIC_REPORT_RATE_LIMIT,
+  publicReportMaxPerJob: rawValidated.PUBLIC_REPORT_MAX_PER_JOB,
+  publicReportJobWindowMs: rawValidated.PUBLIC_REPORT_JOB_WINDOW_MS,
 };
 
 export default env;
