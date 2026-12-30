@@ -1,7 +1,19 @@
 import { Building2, ExternalLink, MapPin } from 'lucide-react';
-import { getSpecLabel, getUiCopy, getWorkTypeLabel, type UiLang } from '../i18n/copy.js';
+import {
+  formatScopeLabel,
+  getSpecLabel,
+  getUiCopy,
+  getWorkTypeLabel,
+  type UiLang,
+} from '../i18n/copy.js';
 import type { PublicJobItem } from '../types/publicApi.js';
-import { cleanJobSkills, formatRelativeDate } from '../utils/jobDisplay.js';
+import {
+  cleanJobSkills,
+  formatJobDateLabel,
+  formatJobLocation,
+  formatJobSalary,
+  formatRelativeDate,
+} from '../utils/jobDisplay.js';
 
 export { formatRelativeDate };
 
@@ -24,7 +36,11 @@ export function JobCard({
 }: JobCardProps) {
   const t = getUiCopy(lang);
   const specLabel = getSpecLabel(job.primarySpecialization, lang);
-  const workLabel = getWorkTypeLabel(job.workType, lang);
+  const scopeLabel = formatScopeLabel(job.remoteScope, job.location, job.country, lang);
+  const workLabel =
+    job.workType && job.workType !== 'UNKNOWN' ? getWorkTypeLabel(job.workType, lang) : null;
+  const locationLabel = formatJobLocation(job.location, job.country, lang);
+  const salaryText = formatJobSalary(job.salaryMin, job.salaryMax, job.currency);
   const visibleSkills = cleanJobSkills(job.skills, job.title).slice(0, 5);
 
   const stateClass = isVisited
@@ -56,33 +72,24 @@ export function JobCard({
         <span className="meta-sep" aria-hidden="true">
           ·
         </span>
-        <span className="mono-ltr">{specLabel}</span>
-        {job.workType && job.workType !== 'UNKNOWN' && (
-          <>
-            <span className="meta-sep" aria-hidden="true">
-              ·
-            </span>
-            <span>{workLabel}</span>
-          </>
-        )}
-      </div>
-
-      <div className="meta-line meta-line-sub">
-        {(job.location || job.country) && (
-          <>
-            <span className="job-meta-item">
-              <MapPin size={14} />
-              <span dir="auto">{job.location || job.country}</span>
-            </span>
-            <span className="meta-sep" aria-hidden="true">
-              ·
-            </span>
-          </>
-        )}
+        <span className="job-meta-item">
+          <MapPin size={14} />
+          <span dir="auto">{locationLabel}</span>
+        </span>
+        <span className="meta-sep" aria-hidden="true">
+          ·
+        </span>
         <span className="meta-time">
           {isFresh && !isVisited && <span className="fresh-dot" aria-hidden="true" />}
-          {formatRelativeDate(job.publishedAt, lang)}
+          {formatJobDateLabel(job.publishedAt, job.dateSource, lang)}
         </span>
+      </div>
+
+      <div className="badges-row">
+        <span className="badge badge-spec mono-ltr">{specLabel}</span>
+        {scopeLabel && <span className="badge">{scopeLabel}</span>}
+        {workLabel && <span className="badge">{workLabel}</span>}
+        {salaryText && <span className="badge badge-green mono-ltr">{salaryText}</span>}
       </div>
 
       {visibleSkills.length > 0 && (

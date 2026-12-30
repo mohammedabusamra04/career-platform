@@ -1,4 +1,3 @@
-import ms from 'ms';
 import type { ICache } from '../../cache/cache.interface.js';
 import { cacheKeys } from '../../cache/cache.keys.js';
 import { CACHE_TTL } from '../../cache/cache.ttl.js';
@@ -10,41 +9,65 @@ import {
 } from '../../shared/types/domain.types.js';
 import logger from '../../shared/utils/logger.js';
 import { hardFilterEngine } from '../matching/hardFilter.engine.js';
+import { evaluateFrameworkMatch } from '../matching/frameworkFilter.evaluator.js';
 import { evaluateStackSearchMatch } from '../matching/stackSearch.evaluator.js';
 import { normalizeStackQuery } from '../preferences/framework.taxonomy.js';
 import { normalizeTargetCountry } from '../preferences/marketScope.taxonomy.js';
-import type { IJobRepository, JobEntity } from '../jobs/repositories/job.repository.interface.js';
+import { sortExplorerJobs } from '../jobs/explorer/jobExplorer.pagination.js';
+import type { ExplorerJobItem, JobSortOrder } from '../jobs/explorer/jobExplorer.types.js';
+import type {
+  IJobRepository,
+  JobDateSource,
+  JobEntity,
+  PublicJobsCursor,
+} from '../jobs/repositories/job.repository.interface.js';
 import { sanitizeCompanyName } from '../jobs/sanitization/companySanitizer.js';
 import {
   APPROVED_PUBLIC_EXPERIENCES,
   APPROVED_PUBLIC_MARKETS,
   APPROVED_PUBLIC_SPECS,
   APPROVED_PUBLIC_WORK_TYPES,
+  isPublicJobEligible,
   publicJobsQuerySchema,
+  resolveEffectivePublicDate,
+  resolvePublicWindowCutoff,
   type PublicJobDto,
   type PublicJobsQueryInput,
   type PublicJobsResponse,
   type PublicTimeWindow,
 } from './publicWeb.types.js';
 
-const WINDOW_DURATION_MS: Readonly<Record<PublicTimeWindow, number>> = {
-  '24h': ms('24h'),
-  '3d': ms('3d'),
-  '7d': ms('7d'),
-};
+export const PUBLIC_JOBS_BATCH_SIZE = 500;
+
+/**
+ * Hard upper bound on candidate rows scanned in a single public search request.
+ * Prevents unbounded memory growth or runaway cursor loops under pathological DB volume
+ * while comfortably exceeding current 30d active inventory.
+ */
+export const PUBLIC_JOBS_SAFETY_CEILING = 10_000;
 
 export interface PublicJobsServiceDeps {
   jobRepository: IJobRepository;
   cache?: ICache;
+  candidateBatchSize?: number;
+  maxCandidates?: number;
+}
+
+interface SortablePublicJob extends ExplorerJobItem {
+  entity: JobEntity;
 }
 
 export class PublicJobsService {
   private readonly jobRepository: IJobRepository;
   private readonly cache?: ICache;
+  private readonly candidateBatchSize: number;
+  private readonly maxCandidates: number;
 
   constructor(deps: PublicJobsServiceDeps) {
     this.jobRepository = deps.jobRepository;
     this.cache = deps.cache;
+    this.candidateBatchSize = deps.candidateBatchSize ?? PUBLIC_JOBS_BATCH_SIZE;
+    this.maxCandidates = deps.maxCandidates ?? PUBLIC_JOBS_SAFETY_CEILING;
   }
 
   public async searchJobs(rawQuery: PublicJobsQueryInput): Promise<PublicJobsResponse> {
@@ -70,6 +93,7 @@ export class PublicJobsService {
         `e=${experience}`,
         `w=${workType ?? 'ALL'}`,
         `win=${parsed.window}`,
+        `sort=${parsed.sort}`,
         `p=${parsed.page}`,
         `ps=${parsed.pageSize}`,
       ].join('|'),
@@ -86,26 +110,16 @@ export class PublicJobsService {
       }
     }
 
-    const cutoff = new Date(Date.now() - WINDOW_DURATION_MS[parsed.window]);
-    const candidates = this.jobRepository.findPublicJobsCandidates
-      ? await this.jobRepository.findPublicJobsCandidates({
-          since: cutoff,
-          ...(spec ? { specializations: [spec] } : {}),
-          ...(workType ? { workType } : {}),
-          limit: 500,
-        })
-      : await this.jobRepository.findActiveJobs({
-          ...(spec ? { specialization: spec } : {}),
-          ...(workType ? { workType } : {}),
-          publishedSince: cutoff,
-          limit: 500,
-        });
+    const cutoff = resolvePublicWindowCutoff(parsed.window);
+    const candidates = await this.fetchAllCandidates({
+      cutoff,
+      spec,
+      workType,
+      window: parsed.window,
+    });
 
     const filtered = candidates.filter((job) => {
-      if (!this.isJobActive(job.status)) return false;
-      if (job.analysisStatus && job.analysisStatus !== 'READY') return false;
-      const effectiveDate = this.resolveEffectiveDate(job.publishedAt, job.scrapedAt);
-      if (effectiveDate.getTime() < cutoff.getTime()) return false;
+      if (!isPublicJobEligible(job, cutoff)) return false;
 
       if (spec && job.primarySpecialization !== spec && job.secondarySpecialization !== spec) {
         return false;
@@ -130,22 +144,24 @@ export class PublicJobsService {
       return true;
     });
 
-    const ordered = parsed.q.trim()
-      ? this.rankByQuery(filtered, parsed.q.trim())
-      : [...filtered].sort((a, b) => this.effectiveTimestamp(b) - this.effectiveTimestamp(a));
+    const trimmedQuery = parsed.q.trim();
+    const explorerSort: JobSortOrder =
+      parsed.sort === 'best_match' && trimmedQuery.length > 0 ? 'BEST_MATCH' : 'LATEST';
+
+    const sortable = this.buildSortableItems(filtered, trimmedQuery, canonical.taxonomyId);
+    const ordered = sortExplorerJobs(sortable, explorerSort).map((item) => item.entity);
 
     const total = ordered.length;
-    const totalPages = Math.max(1, Math.ceil(total / parsed.pageSize));
-    const safePage = Math.min(parsed.page, totalPages);
-    const offset = (safePage - 1) * parsed.pageSize;
+    const totalPages = total === 0 ? 0 : Math.ceil(total / parsed.pageSize);
+    const offset = (parsed.page - 1) * parsed.pageSize;
     const pageRows = ordered.slice(offset, offset + parsed.pageSize);
 
     const response: PublicJobsResponse = {
       jobs: pageRows.map((job) => this.mapToDto(job)),
       total,
-      page: safePage,
+      page: parsed.page,
       pageSize: parsed.pageSize,
-      totalPages: total === 0 ? 0 : totalPages,
+      totalPages,
       window: parsed.window,
       canonicalQuery: canonicalQ,
     };
@@ -161,10 +177,122 @@ export class PublicJobsService {
     return response;
   }
 
-  private rankByQuery(jobs: readonly JobEntity[], rawQuery: string): JobEntity[] {
-    const directScored: Array<{ job: JobEntity; score: number; ts: number }> = [];
-    const tokens = rawQuery.split(/\s+/).filter(Boolean);
+  private async fetchAllCandidates(params: {
+    cutoff: Date;
+    spec: Specialization | null;
+    workType: WorkType | null;
+    window: PublicTimeWindow;
+  }): Promise<JobEntity[]> {
+    const fetchPage =
+      this.jobRepository.findPublicJobsCandidatesPage?.bind(this.jobRepository) ??
+      this.jobRepository.findPublicJobsCandidates?.bind(this.jobRepository);
 
+    if (!fetchPage) {
+      return this.jobRepository.findActiveJobs({
+        ...(params.spec ? { specialization: params.spec } : {}),
+        ...(params.workType ? { workType: params.workType } : {}),
+        publishedSince: params.cutoff,
+        limit: this.maxCandidates,
+      });
+    }
+
+    const collected: JobEntity[] = [];
+    const seenIds = new Set<string>();
+    let cursor: PublicJobsCursor | undefined;
+    let ceilingHit = false;
+
+    while (collected.length < this.maxCandidates) {
+      const remaining = this.maxCandidates - collected.length;
+      const take = Math.min(this.candidateBatchSize, remaining);
+      const batch = await fetchPage({
+        since: params.cutoff,
+        ...(params.spec ? { specializations: [params.spec] } : {}),
+        ...(params.workType ? { workType: params.workType } : {}),
+        pageSize: take,
+        limit: take,
+        ...(cursor ? { cursor } : {}),
+      });
+
+      if (batch.length === 0) {
+        break;
+      }
+
+      let addedInBatch = 0;
+      for (const job of batch) {
+        if (!seenIds.has(job.id)) {
+          seenIds.add(job.id);
+          collected.push(job);
+          addedInBatch += 1;
+        }
+      }
+
+      if (collected.length >= this.maxCandidates) {
+        if (batch.length >= take) {
+          ceilingHit = true;
+        }
+        break;
+      }
+
+      if (batch.length < take || addedInBatch === 0) {
+        break;
+      }
+
+      const lastRow = batch[batch.length - 1];
+      cursor = {
+        publishedAt: resolveEffectivePublicDate(lastRow.publishedAt, lastRow.scrapedAt),
+        id: lastRow.id,
+      };
+    }
+
+    if (ceilingHit) {
+      logger.warn(
+        `[PublicJobsService] Candidate safety ceiling (${this.maxCandidates}) reached for window ${params.window}`,
+        {
+          module: 'publicWeb',
+          metadata: {
+            ceiling: this.maxCandidates,
+            collected: collected.length,
+            window: params.window,
+          },
+        },
+      );
+    }
+
+    return collected;
+  }
+
+  private buildSortableItems(
+    jobs: readonly JobEntity[],
+    rawQuery: string,
+    canonicalTaxonomyId: string | null,
+  ): SortablePublicJob[] {
+    if (!rawQuery) {
+      return jobs.map((job) => ({
+        id: job.id,
+        title: job.title,
+        company: job.company,
+        url: job.url,
+        publishedAt: resolveEffectivePublicDate(job.publishedAt, job.scrapedAt),
+        score: 0,
+        frameworkScore: 0,
+        entity: job,
+      }));
+    }
+
+    const tokens = rawQuery.split(/\s+/).filter(Boolean);
+    const taxonomyIds = new Set<string>();
+    if (canonicalTaxonomyId) {
+      taxonomyIds.add(canonicalTaxonomyId);
+    }
+    for (const tok of tokens) {
+      const resolvedTok = normalizeStackQuery(tok);
+      if (resolvedTok.taxonomyId) {
+        taxonomyIds.add(resolvedTok.taxonomyId);
+      }
+    }
+    const frameworkIds = Array.from(taxonomyIds);
+
+    const matched: SortablePublicJob[] = [];
     for (const job of jobs) {
       const direct = evaluateStackSearchMatch(job, rawQuery);
       let score = direct.matched ? direct.score : 0;
@@ -186,28 +314,29 @@ export class PublicJobsService {
       }
 
       if (score > 0) {
-        directScored.push({ job, score, ts: this.effectiveTimestamp(job) });
+        const frameworkScore =
+          frameworkIds.length > 0
+            ? evaluateFrameworkMatch(job, { frameworks: frameworkIds }).scoreBoost
+            : 0;
+        matched.push({
+          id: job.id,
+          title: job.title,
+          company: job.company,
+          url: job.url,
+          publishedAt: resolveEffectivePublicDate(job.publishedAt, job.scrapedAt),
+          score,
+          frameworkScore,
+          entity: job,
+        });
       }
     }
 
-    directScored.sort((a, b) => (b.score !== a.score ? b.score - a.score : b.ts - a.ts));
-    return directScored.map((item) => item.job);
-  }
-
-  private isJobActive(status: JobEntity['status'] | null | undefined): boolean {
-    return !status || status === 'ACTIVE';
-  }
-
-  private resolveEffectiveDate(publishedAt: Date | null | undefined, scrapedAt: Date): Date {
-    return publishedAt ?? scrapedAt;
-  }
-
-  private effectiveTimestamp(job: JobEntity): number {
-    return this.resolveEffectiveDate(job.publishedAt, job.scrapedAt).getTime();
+    return matched;
   }
 
   private mapToDto(job: JobEntity): PublicJobDto {
-    const effectiveDate = this.resolveEffectiveDate(job.publishedAt, job.scrapedAt);
+    const effectiveDate = resolveEffectivePublicDate(job.publishedAt, job.scrapedAt);
+    const dateSource: JobDateSource = job.dateSource ?? (job.publishedAt ? 'PUBLISHED' : 'SCRAPED');
     return {
       id: job.id,
       title: job.title,
@@ -226,6 +355,7 @@ export class PublicJobsService {
       salaryMax: job.salaryMax ?? null,
       currency: job.currency ?? null,
       publishedAt: effectiveDate.toISOString(),
+      dateSource,
       applyPath: `/go/${encodeURIComponent(job.id)}`,
     };
   }

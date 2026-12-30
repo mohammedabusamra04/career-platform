@@ -9,6 +9,8 @@ import type {
   WorkType,
 } from '../../../shared/types/domain.types.js';
 
+export type JobDateSource = 'PUBLISHED' | 'SCRAPED';
+
 export interface JobEntity {
   id: string;
   deduplicationKey: string;
@@ -32,6 +34,7 @@ export interface JobEntity {
   currency: string | null;
   publishedAt: Date;
   scrapedAt: Date;
+  dateSource?: JobDateSource;
   lastSeenAt: Date;
   status: JobStatus;
   analysisStatus?: JobAnalysisStatus;
@@ -64,6 +67,7 @@ export interface NormalizedJobInput {
   currency?: string | null;
   publishedAt: Date;
   scrapedAt?: Date;
+  dateSource?: JobDateSource;
   lastSeenAt?: Date;
   status?: JobStatus;
   analysisStatus?: JobAnalysisStatus;
@@ -135,14 +139,22 @@ export interface AnalysisQueueMetrics {
   failed: number;
 }
 
+export interface PublicJobsCursor {
+  publishedAt: Date;
+  id: string;
+}
+
 export interface PublicJobsRepoQuery {
   since: Date;
   specializations?: Specialization[];
   workType?: WorkType;
   limit?: number;
+  pageSize?: number;
+  cursor?: PublicJobsCursor;
 }
 
 export interface PublicStatsCandidateRow {
+  id?: string;
   workType: WorkType;
   remoteScope: RemoteScope;
   primarySpecialization: Specialization;
@@ -150,6 +162,8 @@ export interface PublicStatsCandidateRow {
   skills: string[];
   publishedAt: Date;
   scrapedAt: Date;
+  status?: JobStatus;
+  analysisStatus?: JobAnalysisStatus;
 }
 
 export interface IJobRepository {
@@ -171,8 +185,9 @@ export interface IJobRepository {
     id: string,
     errorMessage: string,
     maxAttempts: number,
-    options?: { markClosed?: boolean },
+    options?: { markClosed?: boolean; markTerminal?: boolean },
   ): Promise<JobEntity>;
+  requeueFailedAnalyses?(batchSize?: number): Promise<number>;
   getAnalysisQueueMetrics?(): Promise<AnalysisQueueMetrics>;
   count(status?: JobStatus): Promise<number>;
   findActiveJobs(filter?: JobFilter): Promise<JobEntity[]>;
@@ -183,6 +198,7 @@ export interface IJobRepository {
     options?: { includeFrameworkFields?: boolean },
   ): Promise<JobEntity[]>;
   findPublicJobsCandidates?(query: PublicJobsRepoQuery): Promise<JobEntity[]>;
+  findPublicJobsCandidatesPage?(query: PublicJobsRepoQuery): Promise<JobEntity[]>;
   findPublicStatsCandidates?(since: Date): Promise<PublicStatsCandidateRow[]>;
   existsAny?(): Promise<boolean>;
   expireStaleJobs(retentionDays?: number, now?: Date): Promise<number>;

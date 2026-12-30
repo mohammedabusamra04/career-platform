@@ -8,7 +8,13 @@ import {
   type UiLang,
 } from '../i18n/copy.js';
 import type { PublicJobItem, ReportBrokenLinkResult } from '../types/publicApi.js';
-import { cleanJobSkills, formatRelativeDate } from '../utils/jobDisplay.js';
+import {
+  cleanJobSkills,
+  formatDateSourceLabel,
+  formatJobLocation,
+  formatJobSalary,
+  formatRelativeDate,
+} from '../utils/jobDisplay.js';
 
 interface JobPreviewModalProps {
   job: PublicJobItem | null;
@@ -70,10 +76,8 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
     }
   };
 
-  const salaryText =
-    job.salaryMin || job.salaryMax
-      ? `${job.salaryMin ?? ''}${job.salaryMin && job.salaryMax ? ' - ' : ''}${job.salaryMax ?? ''} ${job.currency ?? ''}`.trim()
-      : null;
+  const salaryText = formatJobSalary(job.salaryMin, job.salaryMax, job.currency);
+  const locationLabel = formatJobLocation(job.location, job.country, lang);
 
   return (
     <div
@@ -95,7 +99,7 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
               {job.title}
             </h2>
             <div className="modal-subtitle" dir="auto">
-              {job.company} {job.location ? `· ${job.location}` : ''}
+              {job.company} · {locationLabel}
             </div>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t.close}>
@@ -109,7 +113,8 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
             {t.sourceLabel}: {sourceLabel}
           </span>
           <span className="badge">
-            {t.postedLabel}: {formatRelativeDate(job.publishedAt, lang)}
+            {formatDateSourceLabel(job.dateSource, lang)}:{' '}
+            {formatRelativeDate(job.publishedAt, lang)}
           </span>
           {scopeLabel && (
             <span className="badge">

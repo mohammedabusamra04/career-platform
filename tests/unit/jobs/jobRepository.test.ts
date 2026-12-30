@@ -517,5 +517,69 @@ describe('PrismaJobRepository - Job Storage & Active Lifecycle (TASK-22)', () =>
         failed: 1,
       });
     });
+
+    it('requeues only retryable FAILED jobs in batches and leaves terminal rows untouched', async () => {
+      mockPrisma.job.findMany
+        .mockResolvedValueOnce([{ id: 'job-r1' }, { id: 'job-r2' }])
+        .mockResolvedValueOnce([{ id: 'job-r3' }]);
+      mockPrisma.job.updateMany
+        .mockResolvedValueOnce({ count: 2 })
+        .mockResolvedValueOnce({ count: 1 });
+
+      const count = await repository.requeueFailedAnalyses(2);
+
+      expect(count).toBe(3);
+      expect(mockPrisma.job.findMany).toHaveBeenCalledTimes(2);
+      const firstFindWhere = mockPrisma.job.findMany.mock.calls[0][0].where;
+      expect(firstFindWhere.status).toBe('ACTIVE');
+      expect(firstFindWhere.analysisStatus).toBe('FAILED');
+      expect(JSON.stringify(firstFindWhere.OR)).toContain('RETRYABLE_TIMEOUT');
+      expect(JSON.stringify(firstFindWhere.OR)).not.toContain('TERMINAL_FORBIDDEN');
+      expect(JSON.stringify(firstFindWhere.OR)).not.toContain('TERMINAL_NOT_FOUND');
+      expect(JSON.stringify(firstFindWhere.OR)).not.toContain('TERMINAL_UNKNOWN');
+
+      expect(mockPrisma.job.findMany.mock.calls[0][0].take).toBe(2);
+      expect(mockPrisma.job.updateMany).toHaveBeenNthCalledWith(1, {
+        where: { id: { in: ['job-r1', 'job-r2'] }, analysisStatus: 'FAILED' },
+        data: { analysisStatus: 'PENDING', analysisAttempts: 0 },
+      });
+      expect(mockPrisma.job.updateMany).toHaveBeenNthCalledWith(2, {
+        where: { id: { in: ['job-r3'] }, analysisStatus: 'FAILED' },
+        data: { analysisStatus: 'PENDING', analysisAttempts: 0 },
+      });
+    });
+
+    it('requeueFailedAnalyses returns 0 idempotently when no retryable FAILED rows remain', async () => {
+      mockPrisma.job.findMany.mockResolvedValueOnce([]);
+
+      const count = await repository.requeueFailedAnalyses(50);
+
+      expect(count).toBe(0);
+      expect(mockPrisma.job.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('markJobAnalysisRetryOrFailed supports immediate terminal failure via markTerminal option', async () => {
+      mockPrisma.job.update
+        .mockResolvedValueOnce({ ...sampleDbRecord, analysisAttempts: 1 })
+        .mockResolvedValueOnce({
+          ...sampleDbRecord,
+          analysisAttempts: 1,
+          analysisStatus: 'FAILED',
+          lastAnalysisError: 'TERMINAL_FORBIDDEN',
+        });
+
+      const failed = await repository.markJobAnalysisRetryOrFailed(
+        'job-uuid-1',
+        'TERMINAL_FORBIDDEN',
+        5,
+        { markTerminal: true },
+      );
+
+      expect(failed.analysisStatus).toBe('FAILED');
+      expect(mockPrisma.job.update).toHaveBeenNthCalledWith(2, {
+        where: { id: 'job-uuid-1' },
+        data: { analysisStatus: 'FAILED' },
+      });
+    });
   });
 });

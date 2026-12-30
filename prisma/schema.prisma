@@ -60,6 +60,11 @@ enum JobAnalysisStatus {
   FAILED
 }
 
+enum JobDateSource {
+  PUBLISHED
+  SCRAPED
+}
+
 enum DeliveryStatus {
   PENDING
   SENT
@@ -147,6 +152,7 @@ model Job {
   currency                String?
   publishedAt             DateTime
   scrapedAt               DateTime          @default(now())
+  dateSource              JobDateSource     @default(SCRAPED)
   lastSeenAt              DateTime          @default(now())
   status                  JobStatus         @default(ACTIVE)
   analysisStatus          JobAnalysisStatus @default(READY)

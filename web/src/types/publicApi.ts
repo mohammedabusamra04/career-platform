@@ -1,3 +1,5 @@
+export type PublicJobDateSource = 'PUBLISHED' | 'SCRAPED';
+
 export interface PublicJobItem {
   id: string;
   title: string;
@@ -16,8 +18,12 @@ export interface PublicJobItem {
   salaryMax: number | null;
   currency: string | null;
   publishedAt: string;
+  dateSource?: PublicJobDateSource;
   applyPath: string;
 }
+
+export type PublicTimeWindow = '24h' | '3d' | '7d' | '30d';
+export type PublicSortMode = 'latest' | 'best_match';
 
 export interface PublicJobsData {
   jobs: PublicJobItem[];
@@ -25,7 +31,7 @@ export interface PublicJobsData {
   page: number;
   pageSize: number;
   totalPages: number;
-  window: '24h' | '3d' | '7d';
+  window: PublicTimeWindow;
   canonicalQuery: string;
 }
 

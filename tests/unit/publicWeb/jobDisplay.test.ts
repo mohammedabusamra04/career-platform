@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { cleanJobSkills, formatRelativeDate } from '../../../web/src/utils/jobDisplay.js';
+import {
+  cleanJobSkills,
+  formatDateSourceLabel,
+  formatJobDateLabel,
+  formatRelativeDate,
+} from '../../../web/src/utils/jobDisplay.js';
 
 describe('Web job display helpers (relative time & skill tag cleaning)', () => {
   it('formats natural Arabic relative time without abbreviated س / ي', () => {
@@ -23,5 +28,20 @@ describe('Web job display helpers (relative time & skill tag cleaning)', () => {
       'Senior Backend Engineer',
     );
     expect(cleaned).toEqual(['Node.js', 'PostgreSQL', 'Docker']);
+  });
+
+  it('formats posted vs added provenance labels for PUBLISHED and SCRAPED in AR and EN', () => {
+    const now = Date.UTC(2026, 11, 27, 12, 0, 0);
+    const twoHoursAgo = new Date(now - 2 * 3_600_000).toISOString();
+
+    expect(formatDateSourceLabel('PUBLISHED', 'en').toLowerCase()).toBe('posted');
+    expect(formatDateSourceLabel('SCRAPED', 'en').toLowerCase()).toBe('added');
+    expect(formatDateSourceLabel('PUBLISHED', 'ar')).toBe('نُشرت');
+    expect(formatDateSourceLabel('SCRAPED', 'ar')).toBe('أُضيفت');
+
+    expect(formatJobDateLabel(twoHoursAgo, 'PUBLISHED', 'en', now)).toBe('Posted 2h ago');
+    expect(formatJobDateLabel(twoHoursAgo, 'SCRAPED', 'en', now)).toBe('Added 2h ago');
+    expect(formatJobDateLabel(twoHoursAgo, 'PUBLISHED', 'ar', now)).toBe('نُشرت منذ ساعتين');
+    expect(formatJobDateLabel(twoHoursAgo, 'SCRAPED', 'ar', now)).toBe('أُضيفت منذ ساعتين');
   });
 });

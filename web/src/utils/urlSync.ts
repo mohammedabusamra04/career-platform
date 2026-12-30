@@ -1,3 +1,5 @@
+import type { PublicSortMode, PublicTimeWindow } from '../types/publicApi.js';
+
 export interface JobFiltersState {
   q: string;
   spec: string;
@@ -5,7 +7,8 @@ export interface JobFiltersState {
   country: string;
   exp: string;
   work: string;
-  window: '24h' | '3d' | '7d';
+  window: PublicTimeWindow;
+  sort: PublicSortMode;
   page: number;
 }
 
@@ -17,14 +20,19 @@ export const DEFAULT_FILTERS: JobFiltersState = {
   exp: 'ALL',
   work: '',
   window: '7d',
+  sort: 'latest',
   page: 1,
 };
 
 export function readFiltersFromUrl(search: string): JobFiltersState {
   const params = new URLSearchParams(search);
   const rawWindow = params.get('window');
-  const windowVal =
-    rawWindow === '24h' || rawWindow === '3d' || rawWindow === '7d' ? rawWindow : '7d';
+  const windowVal: PublicTimeWindow =
+    rawWindow === '24h' || rawWindow === '3d' || rawWindow === '7d' || rawWindow === '30d'
+      ? rawWindow
+      : '7d';
+  const rawSort = params.get('sort');
+  const sortVal: PublicSortMode = rawSort === 'best_match' ? 'best_match' : 'latest';
   const rawPage = Number(params.get('page') || '1');
 
   return {
@@ -35,6 +43,7 @@ export function readFiltersFromUrl(search: string): JobFiltersState {
     exp: params.get('exp') || 'ALL',
     work: params.get('work') ?? '',
     window: windowVal,
+    sort: sortVal,
     page: Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1,
   };
 }
@@ -48,6 +57,7 @@ export function writeFiltersToUrl(filters: JobFiltersState): void {
   if (filters.exp && filters.exp !== 'ALL') params.set('exp', filters.exp);
   if (filters.work) params.set('work', filters.work);
   if (filters.window !== '7d') params.set('window', filters.window);
+  if (filters.sort !== 'latest') params.set('sort', filters.sort);
   if (filters.page > 1) params.set('page', String(filters.page));
 
   const query = params.toString();

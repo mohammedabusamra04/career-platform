@@ -1,4 +1,5 @@
 import ms from 'ms';
+import { z } from 'zod';
 import logger from '../../../shared/utils/logger.js';
 import type { IJobRepository, JobEntity } from '../repositories/job.repository.interface.js';
 import {
@@ -12,8 +13,31 @@ import {
   WORKER_MAX_HTML_BYTES,
 } from '../jobDetailEnricher.js';
 import type { Job } from '../job.types.js';
+import type { SourceHealthMonitor } from '../sources/core/sourceHealthMonitor.js';
 import { DomainRateLimiter } from './domainRateLimiter.js';
+import {
+  ANALYSIS_ERROR_CODES,
+  classifyEnrichmentError,
+  type AnalysisErrorCode,
+} from './enrichmentTrigger.js';
 import type { IJobEnrichmentQueue } from './jobEnrichmentQueue.js';
+
+const analysisMaxAttemptsSchema = z.coerce.number().int().positive().default(5);
+
+/**
+ * Resolves and validates ANALYSIS_MAX_ATTEMPTS in src/config/env.ts style (default: 5).
+ */
+export function resolveAnalysisMaxAttempts(
+  rawValue: unknown = process.env.ANALYSIS_MAX_ATTEMPTS,
+): number {
+  const normalized = typeof rawValue === 'string' && rawValue.trim() === '' ? undefined : rawValue;
+  const result = analysisMaxAttemptsSchema.safeParse(normalized);
+  if (!result.success) {
+    const formatted = result.error.issues.map((issue) => issue.message).join('; ');
+    throw new Error(`Environment validation failed [ANALYSIS_MAX_ATTEMPTS]: ${formatted}`);
+  }
+  return result.data;
+}
 
 export interface EnrichmentBatchResult {
   claimed: number;
@@ -29,6 +53,7 @@ export interface JobEnrichmentWorkerDependencies {
   classifier?: DeterministicJobClassifier;
   ambiguityResolver?: AmbiguityResolver;
   rateLimiter?: DomainRateLimiter;
+  sourceHealthMonitor?: SourceHealthMonitor;
 }
 
 export interface JobEnrichmentWorkerOptions {
@@ -51,6 +76,7 @@ export class JobEnrichmentWorker {
   private readonly classifier: DeterministicJobClassifier;
   private readonly ambiguityResolver?: AmbiguityResolver;
   private readonly rateLimiter: DomainRateLimiter;
+  private readonly sourceHealthMonitor?: SourceHealthMonitor;
 
   private readonly concurrency: number;
   private readonly batchSize: number;
@@ -76,11 +102,12 @@ export class JobEnrichmentWorker {
     this.classifier = deps.classifier ?? deterministicJobClassifier;
     this.ambiguityResolver = deps.ambiguityResolver;
     this.rateLimiter = deps.rateLimiter ?? new DomainRateLimiter();
+    this.sourceHealthMonitor = deps.sourceHealthMonitor;
 
     this.concurrency = Math.max(1, options.concurrency ?? 5);
     this.batchSize = Math.max(1, options.batchSize ?? 10);
     this.pollIntervalMs = options.pollIntervalMs ?? ms('60m');
-    this.maxAttempts = Math.max(1, options.maxAttempts ?? 3);
+    this.maxAttempts = Math.max(1, options.maxAttempts ?? resolveAnalysisMaxAttempts());
     this.baseBackoffMs = Math.max(0, options.baseBackoffMs ?? ms('5s'));
   }
 
@@ -179,20 +206,54 @@ export class JobEnrichmentWorker {
       let retried = 0;
       let failed = 0;
       let cursor = 0;
+      const sourceFailures = new Map<string, { count: number; lastErrorCode: AnalysisErrorCode }>();
 
       const workerCount = Math.min(this.concurrency, claimed.length);
       const workers = Array.from({ length: workerCount }, async () => {
         while (cursor < claimed.length) {
           const job = claimed[cursor++];
           if (!job) break;
-          const outcome = await this.processSingleJob(job);
-          if (outcome === 'ready') ready++;
-          else if (outcome === 'retried') retried++;
-          else failed++;
+          const result = await this.processSingleJob(job);
+          if (result.outcome === 'ready') {
+            ready++;
+          } else {
+            if (result.outcome === 'retried') retried++;
+            else failed++;
+
+            if (result.errorCode) {
+              const prev = sourceFailures.get(job.source);
+              sourceFailures.set(job.source, {
+                count: (prev?.count ?? 0) + 1,
+                lastErrorCode: result.errorCode,
+              });
+            }
+          }
         }
       });
 
       await Promise.all(workers);
+
+      for (const [source, info] of sourceFailures.entries()) {
+        if (this.sourceHealthMonitor) {
+          this.sourceHealthMonitor.recordRun(source, {
+            success: false,
+            jobCount: 0,
+            error: info.lastErrorCode,
+          });
+        }
+        logger.warn(
+          `[JobEnrichmentWorker] Source ${source} recorded ${info.count} enrichment failure(s) in batch (lastReason=${info.lastErrorCode})`,
+          {
+            module: 'jobEnrichmentWorker',
+            metadata: {
+              source,
+              failureCount: info.count,
+              lastErrorCode: info.lastErrorCode,
+            },
+          },
+        );
+      }
+
       return { claimed: claimed.length, ready, retried, failed };
     } finally {
       this.isProcessingBatch = false;
@@ -212,7 +273,9 @@ export class JobEnrichmentWorker {
     return active;
   }
 
-  private async processSingleJob(job: JobEntity): Promise<'ready' | 'retried' | 'failed'> {
+  private async processSingleJob(
+    job: JobEntity,
+  ): Promise<{ outcome: 'ready' | 'retried' | 'failed'; errorCode?: AnalysisErrorCode }> {
     const targetUrl = job.applicationUrl || job.url;
 
     try {
@@ -260,7 +323,7 @@ export class JobEnrichmentWorker {
           { markClosed: true },
         );
         this.retryAfterByJobId.delete(job.id);
-        return 'failed';
+        return { outcome: 'failed' };
       }
 
       if (this.jobRepository.markJobAnalysisReady) {
@@ -282,26 +345,46 @@ export class JobEnrichmentWorker {
       }
 
       this.retryAfterByJobId.delete(job.id);
-      return 'ready';
+      return { outcome: 'ready' };
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : String(err);
-      logger.warn(
-        `[JobEnrichmentWorker] Failed enriching job ${job.id} (${job.source}): ${errorMessage}`,
+      const errorCode = classifyEnrichmentError(err);
+      logger.debug(
+        `[JobEnrichmentWorker] Failed enriching job ${job.id} (${job.source}) [${errorCode}]: ${errorMessage}`,
       );
 
       if (!this.jobRepository.markJobAnalysisRetryOrFailed) {
-        return 'failed';
+        return { outcome: 'failed', errorCode };
+      }
+
+      if (errorCode === ANALYSIS_ERROR_CODES.TERMINAL_NOT_FOUND) {
+        await this.jobRepository.markJobAnalysisRetryOrFailed(job.id, errorCode, this.maxAttempts, {
+          markClosed: true,
+        });
+        this.retryAfterByJobId.delete(job.id);
+        return { outcome: 'failed', errorCode };
+      }
+
+      if (
+        errorCode === ANALYSIS_ERROR_CODES.TERMINAL_FORBIDDEN ||
+        errorCode === ANALYSIS_ERROR_CODES.TERMINAL_UNKNOWN
+      ) {
+        await this.jobRepository.markJobAnalysisRetryOrFailed(job.id, errorCode, this.maxAttempts, {
+          markTerminal: true,
+        });
+        this.retryAfterByJobId.delete(job.id);
+        return { outcome: 'failed', errorCode };
       }
 
       const updated = await this.jobRepository.markJobAnalysisRetryOrFailed(
         job.id,
-        errorMessage,
+        errorCode,
         this.maxAttempts,
       );
 
       if (updated.analysisStatus === 'FAILED') {
         this.retryAfterByJobId.delete(job.id);
-        return 'failed';
+        return { outcome: 'failed', errorCode };
       }
 
       const attempt = Math.max(1, updated.analysisAttempts ?? (job.analysisAttempts ?? 0) + 1);
@@ -314,7 +397,7 @@ export class JobEnrichmentWorker {
         await this.enrichmentQueue.enqueue([job.id]);
       }
 
-      return 'retried';
+      return { outcome: 'retried', errorCode };
     }
   }
 }
