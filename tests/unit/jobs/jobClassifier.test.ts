@@ -12,6 +12,7 @@ import {
   AIAmbiguityResolutionSchema,
 } from '../../../src/modules/jobs/classifier/job.classifier.js';
 import type { TextGenerator } from '../../../src/modules/jobs/classifier/geminiAmbiguity.resolver.js';
+import { AUDITED_NON_TECH_TITLES } from '../../fixtures/nonTechTitles.fixture.js';
 import { Specialization, RemoteScope, ExperienceLevel, WorkType } from '@prisma/client';
 
 describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK-26.1 / TASK-30)', () => {
@@ -418,7 +419,7 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
 
     it('allows real tech roles without false positives and classifies SecOps / Infra / Data Analytics accurately', () => {
       const allowedCases: Array<{ title: string; expectedSpec?: Specialization }> = [
-        { title: 'Solutions Engineer' },
+        { title: 'Cloud Platform Engineer' },
         { title: 'Product Designer', expectedSpec: Specialization.UIUX },
         { title: 'Senior Node.js Backend Engineer', expectedSpec: Specialization.BACKEND },
         { title: 'Senior SecOps Engineer', expectedSpec: Specialization.SECURITY },
@@ -2034,6 +2035,140 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
 
       const rnAppDev = classifier.classify({ title: 'React Native Application Developer' });
       expect(rnAppDev.primarySpecialization).toBe(Specialization.MOBILE);
+    });
+  });
+
+  describe('TASK-74.2: Non-Software Title Rejection, QA Software Signal & Boundaries (#315)', () => {
+    it('rejects all 27 audited non-software titles from the fixture with explicit exclusionReason and never classifies them into previous wrong specializations', () => {
+      expect(AUDITED_NON_TECH_TITLES).toHaveLength(27);
+
+      for (const item of AUDITED_NON_TECH_TITLES) {
+        const result = classifier.classify({
+          title: item.title,
+          company: item.company,
+          description: 'Join our cross-functional engineering and software platform team.',
+        });
+
+        expect(
+          result.isExcluded,
+          `Expected "${item.title}" (previously ${item.previousWrongSpecialization}) to be excluded`,
+        ).toBe(true);
+        expect(result.primarySpecialization).toBeNull();
+        expect(result.primarySpecialization).not.toBe(item.previousWrongSpecialization);
+        expect(result.exclusionReason && result.exclusionReason.trim().length > 0).toBe(true);
+        expect(classifier.isAmbiguous({ title: item.title, company: item.company }, result)).toBe(
+          false,
+        );
+      }
+    });
+
+    it('rejects employer-only and fragment titles explicitly at classification', () => {
+      const employerOnlyCases = [
+        { title: 'GRAIL', company: 'GRAIL' },
+        { title: 'Agile Defense', company: 'Agile Defense' },
+        { title: 'Loft Orbital Solutions', company: 'Loft Orbital Solutions' },
+        { title: 'SecurityCorp', company: 'SecurityCorp' },
+        { title: 'AIHealth', company: 'AIHealth' },
+        { title: 'Egen' },
+        { title: 'Senior' },
+      ];
+
+      for (const jobCase of employerOnlyCases) {
+        const result = classifier.classify(jobCase);
+        expect(result.isExcluded, `Expected "${jobCase.title}" to be rejected`).toBe(true);
+        expect(result.primarySpecialization).toBeNull();
+        expect(result.exclusionReason && result.exclusionReason.length > 0).toBe(true);
+      }
+    });
+
+    it('does not match QA on bare "test" or "quality assurance" without an explicit software signal', () => {
+      const nonSoftwareQaTitles = [
+        'Senior Mechanical Test Engineer',
+        'Chemical QA Documentation Specialist',
+        'Hardware Test Engineer',
+        'Material Quality Assurance Coordinator',
+        'Quality Assurance Documentation Lead',
+        'Lab Test Specialist',
+      ];
+
+      for (const title of nonSoftwareQaTitles) {
+        expect(classifier.classifyTitle(title)?.primarySpecialization).not.toBe(Specialization.QA);
+        const res = classifier.classify({ title });
+        expect(res.primarySpecialization).not.toBe(Specialization.QA);
+        expect(res.isExcluded).toBe(true);
+      }
+
+      const softwareQaTitles = [
+        'Lead SDET',
+        'QA Automation Engineer (Playwright)',
+        'Software Test Engineer (Selenium)',
+        'API Test Automation Engineer',
+        'QA Engineer (Manual & Automated)',
+      ];
+
+      for (const title of softwareQaTitles) {
+        const res = classifier.classify({ title });
+        expect(res.isExcluded).toBe(false);
+        expect(res.primarySpecialization).toBe(Specialization.QA);
+      }
+    });
+
+    it('preserves word-boundary safety for java vs javascript, go vs google, C#, C++, .NET, and Node.js', () => {
+      const javaRes = classifier.classify({ title: 'Senior Java Backend Engineer' });
+      expect(javaRes.primarySpecialization).toBe(Specialization.BACKEND);
+
+      const jsTitleOnly = classifier.classifyTitle('JavaScript Developer');
+      expect(jsTitleOnly?.primarySpecialization).not.toBe(Specialization.BACKEND);
+
+      const jsFrontendRes = classifier.classify({
+        title: 'Senior JavaScript Frontend Developer',
+        skills: ['JavaScript', 'React'],
+      });
+      expect(jsFrontendRes.primarySpecialization).toBe(Specialization.FRONTEND);
+
+      const goRes = classifier.classify({ title: 'Go Backend Engineer' });
+      expect(goRes.primarySpecialization).toBe(Specialization.BACKEND);
+
+      const googleAds = classifier.classify({ title: 'Google Ads Specialist' });
+      expect(googleAds.primarySpecialization).not.toBe(Specialization.BACKEND);
+      expect(googleAds.isExcluded).toBe(true);
+
+      const dotnetRes = classifier.classify({ title: 'Senior C# / .NET Backend Developer' });
+      expect(dotnetRes.primarySpecialization).toBe(Specialization.BACKEND);
+
+      const nodeRes = classifier.classify({ title: 'Node.js Backend Engineer' });
+      expect(nodeRes.primarySpecialization).toBe(Specialization.BACKEND);
+
+      const cppSignal = classifier.classify({
+        title: 'Senior C++ Developer',
+        description: 'Build high-throughput low-latency C++ backend trading engines.',
+        skills: ['C++'],
+      });
+      expect(cppSignal.isExcluded).toBe(false);
+    });
+
+    it('routes genuinely ambiguous technical/gray-zone titles to Gemini ambiguity resolver instead of fallback or rejection', async () => {
+      const mockResolver: AmbiguityResolver = {
+        resolve: vi.fn().mockResolvedValue({
+          specialization: Specialization.DEVOPS,
+          confidence: 0.89,
+          reasoning: 'Platform initiative coordination maps to DevOps engineering.',
+        }),
+      };
+
+      const ambiguousJob = {
+        title: 'Technical Platform Initiative Lead',
+        description: 'Drive engineering reliability and deployment governance across squads.',
+      };
+
+      const deterministic = classifier.classify(ambiguousJob);
+      expect(deterministic.isExcluded).toBe(false);
+      expect(classifier.isAmbiguous(ambiguousJob, deterministic)).toBe(true);
+
+      const resolved = await classifier.classifyWithFallback(ambiguousJob, mockResolver);
+      expect(mockResolver.resolve).toHaveBeenCalledTimes(1);
+      expect(resolved.primarySpecialization).toBe(Specialization.DEVOPS);
+      expect(resolved.classificationMethod).toBe('AI_FALLBACK');
     });
   });
 });
