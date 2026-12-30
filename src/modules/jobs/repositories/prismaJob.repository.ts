@@ -20,6 +20,7 @@ import type {
   JobEnrichmentCompletionInput,
   AnalysisQueueMetrics,
 } from './job.repository.interface.js';
+import { RETRYABLE_ANALYSIS_ERROR_CODES } from '../enrichment/enrichmentTrigger.js';
 import { ARAB_COUNTRY_CODES, ARAB_SOURCES } from '../../matching/hardFilter.engine.js';
 import {
   selectPreferredLink,
@@ -687,7 +688,7 @@ export class PrismaJobRepository implements IJobRepository {
     id: string,
     errorMessage: string,
     maxAttempts: number,
-    options?: { markClosed?: boolean },
+    options?: { markClosed?: boolean; markTerminal?: boolean },
   ): Promise<JobEntity> {
     const updated = await this.db.$transaction(async (tx) => {
       const incremented = await tx.job.update({
@@ -699,7 +700,9 @@ export class PrismaJobRepository implements IJobRepository {
       });
 
       const shouldFail =
-        Boolean(options?.markClosed) || incremented.analysisAttempts >= maxAttempts;
+        Boolean(options?.markClosed) ||
+        Boolean(options?.markTerminal) ||
+        incremented.analysisAttempts >= maxAttempts;
       const nextAnalysisStatus: JobAnalysisStatus = shouldFail ? 'FAILED' : 'PENDING';
 
       return tx.job.update({
@@ -712,6 +715,55 @@ export class PrismaJobRepository implements IJobRepository {
     });
 
     return this.mapToEntity(updated);
+  }
+
+  public async requeueFailedAnalyses(batchSize: number = 100): Promise<number> {
+    const safeBatchSize = Math.max(1, Math.floor(batchSize));
+    const retryableWhere: Prisma.JobWhereInput = {
+      status: 'ACTIVE',
+      analysisStatus: 'FAILED',
+      OR: [
+        { lastAnalysisError: { in: [...RETRYABLE_ANALYSIS_ERROR_CODES] } },
+        { lastAnalysisError: { contains: 'aborted', mode: 'insensitive' } },
+        { lastAnalysisError: { contains: 'timeout', mode: 'insensitive' } },
+        { lastAnalysisError: { contains: 'timed out', mode: 'insensitive' } },
+      ],
+    };
+
+    let totalRequeued = 0;
+
+    while (true) {
+      const batch = await this.db.job.findMany({
+        where: retryableWhere,
+        select: { id: true },
+        orderBy: { createdAt: 'asc' },
+        take: safeBatchSize,
+      });
+
+      if (batch.length === 0) {
+        break;
+      }
+
+      const ids = batch.map((row) => row.id);
+      const updated = await this.db.job.updateMany({
+        where: {
+          id: { in: ids },
+          analysisStatus: 'FAILED',
+        },
+        data: {
+          analysisStatus: 'PENDING',
+          analysisAttempts: 0,
+        },
+      });
+
+      totalRequeued += updated.count;
+
+      if (batch.length < safeBatchSize || updated.count === 0) {
+        break;
+      }
+    }
+
+    return totalRequeued;
   }
 
   public async getAnalysisQueueMetrics(): Promise<AnalysisQueueMetrics> {

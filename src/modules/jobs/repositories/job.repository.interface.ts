@@ -181,8 +181,9 @@ export interface IJobRepository {
     id: string,
     errorMessage: string,
     maxAttempts: number,
-    options?: { markClosed?: boolean },
+    options?: { markClosed?: boolean; markTerminal?: boolean },
   ): Promise<JobEntity>;
+  requeueFailedAnalyses?(batchSize?: number): Promise<number>;
   getAnalysisQueueMetrics?(): Promise<AnalysisQueueMetrics>;
   count(status?: JobStatus): Promise<number>;
   findActiveJobs(filter?: JobFilter): Promise<JobEntity[]>;

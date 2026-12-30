@@ -190,3 +190,97 @@ export function resolveInitialAnalysisStatus(
   }
   return hasValidEnrichmentUrl(job) ? 'PENDING' : 'READY';
 }
+
+export const ANALYSIS_ERROR_CODES = {
+  RETRYABLE_TIMEOUT: 'RETRYABLE_TIMEOUT',
+  TERMINAL_FORBIDDEN: 'TERMINAL_FORBIDDEN',
+  TERMINAL_NOT_FOUND: 'TERMINAL_NOT_FOUND',
+  TERMINAL_UNKNOWN: 'TERMINAL_UNKNOWN',
+} as const;
+
+export type AnalysisErrorCode = (typeof ANALYSIS_ERROR_CODES)[keyof typeof ANALYSIS_ERROR_CODES];
+
+export const RETRYABLE_ANALYSIS_ERROR_CODES: readonly AnalysisErrorCode[] = [
+  ANALYSIS_ERROR_CODES.RETRYABLE_TIMEOUT,
+];
+
+export interface ClassifyEnrichmentErrorInput {
+  message?: string | null;
+  statusCode?: number | null;
+}
+
+/**
+ * Pure classifier mapping enrichment fetch/parse errors or HTTP status codes
+ * into a bounded set of retryable vs terminal reason codes.
+ */
+export function classifyEnrichmentError(
+  input: string | number | ClassifyEnrichmentErrorInput | unknown,
+): AnalysisErrorCode {
+  let rawMessage = '';
+  let statusCode: number | null = null;
+
+  if (typeof input === 'string') {
+    rawMessage = input;
+  } else if (typeof input === 'number' && Number.isFinite(input)) {
+    statusCode = input;
+  } else if (input instanceof Error) {
+    rawMessage = `${input.name} ${input.message}`;
+    const maybeErr = input as { status?: unknown; statusCode?: unknown };
+    if (typeof maybeErr.statusCode === 'number') statusCode = maybeErr.statusCode;
+    else if (typeof maybeErr.status === 'number') statusCode = maybeErr.status;
+  } else if (input && typeof input === 'object') {
+    const obj = input as ClassifyEnrichmentErrorInput & { status?: unknown; name?: unknown };
+    const namePart = typeof obj.name === 'string' ? obj.name : '';
+    const msgPart = typeof obj.message === 'string' ? obj.message : '';
+    rawMessage = `${namePart} ${msgPart}`.trim();
+    if (typeof obj.statusCode === 'number') statusCode = obj.statusCode;
+    else if (typeof obj.status === 'number') statusCode = obj.status;
+  } else if (input !== undefined && input !== null) {
+    rawMessage = String(input);
+  }
+
+  const trimmed = rawMessage.trim();
+  const upper = trimmed.toUpperCase();
+  if (upper === ANALYSIS_ERROR_CODES.RETRYABLE_TIMEOUT)
+    return ANALYSIS_ERROR_CODES.RETRYABLE_TIMEOUT;
+  if (upper === ANALYSIS_ERROR_CODES.TERMINAL_FORBIDDEN) {
+    return ANALYSIS_ERROR_CODES.TERMINAL_FORBIDDEN;
+  }
+  if (upper === ANALYSIS_ERROR_CODES.TERMINAL_NOT_FOUND) {
+    return ANALYSIS_ERROR_CODES.TERMINAL_NOT_FOUND;
+  }
+  if (upper === ANALYSIS_ERROR_CODES.TERMINAL_UNKNOWN) return ANALYSIS_ERROR_CODES.TERMINAL_UNKNOWN;
+
+  if (
+    statusCode === 404 ||
+    /\bHTTP\s*404\b/i.test(trimmed) ||
+    /\bstatus\s*(?:code\s*)?[:=]?\s*404\b/i.test(trimmed)
+  ) {
+    return ANALYSIS_ERROR_CODES.TERMINAL_NOT_FOUND;
+  }
+
+  if (
+    statusCode === 403 ||
+    /\bHTTP\s*403\b/i.test(trimmed) ||
+    /\bstatus\s*(?:code\s*)?[:=]?\s*403\b/i.test(trimmed) ||
+    /\bforbidden\b/i.test(trimmed)
+  ) {
+    return ANALYSIS_ERROR_CODES.TERMINAL_FORBIDDEN;
+  }
+
+  if (
+    statusCode === 408 ||
+    statusCode === 429 ||
+    statusCode === 502 ||
+    statusCode === 503 ||
+    statusCode === 504 ||
+    /\bHTTP\s*(?:408|429|502|503|504)\b/i.test(trimmed) ||
+    /\b(?:aborted|aborterror|timeout|timeouterror|timed\s*out|etimedout|econnreset|econnaborted)\b/i.test(
+      trimmed,
+    )
+  ) {
+    return ANALYSIS_ERROR_CODES.RETRYABLE_TIMEOUT;
+  }
+
+  return ANALYSIS_ERROR_CODES.TERMINAL_UNKNOWN;
+}
