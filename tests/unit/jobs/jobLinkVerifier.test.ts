@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import dns from 'node:dns/promises';
 import {
   verifyJobLinkLiveness,
   filterLiveJobs,
   EXPIRED_JOB_REGEX,
   STALE_POSTING_REGEX,
-  normalizeHtmlText,
 } from '../../../src/modules/jobs/job.linkVerifier.js';
 import type { Cache } from '../../../src/cache/cache.interface.js';
 
@@ -18,6 +18,7 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(dns, 'lookup').mockResolvedValue([{ address: '93.184.216.34', family: 4 }] as any);
     mockCache = {
       get: vi.fn().mockResolvedValue(null),
       set: vi.fn().mockResolvedValue(undefined),
@@ -78,41 +79,40 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
   });
 
   describe('verifyJobLinkLiveness', () => {
-    it('rejects HTTP 410 Gone (e.g. euremotejobs.com)', async () => {
+    it('maps HTTP 410 Gone and HTTP 404 Not Found to DEAD', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         status: 410,
         ok: false,
       });
 
-      const result = await verifyJobLinkLiveness('https://euremotejobs.com/job/123');
+      const result410 = await verifyJobLinkLiveness('https://euremotejobs.com/job/123');
+      expect(result410.isAlive).toBe(false);
+      expect((result410 as any).status).toBe('DEAD');
+      expect(result410.statusCode).toBe(410);
+      expect(result410.reason).toContain('410');
 
-      expect(result.isAlive).toBe(false);
-      expect(result.statusCode).toBe(410);
-      expect(result.reason).toContain('410');
-    });
-
-    it('rejects HTTP 404 Not Found', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         status: 404,
         ok: false,
       });
 
-      const result = await verifyJobLinkLiveness('https://example.com/job/missing');
-
-      expect(result.isAlive).toBe(false);
-      expect(result.statusCode).toBe(404);
+      const result404 = await verifyJobLinkLiveness('https://example.com/job/missing');
+      expect(result404.isAlive).toBe(false);
+      expect((result404 as any).status).toBe('DEAD');
+      expect(result404.statusCode).toBe(404);
     });
 
-    it('rejects HTTP 504 Gateway Timeout and 502 Bad Gateway', async () => {
+    it('treats HTTP 504 Gateway Timeout and 502 Bad Gateway as UNVERIFIED (not DEAD)', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         status: 504,
         ok: false,
       });
 
-      const result504 = await verifyJobLinkLiveness('https://tanqeeb.com/jobs/dead-504');
-      expect(result504.isAlive).toBe(false);
+      const result504 = await verifyJobLinkLiveness('https://tanqeeb.com/jobs/transient-504');
+      expect(result504.isAlive).toBe(true);
+      expect(result504.inconclusive).toBe(true);
+      expect((result504 as any).status).toBe('UNVERIFIED');
       expect(result504.statusCode).toBe(504);
-      expect(result504.reason).toContain('Gateway Timeout');
 
       global.fetch = vi.fn().mockResolvedValue({
         status: 502,
@@ -120,12 +120,13 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
       });
 
       const result502 = await verifyJobLinkLiveness('https://example.com/job/502');
-      expect(result502.isAlive).toBe(false);
+      expect(result502.isAlive).toBe(true);
+      expect(result502.inconclusive).toBe(true);
+      expect((result502 as any).status).toBe('UNVERIFIED');
       expect(result502.statusCode).toBe(502);
-      expect(result502.reason).toContain('Bad Gateway');
     });
 
-    it('rejects soft-404 pages containing "This Job Has Expired" (e.g. dailyremote.com)', async () => {
+    it('maps closed-posting soft-404 pages to DEAD', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         status: 200,
         ok: true,
@@ -144,6 +145,7 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
       const result = await verifyJobLinkLiveness('https://dailyremote.com/job/expired-post');
 
       expect(result.isAlive).toBe(false);
+      expect((result as any).status).toBe('DEAD');
       expect(result.reason).toContain('Expired/closed job posting');
     });
 
@@ -159,6 +161,7 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
       const result = await verifyJobLinkLiveness('https://example.com/job/closed');
 
       expect(result.isAlive).toBe(false);
+      expect((result as any).status).toBe('DEAD');
       expect(result.reason).toContain('Expired/closed job posting');
     });
 
@@ -180,7 +183,7 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
       expect(result.reason).toContain('Stale job age');
     });
 
-    it('rejects HTTP 403 when small WAF / Access Denied block page is detected', async () => {
+    it('maps HTTP 403 (including WAF / Access Denied block pages) to UNVERIFIED', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         status: 403,
         ok: false,
@@ -197,9 +200,57 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
 
       const result = await verifyJobLinkLiveness('https://totaljobs.com/job/waf-blocked');
 
-      expect(result.isAlive).toBe(false);
+      expect(result.isAlive).toBe(true);
+      expect(result.inconclusive).toBe(true);
+      expect((result as any).status).toBe('UNVERIFIED');
       expect(result.statusCode).toBe(403);
-      expect(result.reason).toContain('WAF / Access Denied');
+    });
+
+    it('maps HTTP 429 rate-limit responses to UNVERIFIED', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        status: 429,
+        ok: false,
+        text: async () => '<html><body>Too Many Requests</body></html>',
+      });
+
+      const result = await verifyJobLinkLiveness('https://rate-limited.example.com/job/1');
+
+      expect(result.isAlive).toBe(true);
+      expect(result.inconclusive).toBe(true);
+      expect((result as any).status).toBe('UNVERIFIED');
+      expect(result.statusCode).toBe(429);
+    });
+
+    it('maps WAF / Cloudflare challenge bodies on 200 or 202 to UNVERIFIED', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        status: 200,
+        ok: true,
+        text: async () => `
+          <html>
+            <head><title>Just a moment...</title></head>
+            <body>
+              <div id="cf-wrapper">Enable JavaScript and cookies to continue</div>
+              <script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script>
+            </body>
+          </html>
+        `,
+      });
+
+      const cfResult = await verifyJobLinkLiveness('https://cloudflare-protected.example.com/job');
+      expect(cfResult.isAlive).toBe(true);
+      expect(cfResult.inconclusive).toBe(true);
+      expect((cfResult as any).status).toBe('UNVERIFIED');
+
+      global.fetch = vi.fn().mockResolvedValue({
+        status: 202,
+        ok: false,
+        text: async () => '<script>window.awsWafCookieDomainList = [];</script>',
+      });
+
+      const awsWafResult = await verifyJobLinkLiveness('https://awswaf.example.com/job');
+      expect(awsWafResult.isAlive).toBe(true);
+      expect(awsWafResult.inconclusive).toBe(true);
+      expect((awsWafResult as any).status).toBe('UNVERIFIED');
     });
 
     it('rejects structural soft-404 when closure stem is in <title> (e.g. Workable)', async () => {
@@ -219,6 +270,7 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
       const result = await verifyJobLinkLiveness('https://jobs.workable.com/view/123');
 
       expect(result.isAlive).toBe(false);
+      expect((result as any).status).toBe('DEAD');
       expect(result.reason).toContain('heading closure stem');
     });
 
@@ -239,10 +291,11 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
       const result = await verifyJobLinkLiveness('https://reed.co.uk/jobs/closed-job');
 
       expect(result.isAlive).toBe(false);
+      expect((result as any).status).toBe('DEAD');
       expect(result.reason).toContain('heading closure stem');
     });
 
-    it('gracefully keeps job on HTTP 403 / 429 bot-block when body has no WAF signals (inconclusive)', async () => {
+    it('gracefully keeps job on HTTP 403 generic block without WAF signals (UNVERIFIED)', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         status: 403,
         ok: false,
@@ -254,7 +307,105 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
 
       expect(result.isAlive).toBe(true);
       expect(result.inconclusive).toBe(true);
+      expect((result as any).status).toBe('UNVERIFIED');
       expect(result.statusCode).toBe(403);
+    });
+
+    it('refuses direct private, loopback, link-local, credentialed, and non-http(s) URLs without calling fetch', async () => {
+      const fetchMock = vi.fn();
+      global.fetch = fetchMock;
+
+      const unsafeUrls = [
+        'http://127.0.0.1/admin',
+        'http://10.0.0.5/secret',
+        'http://172.16.0.10/internal',
+        'http://192.168.1.1/router',
+        'http://169.254.169.254/latest/meta-data/',
+        'http://[::1]/admin',
+        'http://[fe80::1]/meta',
+        'http://user:pass@example.com/job',
+        'file:///etc/passwd',
+      ];
+
+      for (const unsafeUrl of unsafeUrls) {
+        const result = await verifyJobLinkLiveness(unsafeUrl);
+        expect(result.isAlive).toBe(false);
+      }
+
+      // Hostname resolving to a private IP via DNS is also refused before fetch
+      vi.spyOn(dns, 'lookup').mockResolvedValueOnce([{ address: '10.0.0.5', family: 4 }] as any);
+      const dnsPrivateResult = await verifyJobLinkLiveness('https://rebind.example.com/job');
+      expect(dnsPrivateResult.isAlive).toBe(false);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('refuses a redirect from a public URL to 169.254.169.254 (link-local metadata)', async () => {
+      const fetchMock = vi.fn().mockResolvedValueOnce({
+        status: 302,
+        ok: false,
+        headers: new Headers({ location: 'http://169.254.169.254/latest/meta-data/' }),
+      });
+      global.fetch = fetchMock;
+
+      const result = await verifyJobLinkLiveness('https://public-redirector.example.com/job/1');
+
+      expect(result.isAlive).toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://public-redirector.example.com/job/1',
+        expect.objectContaining({ redirect: 'manual' }),
+      );
+    });
+
+    it('refuses a redirect from a public URL to 10.0.0.5 (RFC1918 private)', async () => {
+      const fetchMock = vi.fn().mockResolvedValueOnce({
+        status: 301,
+        ok: false,
+        headers: new Headers({ location: 'http://10.0.0.5/internal-panel' }),
+      });
+      global.fetch = fetchMock;
+
+      const result = await verifyJobLinkLiveness('https://public-redirector.example.com/job/2');
+
+      expect(result.isAlive).toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://public-redirector.example.com/job/2',
+        expect.objectContaining({ redirect: 'manual' }),
+      );
+    });
+
+    it('follows safe public redirects manually with bounded hops', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          status: 302,
+          ok: false,
+          headers: new Headers({ location: 'https://boards.example.com/role/42' }),
+        })
+        .mockResolvedValueOnce({
+          status: 200,
+          ok: true,
+          headers: new Headers(),
+          text: async () => '<html><body><h1>Senior Engineer</h1><p>Apply now</p></body></html>',
+        });
+      global.fetch = fetchMock;
+
+      const result = await verifyJobLinkLiveness('https://short.example.com/j/42');
+
+      expect(result.isAlive).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        1,
+        'https://short.example.com/j/42',
+        expect.objectContaining({ redirect: 'manual' }),
+      );
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        2,
+        'https://boards.example.com/role/42',
+        expect.objectContaining({ redirect: 'manual' }),
+      );
     });
 
     it('rejects Adzuna generic search fallback pages when ad has expired', async () => {

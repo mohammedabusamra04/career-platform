@@ -16,7 +16,7 @@ import { getAiClassificationStats } from './modules/jobs/classifier/geminiAmbigu
 const app = express();
 let publicWebRouter: ReturnType<typeof createPublicWebRouter> | null = null;
 
-app.set('trust proxy', true);
+app.set('trust proxy', env.trustProxyHops);
 app.use(express.json());
 
 app.use(responseFormatter);

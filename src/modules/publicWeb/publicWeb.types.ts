@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MarketScope, Specialization, WorkType } from '../../shared/types/domain.types.js';
+import type { IKeyedRateLimiter } from '../delivery/tokenBucket.rateLimiter.js';
 
 export const PUBLIC_WINDOWS = ['24h', '3d', '7d'] as const;
 export type PublicTimeWindow = (typeof PUBLIC_WINDOWS)[number];
@@ -94,3 +95,9 @@ export interface ReportBrokenLinkResponse {
 export const reportBrokenLinkBodySchema = z.object({
   reason: z.string().trim().max(300).optional(),
 });
+
+export interface PublicWebRateLimiters {
+  jobs?: IKeyedRateLimiter;
+  stats?: IKeyedRateLimiter;
+  report?: IKeyedRateLimiter;
+}

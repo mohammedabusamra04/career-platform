@@ -2,9 +2,14 @@ import crypto from 'node:crypto';
 import type { ICache } from '../../cache/cache.interface.js';
 import { cacheKeys } from '../../cache/cache.keys.js';
 import { CACHE_TTL } from '../../cache/cache.ttl.js';
+import env from '../../config/env.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { JobStatus } from '../../shared/types/domain.types.js';
 import logger from '../../shared/utils/logger.js';
+import {
+  KeyedTokenBucketRateLimiter,
+  type IKeyedRateLimiter,
+} from '../delivery/tokenBucket.rateLimiter.js';
 import type { IJobLinkVerifier } from '../jobs/job.linkVerifier.js';
 import type { IJobRepository } from '../jobs/repositories/job.repository.interface.js';
 import { sanitizeCompanyName } from '../jobs/sanitization/companySanitizer.js';
@@ -17,6 +22,13 @@ export interface PublicJobReportServiceDeps {
   notifyAdmin?: (chatId: string, message: string) => Promise<void>;
   adminChatId?: string;
   autoVerifyThreshold?: number;
+  maxReportsPerJob?: number;
+  reportJobWindowMs?: number;
+}
+
+interface JobReportWindowRecord {
+  count: number;
+  windowStart: number;
 }
 
 export class PublicJobReportService {
@@ -26,6 +38,9 @@ export class PublicJobReportService {
   private readonly notifyAdmin?: (chatId: string, message: string) => Promise<void>;
   private readonly adminChatId: string;
   private readonly autoVerifyThreshold: number;
+  private readonly maxReportsPerJob: number;
+  private readonly reportJobWindowMs: number;
+  private readonly perJobCeilingLimiter: IKeyedRateLimiter;
 
   constructor(deps: PublicJobReportServiceDeps) {
     this.jobRepository = deps.jobRepository;
@@ -34,6 +49,55 @@ export class PublicJobReportService {
     this.notifyAdmin = deps.notifyAdmin;
     this.adminChatId = (deps.adminChatId || '').trim();
     this.autoVerifyThreshold = deps.autoVerifyThreshold ?? 2;
+    this.maxReportsPerJob = deps.maxReportsPerJob ?? env.publicReportMaxPerJob;
+    this.reportJobWindowMs = deps.reportJobWindowMs ?? env.publicReportJobWindowMs;
+    this.perJobCeilingLimiter = new KeyedTokenBucketRateLimiter({
+      capacity: this.maxReportsPerJob,
+      windowMs: this.reportJobWindowMs,
+    });
+  }
+
+  private async enforceAndRecordJobCeiling(jobId: string): Promise<void> {
+    const windowKey = `${cacheKeys.publicJobReportReporters(jobId)}:window`;
+    const now = Date.now();
+
+    if (this.cache) {
+      try {
+        const record = await this.cache.get<JobReportWindowRecord>(windowKey);
+        if (record && now - record.windowStart < this.reportJobWindowMs) {
+          if (record.count >= this.maxReportsPerJob) {
+            throw new AppError('Report limit reached for this job. Please try again later.', 429);
+          }
+        }
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        logger.warn(`[PublicJobReportService] Ceiling check failed: ${(err as Error).message}`);
+      }
+    }
+
+    const decision = this.perJobCeilingLimiter.consume(jobId);
+    if (!decision.allowed) {
+      throw new AppError('Report limit reached for this job. Please try again later.', 429);
+    }
+
+    if (this.cache) {
+      try {
+        const existing = await this.cache.get<JobReportWindowRecord>(windowKey);
+        const withinWindow = existing && now - existing.windowStart < this.reportJobWindowMs;
+        const nextRecord: JobReportWindowRecord = withinWindow
+          ? { count: existing.count + 1, windowStart: existing.windowStart }
+          : { count: 1, windowStart: now };
+        const remainingTtlSeconds = Math.max(
+          1,
+          Math.ceil((nextRecord.windowStart + this.reportJobWindowMs - now) / 1000),
+        );
+        await this.cache.set(windowKey, nextRecord, remainingTtlSeconds);
+      } catch (err) {
+        logger.warn(
+          `[PublicJobReportService] Ceiling counter update failed: ${(err as Error).message}`,
+        );
+      }
+    }
   }
 
   public async reportBrokenLink(
@@ -71,6 +135,8 @@ export class PublicJobReportService {
         logger.warn(`[PublicJobReportService] Dedup check failed: ${(err as Error).message}`);
       }
     }
+
+    await this.enforceAndRecordJobCeiling(jobId);
 
     let reportCount = 1;
     if (this.cache) {

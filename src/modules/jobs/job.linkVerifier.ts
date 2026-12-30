@@ -4,10 +4,14 @@ import type { Cache, ICache } from '../../cache/cache.interface.js';
 import { cacheKeys } from '../../cache/cache.keys.js';
 import { CACHE_TTL } from '../../cache/cache.ttl.js';
 import { isPaywalledOrMiddlemanUrl } from './sanitization/urlSanitizer.js';
+import { assertSafePublicUrl, UnsafeUrlError } from '../../shared/network/urlSafety.js';
 import logger from '../../shared/utils/logger.js';
+
+export type JobLivenessStatus = 'ALIVE' | 'DEAD' | 'UNVERIFIED' | 'BLOCKED';
 
 export interface JobLivenessResult {
   isAlive: boolean;
+  status?: JobLivenessStatus;
   reason?: string;
   statusCode?: number;
   inconclusive?: boolean;
@@ -20,19 +24,87 @@ export const STALE_POSTING_REGEX =
   /\bposted\s+(?:almost\s+)?(?:\d+\s+years?|(?:[2-9]|\d{2,})\s+months?)\s+ago\b/i;
 
 export const CLOSURE_STEM_REGEX =
-  /\b(?:expired|no\s+longer\s+(?:available|accepting|open|active)|not\s+available(?:\s+anymore)?|anymore|has\s+been\s+filled|position\s+filled|job\s+not\s+found|listing\s+(?:was\s+)?removed|page\s+not\s+found|404\s+not\s+found|job\s+closed|vacancy\s+closed|504\s+gateway\s+time-?out|gateway\s+time-?out|502\s+bad\s+gateway)\b/i;
+  /\b(?:expired|no\s+longer\s+(?:available|accepting|open|active)|not\s+available(?:\s+anymore)?|anymore|has\s+been\s+filled|position\s+filled|job\s+not\s+found|listing\s+(?:was\s+)?removed|page\s+not\s+found|404\s+not\s+found|job\s+closed|vacancy\s+closed)\b/i;
 
 export const AGGREGATOR_FALLBACK_PAGE_REGEX =
   /\b(?:adzuna\s+jobs\s+search|search\s+jobs\s+on\s+adzuna|search\s+jobs\s+[-–—:]\s*adzuna|no\s+longer\s+available|this\s+job\s+ad\s+is\s+closed)\b/i;
 
 export const WAF_BLOCK_REGEX =
-  /\b(?:access\s+denied|403\s+forbidden|forbidden|edgesuite\.net|cloudflare|attention\s+required|security\s+service|pardon\s+our\s+interruption|request\s+blocked|unauthorized\s+access|geo-?blocked|awswaf|gokuprops|challenge-platform|aws-waf)\b/i;
+  /\b(?:access\s+denied|403\s+forbidden|forbidden|edgesuite\.net|cloudflare|attention\s+required|security\s+service|pardon\s+our\s+interruption|request\s+blocked|unauthorized\s+access|geo-?blocked|awswaf|gokuprops|challenge-platform|aws-waf|cf-browser-verification|cf_chl_opt)\b/i;
 
 export const LINK_VERIFIER_TIMEOUT_MS = ms('3.5s');
 export const LINK_VERIFIER_SAMPLE_BYTES = 25 * 1024; // ~25KB
+export const MAX_LINK_VERIFIER_REDIRECTS = 5;
+
+const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
+
+const PROBE_HEADERS = {
+  'User-Agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+  'Accept-Language': 'en-US,en;q=0.9,ar;q=0.8',
+  'Sec-Ch-Ua': '"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"',
+  'Sec-Ch-Ua-Mobile': '?0',
+  'Sec-Ch-Ua-Platform': '"Windows"',
+  'Sec-Fetch-Dest': 'document',
+  'Sec-Fetch-Mode': 'navigate',
+  'Sec-Fetch-Site': 'none',
+  'Sec-Fetch-User': '?1',
+  'Upgrade-Insecure-Requests': '1',
+};
 
 function hashUrl(url: string): string {
   return crypto.createHash('sha256').update(url.trim()).digest('hex');
+}
+
+function unverifiedResult(reason: string, statusCode?: number): JobLivenessResult {
+  return {
+    isAlive: true,
+    status: 'UNVERIFIED',
+    inconclusive: true,
+    ...(statusCode !== undefined ? { statusCode } : {}),
+    reason,
+  };
+}
+
+function deadResult(reason: string, statusCode?: number): JobLivenessResult {
+  return {
+    isAlive: false,
+    status: 'DEAD',
+    ...(statusCode !== undefined ? { statusCode } : {}),
+    reason,
+  };
+}
+
+function blockedResult(reason: string, statusCode?: number): JobLivenessResult {
+  return {
+    isAlive: false,
+    status: 'BLOCKED',
+    ...(statusCode !== undefined ? { statusCode } : {}),
+    reason,
+  };
+}
+
+function isWafOrChallengeBody(rawHtml: string, normalizedText: string): boolean {
+  if (
+    rawHtml.includes('awsWafCookieDomainList') ||
+    rawHtml.includes('gokuProps') ||
+    /window\.(?:awsWaf|gokuProps)/i.test(rawHtml) ||
+    /\/cdn-cgi\/challenge-platform|cf-browser-verification|cf_chl_opt|attention\s+required!\s*\|\s*cloudflare/i.test(
+      rawHtml,
+    )
+  ) {
+    return true;
+  }
+
+  if (
+    /<title[^>]*>\s*just\s+a\s+moment/i.test(rawHtml) &&
+    /(?:cloudflare|challenge|javascript\s+and\s+cookies)/i.test(rawHtml)
+  ) {
+    return true;
+  }
+
+  return normalizedText.length < 5000 && WAF_BLOCK_REGEX.test(normalizedText);
 }
 
 /**
@@ -45,28 +117,105 @@ export function normalizeHtmlText(htmlSnippet: string): string {
     .trim();
 }
 
+async function fetchWithSafeRedirects(
+  initialUrl: string,
+  cache?: Cache | ICache | null,
+  cacheKey?: string,
+): Promise<{ response: Response; finalUrl: string } | { terminal: JobLivenessResult }> {
+  let currentUrl = initialUrl;
+
+  for (let hop = 0; hop <= MAX_LINK_VERIFIER_REDIRECTS; hop++) {
+    const response = await fetch(currentUrl, {
+      method: 'GET',
+      headers: PROBE_HEADERS,
+      signal: AbortSignal.timeout(LINK_VERIFIER_TIMEOUT_MS),
+      redirect: 'manual',
+    });
+
+    if (!REDIRECT_STATUS_CODES.has(response.status)) {
+      return { response, finalUrl: response.url || currentUrl };
+    }
+
+    const location = response.headers?.get?.('location');
+    if (!location) {
+      return {
+        terminal: unverifiedResult(
+          `HTTP ${response.status} redirect without Location header (inconclusive, keeping job)`,
+          response.status,
+        ),
+      };
+    }
+
+    if (hop >= MAX_LINK_VERIFIER_REDIRECTS) {
+      return {
+        terminal: unverifiedResult(
+          `Exceeded max redirect hops (${MAX_LINK_VERIFIER_REDIRECTS})`,
+          response.status,
+        ),
+      };
+    }
+
+    let nextUrl: string;
+    try {
+      nextUrl = new URL(location, currentUrl).toString();
+    } catch {
+      return {
+        terminal: blockedResult('Invalid redirect target URL', response.status),
+      };
+    }
+
+    await assertSafePublicUrl(nextUrl);
+
+    if (isPaywalledOrMiddlemanUrl(nextUrl)) {
+      const result = blockedResult(
+        'Redirected to paywalled or forced-signup middleman URL',
+        response.status,
+      );
+      if (cacheKey) {
+        await saveToCache(cache, cacheKey, result);
+      }
+      return { terminal: result };
+    }
+
+    currentUrl = nextUrl;
+  }
+
+  return {
+    terminal: unverifiedResult(`Exceeded max redirect hops (${MAX_LINK_VERIFIER_REDIRECTS})`),
+  };
+}
+
 /**
  * Verifies the liveness of a job application/detail URL.
- * Checks Redis cache first (TTL 24h).
- * Uses native fetch with 3.5s timeout and realistic browser headers.
- * Rejects 404/410, 403 WAF/access-denied block pages, soft-404 expired text, and stale age text.
+ * Validates URL safety (SSRF guard) before the first request and on every manual redirect hop.
+ * Treats 403, 429, 5xx, and WAF/Cloudflare challenge pages as UNVERIFIED; only 404, 410,
+ * and explicit closed-posting / stale-age markers resolve to DEAD.
  */
 export async function verifyJobLinkLiveness(
   url: string,
   cache?: Cache | ICache | null,
 ): Promise<JobLivenessResult> {
-  if (!url || !url.startsWith('http')) {
-    return { isAlive: false, reason: 'Invalid or missing URL' };
+  if (!url || !url.trim()) {
+    return blockedResult('Invalid or missing URL');
+  }
+
+  try {
+    await assertSafePublicUrl(url);
+  } catch (err: unknown) {
+    if (err instanceof UnsafeUrlError) {
+      return blockedResult(`Unsafe destination blocked: ${err.message}`);
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    return unverifiedResult(`DNS lookup failed: ${message} (inconclusive, keeping job)`);
   }
 
   if (isPaywalledOrMiddlemanUrl(url)) {
-    return { isAlive: false, reason: 'Paywalled or forced-signup middleman URL blocked' };
+    return blockedResult('Paywalled or forced-signup middleman URL blocked');
   }
 
   const hash = hashUrl(url);
   const cacheKey = cacheKeys.linkLiveness(hash);
 
-  // 1. Check Redis cache first
   if (cache) {
     try {
       const cached = await cache.get<JobLivenessResult>(cacheKey);
@@ -82,130 +231,52 @@ export async function verifyJobLinkLiveness(
     }
   }
 
-  // 2. Perform live HTTP probe
   try {
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        Accept:
-          'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9,ar;q=0.8',
-        'Sec-Ch-Ua': '"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"',
-        'Sec-Ch-Ua-Mobile': '?0',
-        'Sec-Ch-Ua-Platform': '"Windows"',
-        'Sec-Fetch-Dest': 'document',
-        'Sec-Fetch-Mode': 'navigate',
-        'Sec-Fetch-Site': 'none',
-        'Sec-Fetch-User': '?1',
-        'Upgrade-Insecure-Requests': '1',
-      },
-      signal: AbortSignal.timeout(LINK_VERIFIER_TIMEOUT_MS),
-      redirect: 'follow',
-    });
+    const fetchOutcome = await fetchWithSafeRedirects(url, cache, cacheKey);
+    if ('terminal' in fetchOutcome) {
+      return fetchOutcome.terminal;
+    }
 
+    const { response, finalUrl } = fetchOutcome;
     const status = response.status;
 
-    if (response.url && isPaywalledOrMiddlemanUrl(response.url)) {
-      const result: JobLivenessResult = {
-        isAlive: false,
-        statusCode: status,
-        reason: 'Redirected to paywalled or forced-signup middleman URL',
-      };
+    if (finalUrl && isPaywalledOrMiddlemanUrl(finalUrl)) {
+      const result = blockedResult(
+        'Redirected to paywalled or forced-signup middleman URL',
+        status,
+      );
       await saveToCache(cache, cacheKey, result);
       return result;
     }
 
-    // Direct HTTP dead or gateway failure status (e.g. 404 Not Found, 410 Gone, 502 Bad Gateway, 504 Gateway Timeout)
-    if (status === 404 || status === 410 || status === 502 || status === 504) {
-      const result: JobLivenessResult = {
-        isAlive: false,
-        statusCode: status,
-        reason: `HTTP ${status} (${
-          status === 504
-            ? 'Gateway Timeout'
-            : status === 502
-              ? 'Bad Gateway'
-              : status === 410
-                ? 'Gone'
-                : 'Not Found'
-        })`,
-      };
+    // Only explicit 404/410 HTTP statuses indicate a definitively dead posting
+    if (status === 404 || status === 410) {
+      const result = deadResult(
+        `HTTP ${status} (${status === 410 ? 'Gone' : 'Not Found'})`,
+        status,
+      );
       await saveToCache(cache, cacheKey, result);
       return result;
     }
 
-    // Direct HTTP 202 Accepted with AWS WAF challenge (e.g. career.io anti-bot challenge)
-    if (status === 202) {
-      const result: JobLivenessResult = {
-        isAlive: false,
-        statusCode: 202,
-        reason: 'WAF anti-bot challenge page detected (HTTP 202 Challenge)',
-      };
-      await saveToCache(cache, cacheKey, result);
-      return result;
+    // 403, 429, 202 anti-bot challenges, and any non-404/410 error status are UNVERIFIED
+    if (status !== 404 && status !== 410 && (status < 200 || status >= 400 || status === 202)) {
+      return unverifiedResult(
+        `HTTP ${status} protection or transient block (inconclusive, keeping job)`,
+        status,
+      );
     }
 
-    // Check HTTP 403 for WAF / Access Denied block pages (e.g. totaljobs, sherlocktalent, Cloudflare)
-    if (status === 403) {
-      try {
-        const rawHtml = await response.text();
-        const htmlSnippet = rawHtml.slice(0, LINK_VERIFIER_SAMPLE_BYTES);
-        const text = normalizeHtmlText(htmlSnippet);
-        if (text.length < 15000 && WAF_BLOCK_REGEX.test(text)) {
-          const result: JobLivenessResult = {
-            isAlive: false,
-            statusCode: 403,
-            reason: 'WAF / Access Denied block page detected (HTTP 403)',
-          };
-          await saveToCache(cache, cacheKey, result);
-          return result;
-        }
-      } catch (bodyErr: unknown) {
-        logger.debug(
-          `[JobLinkVerifier] Failed reading 403 response body for ${url}: ${
-            bodyErr instanceof Error ? bodyErr.message : String(bodyErr)
-          }`,
-        );
-      }
-
-      return {
-        isAlive: true,
-        statusCode: 403,
-        inconclusive: true,
-        reason: 'HTTP 403 protection block (inconclusive, keeping job)',
-      };
-    }
-
-    // Rate limit -> treat as inconclusive (keep the job)
-    if (status === 429) {
-      return {
-        isAlive: true,
-        statusCode: status,
-        inconclusive: true,
-        reason: `HTTP ${status} protection block (inconclusive, keeping job)`,
-      };
-    }
-
-    // Read the first ~25KB of HTML response
     const rawHtml = await response.text();
     const htmlSnippet = rawHtml.slice(0, LINK_VERIFIER_SAMPLE_BYTES);
     const text = normalizeHtmlText(htmlSnippet);
 
-    // Check for AWS WAF / Cloudflare anti-bot challenge scripts in HTML
-    if (
-      rawHtml.includes('awsWafCookieDomainList') ||
-      rawHtml.includes('gokuProps') ||
-      /window\.(?:awsWaf|gokuProps)/i.test(rawHtml)
-    ) {
-      const result: JobLivenessResult = {
-        isAlive: false,
-        statusCode: status,
-        reason: 'WAF anti-bot challenge page detected in HTML (AWS WAF challenge)',
-      };
-      await saveToCache(cache, cacheKey, result);
-      return result;
+    // WAF / Cloudflare / AWS WAF challenge bodies resolve to UNVERIFIED
+    if (isWafOrChallengeBody(rawHtml, text)) {
+      return unverifiedResult(
+        'WAF / anti-bot challenge page detected (inconclusive, keeping job)',
+        status,
+      );
     }
 
     // Structural Stems: inspect <title>, <h1>, <h2>, and normalized headings
@@ -222,69 +293,56 @@ export async function verifyJobLinkLiveness(
 
     const structuralHeadings = `${titleText} ${h1Matches} ${h2Matches}`.toLowerCase();
 
-    // Check structural headings against closure stems
     if (CLOSURE_STEM_REGEX.test(structuralHeadings)) {
-      const result: JobLivenessResult = {
-        isAlive: false,
-        statusCode: status,
-        reason: 'Expired/closed job posting indicator found in HTML (heading closure stem)',
-      };
+      const result = deadResult(
+        'Expired/closed job posting indicator found in HTML (heading closure stem)',
+        status,
+      );
       await saveToCache(cache, cacheKey, result);
       return result;
     }
 
-    // Aggregator fallback search page detection (e.g. Adzuna redirects expired ads to "Adzuna Jobs Search")
     const isAdzunaUrl = url.includes('adzuna.');
     const isSearchFallback =
       AGGREGATOR_FALLBACK_PAGE_REGEX.test(structuralHeadings) ||
-      (isAdzunaUrl &&
-        (/adzuna\s+jobs\s+search/i.test(rawHtml) || response.url.includes('/search')));
+      (isAdzunaUrl && (/adzuna\s+jobs\s+search/i.test(rawHtml) || finalUrl.includes('/search')));
 
     if (isSearchFallback) {
-      const result: JobLivenessResult = {
-        isAlive: false,
-        statusCode: status,
-        reason: 'Aggregator search fallback page detected (job posting is closed/expired)',
-      };
+      const result = deadResult(
+        'Aggregator search fallback page detected (job posting is closed/expired)',
+        status,
+      );
       await saveToCache(cache, cacheKey, result);
       return result;
     }
 
-    // Soft-404 / Expired Job Check (e.g. dailyremote "This Job Has Expired" or short pages with closure stems)
     if (EXPIRED_JOB_REGEX.test(text) || (text.length < 5000 && CLOSURE_STEM_REGEX.test(text))) {
-      const result: JobLivenessResult = {
-        isAlive: false,
-        statusCode: status,
-        reason: 'Expired/closed job posting indicator found in HTML',
-      };
+      const result = deadResult('Expired/closed job posting indicator found in HTML', status);
       await saveToCache(cache, cacheKey, result);
       return result;
     }
 
-    // Stale Posting Check (e.g. career.io "Posted almost 2 years ago")
     if (STALE_POSTING_REGEX.test(text)) {
-      const result: JobLivenessResult = {
-        isAlive: false,
-        statusCode: status,
-        reason: 'Stale job age indicator found in HTML',
-      };
+      const result = deadResult('Stale job age indicator found in HTML', status);
       await saveToCache(cache, cacheKey, result);
       return result;
     }
 
-    // Job is alive and accessible
     const result: JobLivenessResult = {
       isAlive: true,
+      status: 'ALIVE',
       statusCode: status,
     };
     await saveToCache(cache, cacheKey, result);
     return result;
   } catch (err: unknown) {
+    if (err instanceof UnsafeUrlError) {
+      return blockedResult(`Unsafe destination blocked: ${err.message}`);
+    }
+
     const message = err instanceof Error ? err.message : String(err);
     logger.debug(`[JobLinkVerifier] Probe error for ${url}: ${message}`);
 
-    // If an aggregator tracking redirect (e.g. Adzuna, Tanqeeb) fails with connect timeout or connection refused,
-    // the tracking link is broken / unreachable for users.
     if (
       (url.includes('adzuna.') || url.includes('tanqeeb.')) &&
       (message.includes('timeout') ||
@@ -292,20 +350,12 @@ export async function verifyJobLinkLiveness(
         message.includes('ECONNREFUSED') ||
         message.includes('UND_ERR_CONNECT_TIMEOUT'))
     ) {
-      const result: JobLivenessResult = {
-        isAlive: false,
-        reason: `Aggregator link unreachable or timed out (${message})`,
-      };
+      const result = deadResult(`Aggregator link unreachable or timed out (${message})`);
       await saveToCache(cache, cacheKey, result);
       return result;
     }
 
-    // Timeout or transient network error: treat as inconclusive (keep job)
-    return {
-      isAlive: true,
-      inconclusive: true,
-      reason: `Probe exception: ${message} (inconclusive, keeping job)`,
-    };
+    return unverifiedResult(`Probe exception: ${message} (inconclusive, keeping job)`);
   }
 }
 
@@ -328,7 +378,7 @@ async function saveToCache(
 
 /**
  * Filters a list of jobs with bounded concurrency (default batch size 5).
- * Drops jobs whose application/posting URL is verified to be dead, expired, or stale.
+ * Drops jobs whose application/posting URL is verified to be dead, expired, or blocked.
  */
 export async function filterLiveJobs<
   T extends { url: string; applicationUrl?: string | null; title?: string },
