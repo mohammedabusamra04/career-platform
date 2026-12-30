@@ -39,4 +39,3 @@ const isMainEntry =
 if (isMainEntry) {
   void main();
 }
-
