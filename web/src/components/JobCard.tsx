@@ -72,10 +72,38 @@ export function JobCard({
         <span className="meta-sep" aria-hidden="true">
           ·
         </span>
+        <span className="mono-ltr">{specLabel}</span>
+        {workLabel && (
+          <>
+            <span className="meta-sep" aria-hidden="true">
+              ·
+            </span>
+            <span>{workLabel}</span>
+          </>
+        )}
+      </div>
+
+      <div className="meta-line meta-line-sub">
         <span className="job-meta-item">
           <MapPin size={14} />
           <span dir="auto">{locationLabel}</span>
         </span>
+        {scopeLabel && (
+          <>
+            <span className="meta-sep" aria-hidden="true">
+              ·
+            </span>
+            <span>{scopeLabel}</span>
+          </>
+        )}
+        {salaryText && (
+          <>
+            <span className="meta-sep" aria-hidden="true">
+              ·
+            </span>
+            <span className="mono-ltr">{salaryText}</span>
+          </>
+        )}
         <span className="meta-sep" aria-hidden="true">
           ·
         </span>
@@ -83,13 +111,6 @@ export function JobCard({
           {isFresh && !isVisited && <span className="fresh-dot" aria-hidden="true" />}
           {formatJobDateLabel(job.publishedAt, job.dateSource, lang)}
         </span>
-      </div>
-
-      <div className="badges-row">
-        <span className="badge badge-spec mono-ltr">{specLabel}</span>
-        {scopeLabel && <span className="badge">{scopeLabel}</span>}
-        {workLabel && <span className="badge">{workLabel}</span>}
-        {salaryText && <span className="badge badge-green mono-ltr">{salaryText}</span>}
       </div>
 
       {visibleSkills.length > 0 && (
