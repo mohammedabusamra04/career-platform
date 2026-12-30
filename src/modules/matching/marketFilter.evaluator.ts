@@ -38,6 +38,8 @@ const REMOTE_TOKEN_REGEX = /\b(?:remote|telecommute|work\s+from\s+home|wfh|anywh
 const WORLDWIDE_EXPLICIT_REGEX =
   /\b(?:worldwide|work\s+from\s+anywhere|anywhere\s+in\s+the\s+world|global\s+remote)\b/i;
 const ALLOWED_GLOBAL_REGION_REGEX = /\b(?:emea|mena|middle east|gcc|arab world|gulf)\b/i;
+const MENA_DEFAULT_REGION_REGEX =
+  /\b(?:mena|middle east|gcc|arab world|gulf|north africa)\b|(?:الشرق\s+الأوسط|العالم\s+العربي|الخليج)/i;
 
 /**
  * Determines whether a job requires physical on-site presence rather than remote work.
@@ -154,13 +156,17 @@ function matchesArabRemoteMarket(
   return true;
 }
 
-function matchesLocalMarket(
+/**
+ * Evaluates LOCAL market compatibility strictly against the requested target country.
+ * Returns false whenever no valid target country is supplied (never falls back to all jobs).
+ */
+export function matchesLocalMarket(
   job: MarketFilterableJob,
   targetCountry: string | null | undefined,
 ): boolean {
   const normTarget = normalizeTargetCountry(targetCountry);
   if (!normTarget) {
-    return true;
+    return false;
   }
 
   const scope = (job.remoteScope || '').trim().toUpperCase();
@@ -174,6 +180,50 @@ function matchesLocalMarket(
   }
 
   return false;
+}
+
+/**
+ * Evaluates the default unfiltered public feed market rule (MENA + WORLDWIDE only):
+ * keeps WORLDWIDE, MENA REGION, and MENA COUNTRY roles while excluding non-MENA COUNTRY roles.
+ */
+export function isDefaultPublicMarketCompatible(
+  job: MarketFilterableJob,
+  isArabMarket: boolean,
+  arabCountryCodes: ReadonlySet<string>,
+): boolean {
+  const scope = (job.remoteScope || 'UNKNOWN').trim().toUpperCase();
+  const locText = `${job.title ?? ''} ${job.location ?? ''}`;
+  const jobCountry = resolveJobCountryCode(job);
+  const hasExplicitWorldwide = WORLDWIDE_EXPLICIT_REGEX.test(locText);
+
+  if (scope === 'WORLDWIDE') {
+    if (
+      !hasExplicitWorldwide &&
+      (hasNonMenaRegion(job.location) ||
+        (jobCountry && !arabCountryCodes.has(jobCountry) && Boolean(job.location)))
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  if (scope === 'COUNTRY') {
+    return Boolean(jobCountry && arabCountryCodes.has(jobCountry));
+  }
+
+  if (jobCountry && !arabCountryCodes.has(jobCountry)) {
+    return false;
+  }
+
+  if (hasNonMenaRegion(locText)) {
+    return false;
+  }
+
+  if (scope === 'REGION') {
+    return isArabMarket || MENA_DEFAULT_REGION_REGEX.test(locText);
+  }
+
+  return isArabMarket || MENA_DEFAULT_REGION_REGEX.test(locText) || hasExplicitWorldwide;
 }
 
 /**

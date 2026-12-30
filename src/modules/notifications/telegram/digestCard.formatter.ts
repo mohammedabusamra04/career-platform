@@ -115,7 +115,11 @@ export function sanitizeApplicationUrl(rawUrl?: string | null): string {
  * Translates match strength into concise developer-friendly badges
  * without displaying mechanical numerical percentages.
  */
-export function formatMatchTone(score: number = 70, lang: 'ar' | 'en' = 'ar'): string {
+export function formatMatchTone(
+  score: number = 70,
+  lang: 'ar' | 'en' = 'ar',
+  options?: { plainArabic?: boolean },
+): string {
   if (lang === 'en') {
     if (score >= 80) {
       return '🎯 High Stack Fit';
@@ -127,7 +131,7 @@ export function formatMatchTone(score: number = 70, lang: 'ar' | 'en' = 'ar'): s
   }
 
   if (score >= 80) {
-    return '🎯 تطابق قوي مع الـ Stack';
+    return options?.plainArabic ? '🎯 تطابق قوي مع مهاراتك' : '🎯 تطابق قوي مع الـ Stack';
   }
   if (score >= 65) {
     return '⚡ تطابق جيد';
@@ -264,7 +268,7 @@ export function formatJobCard(
     lang,
     job.applicationUrl || job.url,
   );
-  const matchToneLine = formatMatchTone(job.score ?? 70, lang);
+  const matchToneLine = formatMatchTone(job.score ?? 70, lang, { plainArabic: true });
   const experienceLine = formatExperienceLevel(job.experienceLevel, lang);
 
   const lines = [
@@ -307,7 +311,7 @@ export function formatDigestPageMessage(
     }
     return (
       `📡 *ما في فرص مطابقة حالياً على الرادار*\n\n` +
-      `الـ Pipeline تبعنا شغال 24/7 وبيراقب السوق؛ أول ما تنزل فرصة بتفصّل على الـ Stack تبعك رح نعملك Ping فوراً.\n\n` +
+      `نظام المتابعة يعمل 24/7 ويراقب السوق؛ أول ما تنزل فرصة تناسب مهاراتك رح نرسل لك تنبيهاً فوراً.\n\n` +
       `⚙️ حابب توسع نطاق البحث أو تعدل مهاراتك؟ اضبط إعداداتك من /settings`
     );
   }

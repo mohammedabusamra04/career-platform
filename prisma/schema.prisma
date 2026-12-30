@@ -65,6 +65,12 @@ enum JobDateSource {
   SCRAPED
 }
 
+enum JobLinkStatus {
+  LIVE
+  DEAD
+  UNVERIFIED
+}
+
 enum DeliveryStatus {
   PENDING
   SENT
@@ -155,6 +161,8 @@ model Job {
   dateSource              JobDateSource     @default(SCRAPED)
   lastSeenAt              DateTime          @default(now())
   status                  JobStatus         @default(ACTIVE)
+  linkStatus              JobLinkStatus     @default(UNVERIFIED)
+  linkCheckedAt           DateTime?
   analysisStatus          JobAnalysisStatus @default(READY)
   analysisAttempts        Int               @default(0)
   lastAnalysisError       String?           @db.Text
@@ -164,6 +172,7 @@ model Job {
 
   @@index([semanticKey])
   @@index([status, publishedAt(sort: Desc)])
+  @@index([status, linkCheckedAt])
   @@index([primarySpecialization, remoteScope, status])
   @@index([analysisStatus, createdAt])
 }

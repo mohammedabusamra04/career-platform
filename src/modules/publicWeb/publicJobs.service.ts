@@ -7,9 +7,11 @@ import {
   Specialization,
   type WorkType,
 } from '../../shared/types/domain.types.js';
+import { AppError } from '../../shared/errors/AppError.js';
 import logger from '../../shared/utils/logger.js';
-import { hardFilterEngine } from '../matching/hardFilter.engine.js';
+import { ARAB_COUNTRY_CODES, hardFilterEngine } from '../matching/hardFilter.engine.js';
 import { evaluateFrameworkMatch } from '../matching/frameworkFilter.evaluator.js';
+import { isDefaultPublicMarketCompatible } from '../matching/marketFilter.evaluator.js';
 import { evaluateStackSearchMatch } from '../matching/stackSearch.evaluator.js';
 import { normalizeStackQuery } from '../preferences/framework.taxonomy.js';
 import { normalizeTargetCountry } from '../preferences/marketScope.taxonomy.js';
@@ -77,6 +79,12 @@ export class PublicJobsService {
     const upperMarket = parsed.marketScope.toUpperCase();
     const market = APPROVED_PUBLIC_MARKETS.has(upperMarket) ? (upperMarket as MarketScope) : null;
     const country = market === MarketScope.LOCAL ? normalizeTargetCountry(parsed.country) : null;
+
+    // Policy choice (TASK-75.2): LOCAL strictly requires a valid target country so it never
+    // falls back to returning unfiltered candidates from the full table.
+    if (market === MarketScope.LOCAL && !country) {
+      throw AppError.badRequest('country query parameter is required when marketScope is LOCAL');
+    }
     const upperExp = parsed.experience.toUpperCase();
     const experience = APPROVED_PUBLIC_EXPERIENCES.has(upperExp) ? upperExp : 'ALL';
     const upperWork = parsed.workType.toUpperCase();
@@ -130,13 +138,18 @@ export class PublicJobsService {
         return false;
       }
       if (
-        market &&
-        !hardFilterEngine.isMarketCompatible(job, {
-          specializations: [],
-          regionPreference: RegionPreference.BOTH,
-          targetMarkets: [market],
-          targetCountry: country,
-        })
+        market
+          ? !hardFilterEngine.isMarketCompatible(job, {
+              specializations: [],
+              regionPreference: RegionPreference.BOTH,
+              targetMarkets: [market],
+              targetCountry: country,
+            })
+          : !isDefaultPublicMarketCompatible(
+              job,
+              hardFilterEngine.isArabMarketJob(job),
+              ARAB_COUNTRY_CODES,
+            )
       ) {
         return false;
       }
@@ -171,6 +184,7 @@ export class PublicJobsService {
       canonicalQuery: canonicalQ,
       meta: {
         excludedUnknownExperienceCount,
+        activeMarket: market ?? 'MENA_WORLDWIDE',
       },
     };
 

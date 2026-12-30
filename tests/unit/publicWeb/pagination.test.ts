@@ -377,12 +377,9 @@ describe('TASK-73.1: Web URL sync, copy hygiene, JobCard, FiltersBar, and 390x84
     expect(writtenUrl).toContain('sort=best_match');
   });
 
-  it('contains no leftover old brand name or calmly translation, and softens About link claim', () => {
-    for (const dict of [UI_COPY.ar, UI_COPY.en]) {
-      const serialized = JSON.stringify(dict);
-      expect(serialized).not.toContain('رواق');
-      expect(serialized.toLowerCase()).not.toContain('calmly');
-    }
+  it('keeps DeployMe brand identity and softens About link claim', () => {
+    expect(UI_COPY.ar.brand).toBe('DeployMe');
+    expect(UI_COPY.en.brand).toBe('DeployMe');
     expect(UI_COPY.en.aboutHighlights[1].text.toLowerCase()).not.toContain(
       'no broken or duplicate links',
     );

@@ -2,10 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import dns from 'node:dns/promises';
 import {
   verifyJobLinkLiveness,
+  verifyBatchLinks,
   filterLiveJobs,
   EXPIRED_JOB_REGEX,
   STALE_POSTING_REGEX,
 } from '../../../src/modules/jobs/job.linkVerifier.js';
+import { PrismaJobRepository } from '../../../src/modules/jobs/repositories/prismaJob.repository.js';
+import { runLinkSweep } from '../../../src/scripts/linkSweep.js';
 import type { Cache } from '../../../src/cache/cache.interface.js';
 
 describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
@@ -528,6 +531,199 @@ describe('JobLinkVerifier (Expired & Stale Link Detection)', () => {
 
       expect(filtered).toHaveLength(2);
       expect(filtered.map((j) => j.title)).toEqual(['Alive Job', 'Timeout Job']);
+    });
+  });
+
+  describe('TASK-75.1: Daily Dead-Link Sweep Verdicts, Batch Limits & Repository Persistence (#317)', () => {
+    it('maps 200 -> LIVE, 404/410/closed-body/?not_found=true -> DEAD, and 403/429 -> UNVERIFIED with backoffRecommended', async () => {
+      global.fetch = vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/live')) {
+          return Promise.resolve({
+            status: 200,
+            ok: true,
+            url,
+            text: async () =>
+              '<html><body><h1>Senior Engineer</h1><p>Apply below.</p></body></html>',
+          });
+        }
+        if (url.includes('/not-found-404')) {
+          return Promise.resolve({ status: 404, ok: false, url });
+        }
+        if (url.includes('/gone-410')) {
+          return Promise.resolve({ status: 410, ok: false, url });
+        }
+        if (url.includes('/soft-closed')) {
+          return Promise.resolve({
+            status: 200,
+            ok: true,
+            url,
+            text: async () => '<div>No longer accepting applications for this role.</div>',
+          });
+        }
+        if (url.includes('/workable-closed')) {
+          return Promise.resolve({
+            status: 200,
+            ok: true,
+            url: 'https://apply.workable.com/acme/?not_found=true',
+            text: async () => '<div>Role</div>',
+          });
+        }
+        if (url.includes('/forbidden-403')) {
+          return Promise.resolve({
+            status: 403,
+            ok: false,
+            url,
+            text: async () => '<h1>403 Forbidden</h1>',
+          });
+        }
+        if (url.includes('/rate-limited-429')) {
+          return Promise.resolve({
+            status: 429,
+            ok: false,
+            url,
+            text: async () => 'Too many requests',
+          });
+        }
+        return Promise.resolve({ status: 200, ok: true, url, text: async () => 'ok' });
+      });
+
+      const candidates = [
+        { id: 'j-live', url: 'https://example.com/live' },
+        { id: 'j-404', url: 'https://example.com/not-found-404' },
+        { id: 'j-410', url: 'https://example.com/gone-410' },
+        { id: 'j-soft', url: 'https://example.com/soft-closed' },
+        { id: 'j-workable', url: 'https://apply.workable.com/acme/j/123' },
+        { id: 'j-403', url: 'https://protected.example.com/forbidden-403' },
+        { id: 'j-429', url: 'https://protected.example.com/rate-limited-429' },
+      ];
+      // Override workable URL trigger explicitly
+      candidates[4]!.url = 'https://example.com/workable-closed';
+
+      const verdicts = await verifyBatchLinks(candidates, {
+        cache: mockCache as unknown as Cache,
+        backoffMs: 0,
+      });
+
+      const byId = new Map(verdicts.map((v) => [v.jobId, v]));
+      expect(byId.get('j-live')?.linkStatus).toBe('LIVE');
+      expect(byId.get('j-live')?.backoffRecommended).toBe(false);
+
+      expect(byId.get('j-404')?.linkStatus).toBe('DEAD');
+      expect(byId.get('j-410')?.linkStatus).toBe('DEAD');
+      expect(byId.get('j-soft')?.linkStatus).toBe('DEAD');
+      expect(byId.get('j-workable')?.linkStatus).toBe('DEAD');
+
+      expect(byId.get('j-403')?.linkStatus).toBe('UNVERIFIED');
+      expect(byId.get('j-403')?.backoffRecommended).toBe(true);
+      expect(byId.get('j-429')?.linkStatus).toBe('UNVERIFIED');
+      expect(byId.get('j-429')?.backoffRecommended).toBe(true);
+    });
+
+    it('respects batch limit in verifyBatchLinks and skips remaining candidates', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        status: 200,
+        ok: true,
+        text: async () => '<main>Open Engineer Position</main>',
+      });
+      global.fetch = fetchMock;
+
+      const candidates = [
+        { id: 'b1', url: 'https://example.com/1' },
+        { id: 'b2', url: 'https://example.com/2' },
+        { id: 'b3', url: 'https://example.com/3' },
+      ];
+
+      const verdicts = await verifyBatchLinks(candidates, { limit: 2, backoffMs: 0 });
+      expect(verdicts).toHaveLength(2);
+      expect(verdicts.map((v) => v.jobId)).toEqual(['b1', 'b2']);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('repository reads ACTIVE jobs ordered linkCheckedAt nulls first and persists DEAD as EXPIRED without expiring UNVERIFIED', async () => {
+      const now = new Date('2026-12-30T12:00:00Z');
+      const since = new Date('2026-11-30T12:00:00Z');
+      const staleBefore = new Date('2026-12-29T12:00:00Z');
+
+      const txMock = {
+        job: {
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+      };
+      const dbMock = {
+        job: {
+          findMany: vi.fn().mockResolvedValue([]),
+        },
+        $transaction: vi.fn(async (cb: (tx: typeof txMock) => Promise<unknown>) => cb(txMock)),
+      };
+
+      const repo = new PrismaJobRepository(dbMock as any);
+
+      await repo.findActiveJobsForLinkSweep({ since, staleBefore, limit: 50 });
+      expect(dbMock.job.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: 'ACTIVE',
+            publishedAt: { gte: since },
+            OR: [{ linkCheckedAt: null }, { linkCheckedAt: { lt: staleBefore } }],
+          }),
+          orderBy: expect.arrayContaining([{ linkCheckedAt: { sort: 'asc', nulls: 'first' } }]),
+          take: 50,
+        }),
+      );
+
+      const persisted = await repo.recordLinkVerificationResults([
+        { jobId: 'dead-1', linkStatus: 'DEAD', checkedAt: now },
+        { jobId: 'live-1', linkStatus: 'LIVE', checkedAt: now },
+        { jobId: 'unverified-403', linkStatus: 'UNVERIFIED', checkedAt: now },
+      ]);
+
+      expect(persisted.updated).toBe(3);
+      expect(persisted.expired).toBe(1);
+      expect(txMock.job.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['dead-1'] } },
+        data: { linkStatus: 'DEAD', linkCheckedAt: now, status: 'EXPIRED' },
+      });
+      expect(txMock.job.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['live-1'] } },
+        data: { linkStatus: 'LIVE', linkCheckedAt: now },
+      });
+      expect(txMock.job.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['unverified-403'] } },
+        data: { linkStatus: 'UNVERIFIED', linkCheckedAt: now },
+      });
+    });
+
+    it('runLinkSweep respects --dry-run and persists non-dry-run verdicts via repository', async () => {
+      global.fetch = vi.fn().mockImplementation((url: string) => {
+        if (url.includes('404')) {
+          return Promise.resolve({ status: 404, ok: false });
+        }
+        return Promise.resolve({
+          status: 200,
+          ok: true,
+          text: async () => '<p>Active Software Role</p>',
+        });
+      });
+
+      const mockRepo = {
+        findActiveJobsForLinkSweep: vi.fn().mockResolvedValue([
+          { id: 's1', title: 'Dead Role', url: 'https://example.com/404' },
+          { id: 's2', title: 'Live Role', url: 'https://example.com/ok' },
+        ]),
+        recordLinkVerificationResults: vi.fn().mockResolvedValue({ updated: 2, expired: 1 }),
+      };
+
+      const drySummary = await runLinkSweep(mockRepo as any, { limit: 10, dryRun: true });
+      expect(drySummary.dryRun).toBe(true);
+      expect(drySummary.scanned).toBe(2);
+      expect(drySummary.dead).toBe(1);
+      expect(drySummary.live).toBe(1);
+      expect(mockRepo.recordLinkVerificationResults).not.toHaveBeenCalled();
+
+      const commitSummary = await runLinkSweep(mockRepo as any, { limit: 10, dryRun: false });
+      expect(commitSummary.dryRun).toBe(false);
+      expect(commitSummary.expired).toBe(1);
+      expect(mockRepo.recordLinkVerificationResults).toHaveBeenCalledTimes(1);
     });
   });
 });

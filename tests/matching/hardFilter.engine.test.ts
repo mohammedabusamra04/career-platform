@@ -2,9 +2,14 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   HardFilterEngine,
   hardFilterEngine,
+  ARAB_COUNTRY_CODES,
   type FilterableJob,
   type CandidatePreferences,
 } from '../../src/modules/matching/hardFilter.engine.js';
+import {
+  matchesLocalMarket,
+  isDefaultPublicMarketCompatible,
+} from '../../src/modules/matching/marketFilter.evaluator.js';
 import { PublicJobsService } from '../../src/modules/publicWeb/publicJobs.service.js';
 import {
   Specialization,
@@ -594,6 +599,113 @@ describe('TASK-37.1: Specialization & Region Incompatibility Exclusion (#109)', 
       const allResult = await service.searchJobs({ experience: 'ALL', window: '7d' });
       expect(allResult.total).toBe(3);
       expect(allResult.meta?.excludedUnknownExperienceCount).toBe(0);
+    });
+  });
+
+  describe('TASK-75.2: matchesLocalMarket & Default Public Market Filter', () => {
+    it('matchesLocalMarket rejects null or empty target country', () => {
+      const egyptJob = {
+        title: 'Backend Engineer',
+        remoteScope: 'COUNTRY',
+        country: 'EG',
+        location: 'Cairo, Egypt',
+      };
+
+      expect(matchesLocalMarket(egyptJob, null)).toBe(false);
+      expect(matchesLocalMarket(egyptJob, undefined)).toBe(false);
+      expect(matchesLocalMarket(egyptJob, '')).toBe(false);
+      expect(matchesLocalMarket(egyptJob, '   ')).toBe(false);
+    });
+
+    it('matchesLocalMarket handles matching country, mismatched country, and WORLDWIDE', () => {
+      const psJob = {
+        title: 'Frontend Developer',
+        remoteScope: 'COUNTRY',
+        country: 'PS',
+        location: 'Gaza, Palestine',
+      };
+      const usJob = {
+        title: 'Frontend Developer',
+        remoteScope: 'COUNTRY',
+        country: 'US',
+        location: 'Austin, TX',
+      };
+      const worldwideJob = {
+        title: 'Remote Frontend Developer',
+        remoteScope: 'WORLDWIDE',
+        country: null,
+        location: 'Worldwide',
+      };
+
+      expect(matchesLocalMarket(psJob, 'PS')).toBe(true);
+      expect(matchesLocalMarket(usJob, 'PS')).toBe(false);
+      expect(matchesLocalMarket(worldwideJob, 'PS')).toBe(false);
+    });
+
+    it('isDefaultPublicMarketCompatible keeps MENA and WORLDWIDE and excludes non-MENA COUNTRY roles', () => {
+      const worldwideJob = {
+        title: 'Backend Engineer',
+        remoteScope: 'WORLDWIDE',
+        country: null,
+        location: 'Worldwide',
+      };
+      const menaRegionJob = {
+        title: 'Platform Engineer',
+        remoteScope: 'REGION',
+        country: null,
+        location: 'MENA Remote',
+      };
+      const menaCountryJob = {
+        title: 'Frontend React Developer',
+        remoteScope: 'COUNTRY',
+        country: 'EG',
+        location: 'Cairo, Egypt',
+        source: 'wuzzuf',
+      };
+      const nonMenaCountryJobs = [
+        { title: 'Backend Engineer', remoteScope: 'COUNTRY', country: 'US', location: 'USA' },
+        {
+          title: 'Backend Engineer',
+          remoteScope: 'COUNTRY',
+          country: 'GB',
+          location: 'London, UK',
+        },
+        { title: 'Backend Engineer', remoteScope: 'COUNTRY', country: 'IN', location: 'India' },
+        { title: 'Backend Engineer', remoteScope: 'COUNTRY', country: 'BR', location: 'Brazil' },
+        { title: 'Backend Engineer', remoteScope: 'COUNTRY', country: 'PL', location: 'Poland' },
+      ];
+
+      expect(
+        isDefaultPublicMarketCompatible(
+          worldwideJob,
+          engine.isArabMarketJob(worldwideJob),
+          ARAB_COUNTRY_CODES,
+        ),
+      ).toBe(true);
+      expect(
+        isDefaultPublicMarketCompatible(
+          menaRegionJob,
+          engine.isArabMarketJob(menaRegionJob),
+          ARAB_COUNTRY_CODES,
+        ),
+      ).toBe(true);
+      expect(
+        isDefaultPublicMarketCompatible(
+          menaCountryJob,
+          engine.isArabMarketJob(menaCountryJob),
+          ARAB_COUNTRY_CODES,
+        ),
+      ).toBe(true);
+
+      for (const nonMenaJob of nonMenaCountryJobs) {
+        expect(
+          isDefaultPublicMarketCompatible(
+            nonMenaJob,
+            engine.isArabMarketJob(nonMenaJob),
+            ARAB_COUNTRY_CODES,
+          ),
+        ).toBe(false);
+      }
     });
   });
 });
