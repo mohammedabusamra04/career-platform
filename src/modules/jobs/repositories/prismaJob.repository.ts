@@ -19,6 +19,8 @@ import type {
   ExistingDeduplicationMatch,
   JobEnrichmentCompletionInput,
   AnalysisQueueMetrics,
+  JobLinkStatus,
+  LinkVerificationUpdateInput,
 } from './job.repository.interface.js';
 import { RETRYABLE_ANALYSIS_ERROR_CODES } from '../enrichment/enrichmentTrigger.js';
 import { ARAB_COUNTRY_CODES, ARAB_SOURCES } from '../../matching/hardFilter.engine.js';
@@ -897,6 +899,81 @@ export class PrismaJobRepository implements IJobRepository {
     return metrics;
   }
 
+  public async findActiveJobsForLinkSweep(options: {
+    since: Date;
+    staleBefore?: Date;
+    limit: number;
+  }): Promise<JobEntity[]> {
+    const take = Math.max(1, Math.floor(options.limit));
+    const rows = await this.db.job.findMany({
+      where: {
+        status: 'ACTIVE',
+        publishedAt: { gte: options.since },
+        ...(options.staleBefore
+          ? {
+              OR: [{ linkCheckedAt: null }, { linkCheckedAt: { lt: options.staleBefore } }],
+            }
+          : {}),
+      },
+      orderBy: [
+        { linkCheckedAt: { sort: 'asc', nulls: 'first' } },
+        { publishedAt: 'desc' },
+        { id: 'asc' },
+      ],
+      take,
+    });
+
+    return rows.map((row) => this.mapToEntity(row));
+  }
+
+  public async recordLinkVerificationResults(
+    verdicts: readonly LinkVerificationUpdateInput[],
+  ): Promise<{ updated: number; expired: number }> {
+    if (verdicts.length === 0) {
+      return { updated: 0, expired: 0 };
+    }
+
+    const grouped = new Map<
+      string,
+      { linkStatus: JobLinkStatus; checkedAt: Date; ids: string[] }
+    >();
+    for (const verdict of verdicts) {
+      const key = `${verdict.linkStatus}:${verdict.checkedAt.toISOString()}`;
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.ids.push(verdict.jobId);
+      } else {
+        grouped.set(key, {
+          linkStatus: verdict.linkStatus,
+          checkedAt: verdict.checkedAt,
+          ids: [verdict.jobId],
+        });
+      }
+    }
+
+    return this.db.$transaction(async (tx) => {
+      let updated = 0;
+      let expired = 0;
+
+      for (const batch of grouped.values()) {
+        const result = await tx.job.updateMany({
+          where: { id: { in: batch.ids } },
+          data: {
+            linkStatus: batch.linkStatus,
+            linkCheckedAt: batch.checkedAt,
+            ...(batch.linkStatus === 'DEAD' ? { status: 'EXPIRED' } : {}),
+          },
+        });
+        updated += result.count;
+        if (batch.linkStatus === 'DEAD') {
+          expired += result.count;
+        }
+      }
+
+      return { updated, expired };
+    });
+  }
+
   private mapProjectedRowToEntity(row: ProjectedExplorerJobRow): JobEntity {
     return {
       id: row.id,
@@ -954,6 +1031,8 @@ export class PrismaJobRepository implements IJobRepository {
       dateSource: row.dateSource,
       lastSeenAt: row.lastSeenAt,
       status: row.status,
+      linkStatus: row.linkStatus,
+      linkCheckedAt: row.linkCheckedAt,
       analysisStatus: row.analysisStatus,
       analysisAttempts: row.analysisAttempts,
       lastAnalysisError: row.lastAnalysisError,

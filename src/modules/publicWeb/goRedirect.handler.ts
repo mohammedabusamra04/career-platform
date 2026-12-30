@@ -35,16 +35,26 @@ function parseSafeExternalHttpUrl(rawUrl: string): URL | null {
   }
 }
 
+type RedirectResolution = { kind: 'redirect'; url: URL } | { kind: 'gone' } | { kind: 'not_found' };
+
 async function resolveSafeJobRedirect(
   deps: GoRedirectDependencies,
   jobId: string,
   userId: string,
-): Promise<URL | null> {
+): Promise<RedirectResolution> {
   const job = await deps.jobRepository.findById(jobId);
-  const target = (job?.applicationUrl || job?.url || '').trim();
+  if (!job) {
+    return { kind: 'not_found' };
+  }
+
+  if (job.status === 'EXPIRED' || job.status === 'CLOSED') {
+    return { kind: 'gone' };
+  }
+
+  const target = (job.applicationUrl || job.url || '').trim();
   const safeTargetUrl = parseSafeExternalHttpUrl(target);
   if (!safeTargetUrl) {
-    return null;
+    return { kind: 'not_found' };
   }
 
   if (userId && deps.recordTelegramLike) {
@@ -60,7 +70,7 @@ async function resolveSafeJobRedirect(
   }
 
   logger.info(`[RedirectRoute] Apply click for ${jobId} (source=${userId ? 'telegram' : 'web'})`);
-  return safeTargetUrl;
+  return { kind: 'redirect', url: safeTargetUrl };
 }
 
 function sendValidatedExternalRedirect(res: Response, destinationUrl: URL): void {
@@ -79,14 +89,19 @@ export function createGoRedirectHandler(deps: GoRedirectDependencies) {
       }
 
       const userId = typeof req.query.u === 'string' ? req.query.u.trim() : '';
-      const destinationUrl = await resolveSafeJobRedirect(deps, jobId, userId);
+      const outcome = await resolveSafeJobRedirect(deps, jobId, userId);
 
-      if (!destinationUrl) {
+      if (outcome.kind === 'gone') {
+        res.status(410).send('This job posting is no longer available.');
+        return;
+      }
+
+      if (outcome.kind === 'not_found') {
         res.status(404).send('Job link not found');
         return;
       }
 
-      sendValidatedExternalRedirect(res, destinationUrl);
+      sendValidatedExternalRedirect(res, outcome.url);
     } catch (err: unknown) {
       logger.warn(
         `[RedirectRoute] Failed redirecting job ${String(req.params.jobId)}: ${

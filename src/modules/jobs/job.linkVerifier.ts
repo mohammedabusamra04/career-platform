@@ -249,6 +249,12 @@ export async function verifyJobLinkLiveness(
       return result;
     }
 
+    if (finalUrl && /[?&]not_found=true\b/i.test(finalUrl)) {
+      const result = deadResult('Closed posting redirect (?not_found=true)', status);
+      await saveToCache(cache, cacheKey, result);
+      return result;
+    }
+
     // Only explicit 404/410 HTTP statuses indicate a definitively dead posting
     if (status === 404 || status === 410) {
       const result = deadResult(
@@ -413,6 +419,120 @@ export async function filterLiveJobs<
   return liveJobs;
 }
 
+export type PersistedJobLinkStatus = 'LIVE' | 'DEAD' | 'UNVERIFIED';
+
+export interface JobLinkSweepCandidate {
+  id: string;
+  title?: string;
+  url: string;
+  applicationUrl?: string | null;
+  linkCheckedAt?: Date | null;
+}
+
+export interface JobLinkSweepVerdict {
+  jobId: string;
+  url: string;
+  linkStatus: PersistedJobLinkStatus;
+  checkedAt: Date;
+  statusCode?: number;
+  reason?: string;
+  backoffRecommended: boolean;
+}
+
+export interface BatchVerifyLinksOptions {
+  limit?: number;
+  concurrency?: number;
+  backoffMs?: number;
+  cache?: Cache | ICache | null;
+}
+
+const DEFAULT_SWEEP_BATCH_CONCURRENCY = 5;
+const DEFAULT_SWEEP_BACKOFF_MS = 250;
+
+function extractHostname(rawUrl: string): string | null {
+  try {
+    return new URL(rawUrl).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+export function mapLivenessToSweepVerdict(
+  job: Pick<JobLinkSweepCandidate, 'id' | 'url' | 'applicationUrl'>,
+  liveness: JobLivenessResult,
+  checkedAt: Date = new Date(),
+): JobLinkSweepVerdict {
+  const targetUrl = (job.applicationUrl || job.url || '').trim();
+  const isRateOrBotBlocked = liveness.statusCode === 403 || liveness.statusCode === 429;
+
+  let linkStatus: PersistedJobLinkStatus;
+  if (liveness.status === 'DEAD') {
+    linkStatus = 'DEAD';
+  } else if (liveness.status === 'ALIVE' || (liveness.isAlive && !liveness.inconclusive)) {
+    linkStatus = 'LIVE';
+  } else {
+    linkStatus = 'UNVERIFIED';
+  }
+
+  return {
+    jobId: job.id,
+    url: targetUrl,
+    linkStatus,
+    checkedAt,
+    ...(liveness.statusCode !== undefined ? { statusCode: liveness.statusCode } : {}),
+    ...(liveness.reason ? { reason: liveness.reason } : {}),
+    backoffRecommended: isRateOrBotBlocked,
+  };
+}
+
+/**
+ * Verifies a bounded batch of stored jobs by reusing `verifyJobLinkLiveness`,
+ * mapping each outcome to LIVE / DEAD / UNVERIFIED and applying host backoff on 403/429.
+ */
+export async function verifyBatchLinks(
+  jobs: readonly JobLinkSweepCandidate[],
+  options: BatchVerifyLinksOptions = {},
+): Promise<JobLinkSweepVerdict[]> {
+  if (!Array.isArray(jobs) || jobs.length === 0) {
+    return [];
+  }
+
+  const limit = options.limit !== undefined ? Math.max(0, Math.floor(options.limit)) : jobs.length;
+  const boundedJobs = jobs.slice(0, limit);
+  if (boundedJobs.length === 0) {
+    return [];
+  }
+
+  const concurrency = Math.max(1, options.concurrency ?? DEFAULT_SWEEP_BATCH_CONCURRENCY);
+  const backoffMs = Math.max(0, options.backoffMs ?? DEFAULT_SWEEP_BACKOFF_MS);
+  const throttledHosts = new Set<string>();
+  const verdicts: JobLinkSweepVerdict[] = [];
+
+  for (let i = 0; i < boundedJobs.length; i += concurrency) {
+    const chunk = boundedJobs.slice(i, i + concurrency);
+    const chunkResults = await Promise.all(
+      chunk.map(async (job) => {
+        const targetUrl = (job.applicationUrl || job.url || '').trim();
+        const hostname = extractHostname(targetUrl);
+        if (hostname && throttledHosts.has(hostname) && backoffMs > 0) {
+          await new Promise<void>((resolve) => setTimeout(resolve, backoffMs));
+        }
+
+        const liveness = await verifyJobLinkLiveness(targetUrl, options.cache);
+        const verdict = mapLivenessToSweepVerdict(job, liveness);
+        if (hostname && verdict.backoffRecommended) {
+          throttledHosts.add(hostname);
+        }
+        return verdict;
+      }),
+    );
+
+    verdicts.push(...chunkResults);
+  }
+
+  return verdicts;
+}
+
 export interface IJobLinkVerifier {
   filterLiveJobs<T extends { url: string; applicationUrl?: string | null; title?: string }>(
     jobs: T[],
@@ -420,6 +540,10 @@ export interface IJobLinkVerifier {
     batchSize?: number,
   ): Promise<T[]>;
   verifyJobLinkLiveness(url: string, cache?: Cache | ICache | null): Promise<JobLivenessResult>;
+  verifyBatchLinks?(
+    jobs: readonly JobLinkSweepCandidate[],
+    options?: BatchVerifyLinksOptions,
+  ): Promise<JobLinkSweepVerdict[]>;
 }
 
 export class JobLinkVerifier implements IJobLinkVerifier {
@@ -436,6 +560,13 @@ export class JobLinkVerifier implements IJobLinkVerifier {
     cache?: Cache | ICache | null,
   ): Promise<JobLivenessResult> {
     return verifyJobLinkLiveness(url, cache);
+  }
+
+  public verifyBatchLinks(
+    jobs: readonly JobLinkSweepCandidate[],
+    options?: BatchVerifyLinksOptions,
+  ): Promise<JobLinkSweepVerdict[]> {
+    return verifyBatchLinks(jobs, options);
   }
 }
 
