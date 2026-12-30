@@ -21,7 +21,7 @@ import {
   resolveSelectedFrameworkSlug,
   type QuickStackChip,
 } from '../utils/quickStackChips.js';
-import type { JobFiltersState } from '../utils/urlSync.js';
+import { DEFAULT_LOCAL_COUNTRY, type JobFiltersState } from '../utils/urlSync.js';
 
 interface FiltersBarProps {
   filters: JobFiltersState;
@@ -233,7 +233,12 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
             className="filter-select"
             value={filters.market}
             onChange={(e) => {
-              onUpdate({ market: e.target.value, page: 1 });
+              const nextMarket = e.target.value;
+              onUpdate({
+                market: nextMarket,
+                country: nextMarket === 'LOCAL' ? filters.country || DEFAULT_LOCAL_COUNTRY : '',
+                page: 1,
+              });
             }}
           >
             {Object.entries(MARKET_LABELS).map(([key, label]) => (
@@ -249,12 +254,11 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
             <span className="filter-label">{t.countryLabel}</span>
             <select
               className="filter-select"
-              value={filters.country}
+              value={filters.country || DEFAULT_LOCAL_COUNTRY}
               onChange={(e) => {
                 onUpdate({ country: e.target.value, page: 1 });
               }}
             >
-              <option value="">{t.anyCountry}</option>
               {COUNTRY_OPTIONS.map((c) => (
                 <option key={c.code} value={c.code}>
                   {getLocalizedText(c, lang)}
@@ -348,6 +352,22 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
             {t.sortBestMatchNeedsQuery}
           </span>
         )}
+      </div>
+
+      <div className="active-filters-bar" role="status" aria-label={t.activeMarketLabel}>
+        <span className="filter-label">{t.activeMarketLabel}</span>
+        <span className="filter-label" style={{ fontWeight: 600 }}>
+          {!filters.market
+            ? t.activeMarketDefault
+            : filters.market === 'LOCAL'
+              ? (() => {
+                  const selectedCode = filters.country || DEFAULT_LOCAL_COUNTRY;
+                  const match = COUNTRY_OPTIONS.find((c) => c.code === selectedCode);
+                  const countryName = match ? getLocalizedText(match, lang) : selectedCode;
+                  return `${getMarketLabel('LOCAL', lang)} (${countryName})`;
+                })()
+              : getMarketLabel(filters.market, lang)}
+        </span>
       </div>
 
       {activeFilterChips.length > 0 && (

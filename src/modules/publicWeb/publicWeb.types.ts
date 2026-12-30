@@ -102,6 +102,7 @@ export interface PublicJobDto {
 
 export interface PublicJobsMeta {
   excludedUnknownExperienceCount: number;
+  activeMarket?: 'MENA_WORLDWIDE' | MarketScope;
 }
 
 export interface PublicJobsResponse {

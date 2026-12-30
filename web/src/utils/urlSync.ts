@@ -12,6 +12,8 @@ export interface JobFiltersState {
   page: number;
 }
 
+export const DEFAULT_LOCAL_COUNTRY = 'PS';
+
 export const DEFAULT_FILTERS: JobFiltersState = {
   q: '',
   spec: '',
@@ -35,11 +37,14 @@ export function readFiltersFromUrl(search: string): JobFiltersState {
   const sortVal: PublicSortMode = rawSort === 'best_match' ? 'best_match' : 'latest';
   const rawPage = Number(params.get('page') || '1');
 
+  const market = params.get('market') ?? '';
+  const rawCountry = params.get('country') ?? '';
+
   return {
     q: params.get('q') ?? '',
     spec: params.get('spec') ?? '',
-    market: params.get('market') ?? '',
-    country: params.get('country') ?? '',
+    market,
+    country: market === 'LOCAL' ? rawCountry || DEFAULT_LOCAL_COUNTRY : '',
     exp: params.get('exp') || 'ALL',
     work: params.get('work') ?? '',
     window: windowVal,
@@ -53,7 +58,9 @@ export function writeFiltersToUrl(filters: JobFiltersState): void {
   if (filters.q.trim()) params.set('q', filters.q.trim());
   if (filters.spec) params.set('spec', filters.spec);
   if (filters.market) params.set('market', filters.market);
-  if (filters.market === 'LOCAL' && filters.country) params.set('country', filters.country);
+  if (filters.market === 'LOCAL') {
+    params.set('country', filters.country || DEFAULT_LOCAL_COUNTRY);
+  }
   if (filters.exp && filters.exp !== 'ALL') params.set('exp', filters.exp);
   if (filters.work) params.set('work', filters.work);
   if (filters.window !== '7d') params.set('window', filters.window);

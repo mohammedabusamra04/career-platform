@@ -105,7 +105,7 @@ export function formatJobsExplorerMessage(
 
       const remoteLine = formatRemoteScope(job.remoteScope, job.country, job.location, lang);
       const experienceLine = formatExperienceLevel(job.experienceLevel, lang);
-      const matchToneLine = formatMatchTone(job.score ?? 70, lang);
+      const matchToneLine = formatMatchTone(job.score ?? 70, lang, { plainArabic: true });
       const platformBadge = JobSourceRegistry.formatSourceBadge(
         job.source,
         lang,

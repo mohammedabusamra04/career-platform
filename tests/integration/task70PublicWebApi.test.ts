@@ -567,18 +567,29 @@ describe('TASK-70.2: Public Web API (/api/public/jobs, /api/public/stats, /go/:j
     ]);
     expect(defaultBody.data.meta.activeMarket).toBe('MENA_WORLDWIDE');
 
-    // 3. ARAB_REMOTE semantics remain unchanged (WORLDWIDE + MENA region/country, zero non-MENA COUNTRY)
+    // 3. ARAB_REMOTE semantics remain unchanged (only MENA-targeted jobs, zero non-MENA COUNTRY)
     const arabRes = await fetch(
       `${baseUrl}/api/public/jobs?marketScope=ARAB_REMOTE&window=7d&pageSize=20`,
     );
     const arabBody = (await arabRes.json()) as any;
     expect(arabRes.status).toBe(200);
     expect(arabBody.data.jobs.map((j: any) => j.id)).toEqual([
-      'mkt-worldwide',
       'mkt-mena-region',
       'mkt-mena-country',
     ]);
     expect(arabBody.data.meta.activeMarket).toBe('ARAB_REMOTE');
+
+    // 4. GLOBAL_REMOTE semantics remain unchanged (WORLDWIDE + allowed global regions, excluding COUNTRY-scoped)
+    const globalRes = await fetch(
+      `${baseUrl}/api/public/jobs?marketScope=GLOBAL_REMOTE&window=7d&pageSize=20`,
+    );
+    const globalBody = (await globalRes.json()) as any;
+    expect(globalRes.status).toBe(200);
+    expect(globalBody.data.jobs.map((j: any) => j.id)).toEqual([
+      'mkt-worldwide',
+      'mkt-mena-region',
+    ]);
+    expect(globalBody.data.meta.activeMarket).toBe('GLOBAL_REMOTE');
 
     // 4. LOCAL with country=US still returns the explicit US job when visitor chooses it
     const localUsRes = await fetch(
