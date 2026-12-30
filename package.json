@@ -49,7 +49,7 @@
     "@eslint/js": "^10.0.1",
     "@types/autocannon": "^7.12.7",
     "autocannon": "^9.0.0",
-    "dependency-cruiser": "^18.9.0",
+    "dependency-cruiser": "^18.9.1",
     "eslint": "^10.9.1",
     "eslint-config-prettier": "^10.1.8",
     "prettier": "^3.9.6",
