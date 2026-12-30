@@ -10,6 +10,13 @@ import type {
 } from '../../../shared/types/domain.types.js';
 
 export type JobDateSource = 'PUBLISHED' | 'SCRAPED';
+export type JobLinkStatus = 'LIVE' | 'DEAD' | 'UNVERIFIED';
+
+export interface LinkVerificationUpdateInput {
+  jobId: string;
+  linkStatus: JobLinkStatus;
+  checkedAt: Date;
+}
 
 export interface JobEntity {
   id: string;
@@ -37,6 +44,8 @@ export interface JobEntity {
   dateSource?: JobDateSource;
   lastSeenAt: Date;
   status: JobStatus;
+  linkStatus?: JobLinkStatus;
+  linkCheckedAt?: Date | null;
   analysisStatus?: JobAnalysisStatus;
   analysisAttempts?: number;
   lastAnalysisError?: string | null;
@@ -210,5 +219,13 @@ export interface IJobRepository {
       'id' | 'title' | 'company' | 'url' | 'applicationUrl' | 'publishedAt' | 'createdAt'
     >[]
   >;
+  findActiveJobsForLinkSweep?(options: {
+    since: Date;
+    staleBefore?: Date;
+    limit: number;
+  }): Promise<JobEntity[]>;
+  recordLinkVerificationResults?(
+    verdicts: readonly LinkVerificationUpdateInput[],
+  ): Promise<{ updated: number; expired: number }>;
   updateStatus(id: string, status: JobStatus): Promise<JobEntity>;
 }
