@@ -16,6 +16,7 @@ import type {
   JobEntity,
 } from '../../src/modules/jobs/repositories/job.repository.interface.js';
 import { DataNormalizationService } from '../../src/modules/jobs/normalization/dataNormalization.service.js';
+import { parseNormalizeArgs, runNormalizeCli } from '../../src/scripts/normalizeAllData.js';
 
 function createSeededFixtureRepo() {
   const now = new Date('2026-12-20T10:00:00.000Z');
@@ -374,5 +375,51 @@ describe('TASK-75.3: Full Data Normalization Integration Flow', () => {
     expect(secondReport.steps.sweep.changed).toBe(0);
     expect(secondReport.steps.retag.changed).toBe(0);
     expect(commitReport.humanSummary.length).toBeGreaterThan(0);
+  });
+
+  it('exercises CLI flag parsing and runNormalizeCli dry-run -> commit wrapper', async () => {
+    const parsedDry = parseNormalizeArgs(['--limit', '25', '--batch-size=50']);
+    expect(parsedDry.dryRun).toBe(true);
+    expect(parsedDry.commit).toBe(false);
+    expect(parsedDry.limit).toBe(25);
+    expect(parsedDry.batchSize).toBe(50);
+    expect(parsedDry.deleteNonTech).toBe(false);
+
+    const { repo } = createSeededFixtureRepo();
+    const dir = mkdtempSync(path.join(tmpdir(), 'norm-cli-'));
+    tempDirs.push(dir);
+    const reportPath = path.join(dir, 'cli-report.json');
+    const logs: string[] = [];
+
+    const verifier = {
+      verifyJobLinkLiveness: vi.fn(),
+      verifyBatchLinks: vi.fn(async (batch: JobEntity[]) =>
+        batch.map((job) => ({
+          jobId: job.id,
+          url: job.url,
+          linkStatus: 'LIVE' as const,
+          statusCode: 200,
+          checkedAt: new Date(),
+          backoffRecommended: false,
+        })),
+      ),
+    };
+    const checkPrereq = vi.fn(async (issueNumber: number) => ({ issueNumber, ok: true }));
+
+    const dry = await runNormalizeCli(
+      ['--dry-run', '--report', reportPath],
+      { jobRepository: repo, linkVerifier: verifier, verifyPrerequisite: checkPrereq },
+      { log: (line) => logs.push(line) },
+    );
+    expect(dry.mode).toBe('dry-run');
+    expect(dry.dryRunToken).toBeTruthy();
+
+    const committed = await runNormalizeCli(
+      ['--commit', '--token', dry.dryRunToken!, '--report', reportPath],
+      { jobRepository: repo, linkVerifier: verifier, verifyPrerequisite: checkPrereq },
+      { log: (line) => logs.push(line) },
+    );
+    expect(committed.mode).toBe('commit');
+    expect(logs.length).toBeGreaterThanOrEqual(2);
   });
 });
