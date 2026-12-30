@@ -4,6 +4,8 @@ import type {
   Job as PrismaJobRecord,
   JobStatus,
   JobAnalysisStatus,
+  ExperienceLevel,
+  WorkType,
 } from '@prisma/client';
 import ms from 'ms';
 import { prisma as defaultPrisma } from '../../../shared/database/prisma.service.js';
@@ -971,6 +973,127 @@ export class PrismaJobRepository implements IJobRepository {
       }
 
       return { updated, expired };
+    });
+  }
+
+  public async findJobsPage(options: {
+    cursorId?: string;
+    limit: number;
+    status?: JobStatus;
+  }): Promise<JobEntity[]> {
+    const take = Math.max(1, Math.floor(options.limit));
+    const rows = await this.db.job.findMany({
+      where: {
+        ...(options.status ? { status: options.status } : {}),
+        ...(options.cursorId ? { id: { gt: options.cursorId } } : {}),
+      },
+      orderBy: { id: 'asc' },
+      take,
+    });
+
+    return rows.map((row) => this.mapToEntity(row));
+  }
+
+  public async updateJobFingerprints(
+    updates: readonly { id: string; deduplicationKey: string; semanticKey: string }[],
+  ): Promise<number> {
+    if (updates.length === 0) {
+      return 0;
+    }
+
+    return this.db.$transaction(async (tx) => {
+      let updated = 0;
+      for (const item of updates) {
+        const res = await tx.job.updateMany({
+          where: { id: item.id },
+          data: {
+            deduplicationKey: item.deduplicationKey,
+            semanticKey: item.semanticKey,
+          },
+        });
+        updated += res.count;
+      }
+      return updated;
+    });
+  }
+
+  public async markJobsClosedWithReason(
+    updates: readonly { id: string; reason: string; archivedDeduplicationKey?: string }[],
+  ): Promise<number> {
+    if (updates.length === 0) {
+      return 0;
+    }
+
+    return this.db.$transaction(async (tx) => {
+      let closed = 0;
+      for (const item of updates) {
+        const res = await tx.job.updateMany({
+          where: { id: item.id, status: { not: 'CLOSED' } },
+          data: {
+            status: 'CLOSED',
+            lastAnalysisError: item.reason,
+            ...(item.archivedDeduplicationKey
+              ? { deduplicationKey: item.archivedDeduplicationKey }
+              : {}),
+          },
+        });
+        closed += res.count;
+      }
+      return closed;
+    });
+  }
+
+  public async flagNonTechJobs(
+    flags: readonly { id: string; reasonCode: string }[],
+  ): Promise<number> {
+    if (flags.length === 0) {
+      return 0;
+    }
+
+    return this.db.$transaction(async (tx) => {
+      let flagged = 0;
+      for (const item of flags) {
+        const res = await tx.job.updateMany({
+          where: { id: item.id, status: 'ACTIVE' },
+          data: { lastAnalysisError: item.reasonCode },
+        });
+        flagged += res.count;
+      }
+      return flagged;
+    });
+  }
+
+  public async deleteJobsByIds(ids: readonly string[]): Promise<number> {
+    if (ids.length === 0) {
+      return 0;
+    }
+
+    const res = await this.db.job.deleteMany({
+      where: { id: { in: [...ids] } },
+    });
+    return res.count;
+  }
+
+  public async updateJobTagging(
+    updates: readonly { id: string; experienceLevel: ExperienceLevel; workType: WorkType }[],
+  ): Promise<number> {
+    if (updates.length === 0) {
+      return 0;
+    }
+
+    return this.db.$transaction(async (tx) => {
+      let updated = 0;
+      for (const item of updates) {
+        const res = await tx.job.updateMany({
+          where: { id: item.id },
+          data: {
+            experienceLevel: item.experienceLevel,
+            workType: item.workType,
+          },
+        });
+        updated += res.count;
+      }
+      return updated;
     });
   }
 
