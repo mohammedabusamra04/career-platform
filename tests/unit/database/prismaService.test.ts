@@ -45,15 +45,16 @@ describe('TASK-20.2: PrismaService & Connection Pooling', () => {
     it('should safely execute 50 parallel operations without unhandled connection leaks', async () => {
       const service = PrismaService.getInstance();
 
-      // Mock $queryRawUnsafe to simulate rapid concurrent database reads
-      const mockQueryRaw = vi.spyOn(service, '$queryRawUnsafe').mockImplementation(async () => {
+      // Mock $queryRaw to simulate rapid concurrent database reads
+      const mockQueryRaw = vi.spyOn(service, '$queryRaw').mockImplementation((async () => {
         await new Promise((resolve) => setTimeout(resolve, 10));
         return [{ count: 1 }];
-      });
+      }) as typeof service.$queryRaw);
 
       const CONCURRENCY_LIMIT = 50;
-      const tasks = Array.from({ length: CONCURRENCY_LIMIT }, (_, index) =>
-        service.$queryRawUnsafe(`SELECT ${index}`),
+      const tasks = Array.from(
+        { length: CONCURRENCY_LIMIT },
+        (_, index) => service.$queryRaw`SELECT ${index}`,
       );
 
       const results = await Promise.all(tasks);
@@ -66,7 +67,7 @@ describe('TASK-20.2: PrismaService & Connection Pooling', () => {
 
     it('should report healthy ping when database is responding', async () => {
       const service = PrismaService.getInstance();
-      const mockQueryRaw = vi.spyOn(service, '$queryRawUnsafe').mockResolvedValue([{ 1: 1 }]);
+      const mockQueryRaw = vi.spyOn(service, '$queryRaw').mockResolvedValue([{ 1: 1 }] as never);
 
       const isHealthy = await service.ping();
       expect(isHealthy).toBe(true);
@@ -77,7 +78,7 @@ describe('TASK-20.2: PrismaService & Connection Pooling', () => {
     it('should report false ping when database query fails', async () => {
       const service = PrismaService.getInstance();
       const mockQueryRaw = vi
-        .spyOn(service, '$queryRawUnsafe')
+        .spyOn(service, '$queryRaw')
         .mockRejectedValue(new Error('Connection refused'));
 
       const isHealthy = await service.ping();

@@ -4,7 +4,6 @@ import { Bot, session } from 'grammy';
 import ms from 'ms';
 import type { BotContext } from '../bot/context.js';
 import type { PreferenceSession } from '../bot/session.js';
-import { createTelegramWebhookRouter } from '../bot/webhookRouter.js';
 import {
   deduplicateMiddleware,
   clearDeduplicationCache,
@@ -157,7 +156,14 @@ export async function runWebhookLoadTest(
     });
     next();
   });
-  app.use('/telegram', createTelegramWebhookRouter(bot));
+  app.post('/telegram/webhook', async (req, res) => {
+    try {
+      await bot.handleUpdate(req.body);
+      res.status(200).json({ ok: true });
+    } catch {
+      res.status(500).json({ ok: false });
+    }
+  });
 
   const server = app.listen(0);
   const address = server.address();
