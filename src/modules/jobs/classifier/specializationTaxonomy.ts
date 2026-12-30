@@ -217,7 +217,7 @@ export const SPECIALIZATION_TAXONOMY_RULES: SpecializationTaxonomyRule[] = [
       'collaborate with qa',
     ],
     titleRegex:
-      /\b(?:qa|quality assurance|tester|software test|test automation|sdet|qc engineer)\b/i,
+      /\b(?:sdet|qa automation|qa engineer|software test(?:ing|er)?|test automation|selenium|cypress|playwright|appium|testrail|mobile qa|qc test engineer)\b/i,
     skillsRegex: /\b(?:selenium|cypress|playwright|jest|vitest|testng|cucumber|appium)\b/i,
     weight: 8,
   },

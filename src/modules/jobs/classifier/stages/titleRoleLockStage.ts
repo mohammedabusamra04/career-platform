@@ -6,6 +6,11 @@ import type {
   TitleClassificationResult,
 } from '../classificationTypes.js';
 import { TAXONOMY_TOKEN_MAP } from '../specializationTaxonomy.js';
+import {
+  CONDITIONAL_QA_TOKENS,
+  QA_SOFTWARE_SIGNAL_REGEX,
+  hasSoftwareQaSignal,
+} from '../classificationTaxonomy.config.js';
 
 export const SHARED_ROLE_PATTERNS = [
   /\b(?:platform|infrastructure|infra|cloud)\s+(?:engineer|developer|architect|lead|specialist)\b/i,
@@ -31,7 +36,7 @@ export const DOMAIN_QUALIFIERS: Array<{ spec: Specialization; regex: RegExp }> =
   },
   {
     spec: Specialization.QA,
-    regex: /\b(?:qa|quality assurance|testing|test|sdet|جودة|اختبار)\b/i,
+    regex: QA_SOFTWARE_SIGNAL_REGEX,
   },
   {
     spec: Specialization.FRONTEND,
@@ -150,60 +155,45 @@ export class TitleRoleLockStage implements IClassificationStage {
     const scores = new Map<Specialization, number>();
     const directRoleMatched = new Map<Specialization, boolean>();
     const matchedTokens: string[] = [];
+    const qaSoftwareAllowed = hasSoftwareQaSignal(title);
+
+    const resolveAllowedEntry = (token: string) => {
+      const entry = TAXONOMY_TOKEN_MAP.get(token);
+      if (!entry) {
+        return undefined;
+      }
+      if (
+        entry.spec === Specialization.QA &&
+        CONDITIONAL_QA_TOKENS.has(token) &&
+        !qaSoftwareAllowed
+      ) {
+        return undefined;
+      }
+      return entry;
+    };
 
     let i = 0;
     let isFirstMatch = true;
     while (i < words.length) {
-      // 3-gram
-      if (i + 2 < words.length) {
-        const triGram = `${words[i]} ${words[i + 1]} ${words[i + 2]}`;
-        const entry = TAXONOMY_TOKEN_MAP.get(triGram);
-        if (entry) {
-          const positionBoost = isFirstMatch ? 60 : 0;
-          scores.set(entry.spec, (scores.get(entry.spec) || 0) + entry.weight + positionBoost);
-          if (entry.isDirectRole) {
-            directRoleMatched.set(entry.spec, true);
-          }
-          matchedTokens.push(triGram);
-          isFirstMatch = false;
-          i += 3;
-          continue;
-        }
-      }
+      let matchedSpan = 0;
+      for (const span of [3, 2, 1] as const) {
+        if (i + span > words.length) continue;
+        const gram = words.slice(i, i + span).join(' ');
+        const entry = resolveAllowedEntry(gram);
+        if (!entry) continue;
 
-      // 2-gram
-      if (i + 1 < words.length) {
-        const biGram = `${words[i]} ${words[i + 1]}`;
-        const entry = TAXONOMY_TOKEN_MAP.get(biGram);
-        if (entry) {
-          const positionBoost = isFirstMatch ? 60 : 0;
-          scores.set(entry.spec, (scores.get(entry.spec) || 0) + entry.weight + positionBoost);
-          if (entry.isDirectRole) {
-            directRoleMatched.set(entry.spec, true);
-          }
-          matchedTokens.push(biGram);
-          isFirstMatch = false;
-          i += 2;
-          continue;
-        }
-      }
-
-      // 1-gram
-      const uniGram = words[i];
-      const entry = TAXONOMY_TOKEN_MAP.get(uniGram);
-      if (entry) {
         const positionBoost = isFirstMatch ? 60 : 0;
         scores.set(entry.spec, (scores.get(entry.spec) || 0) + entry.weight + positionBoost);
         if (entry.isDirectRole) {
           directRoleMatched.set(entry.spec, true);
         }
-        matchedTokens.push(uniGram);
+        matchedTokens.push(gram);
         isFirstMatch = false;
-        i += 1;
-        continue;
+        matchedSpan = span;
+        break;
       }
 
-      i += 1;
+      i += matchedSpan || 1;
     }
 
     if (scores.size === 0) {

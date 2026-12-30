@@ -1,5 +1,9 @@
 import type { ExclusionRule } from './classificationTypes.js';
-import { LOOKALIKE_EXCLUSION_RULES } from './classificationTaxonomy.config.js';
+import {
+  LOOKALIKE_EXCLUSION_RULES,
+  NON_SOFTWARE_DOMAIN_EXCLUSION_RULES,
+  isEmployerOnlyOrFragmentTitle,
+} from './classificationTaxonomy.config.js';
 
 export type { ExclusionRule };
 
@@ -108,6 +112,7 @@ export class NegativeExclusionMatcher {
   private static readonly EXCLUSION_PATTERNS: readonly ExclusionRule[] = [
     ...UNAMBIGUOUS_NON_TECH_RULES,
     ...LOOKALIKE_EXCLUSION_RULES,
+    ...NON_SOFTWARE_DOMAIN_EXCLUSION_RULES,
     ...CONTEXTUAL_EXCLUSION_RULES,
   ];
 
@@ -134,12 +139,20 @@ export class NegativeExclusionMatcher {
   }
 
   /**
-   * Evaluates a job title against explicit negative exclusion patterns.
-   * If matched, flags the posting as non-technical for rejection.
+   * Evaluates a job title (and optional company context) against negative exclusion rules
+   * and employer-only / fragment guards.
    */
-  public evaluate(title: string): ExclusionResult {
+  public evaluate(title: string, company?: string): ExclusionResult {
     if (!title || !title.trim()) {
       return { isExcluded: false };
+    }
+
+    if (isEmployerOnlyOrFragmentTitle(title, company)) {
+      return {
+        isExcluded: true,
+        reason: 'Excluded employer-only or fragment title',
+        matchedPattern: 'employer_only_fragment',
+      };
     }
 
     const clean = title.trim();
