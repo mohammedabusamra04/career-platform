@@ -21,7 +21,9 @@ export class DeduplicationService {
       const semanticKey = this.fingerprintService.generateSemanticFingerprint(job);
 
       const existingByPrimary = uniqueJobsByFingerprint.get(fingerprint);
-      const existingPrimaryForSemantic = seenSemanticKeys.get(semanticKey);
+      const existingPrimaryForSemantic = semanticKey
+        ? seenSemanticKeys.get(semanticKey)
+        : undefined;
       const existingBySemantic = existingPrimaryForSemantic
         ? uniqueJobsByFingerprint.get(existingPrimaryForSemantic)
         : undefined;
@@ -39,7 +41,9 @@ export class DeduplicationService {
       }
 
       uniqueJobsByFingerprint.set(fingerprint, job);
-      seenSemanticKeys.set(semanticKey, fingerprint);
+      if (semanticKey) {
+        seenSemanticKeys.set(semanticKey, fingerprint);
+      }
     }
 
     return {

@@ -1,4 +1,5 @@
 import type { Job } from '../jobs/job.types.js';
+import { isPlaceholderCompany } from '../jobs/sanitization/companySanitizer.js';
 import logger from '../../shared/utils/logger.js';
 
 export enum LinkTier {
@@ -413,9 +414,20 @@ export class ListingMergerService {
         ? new Date(Math.max(existingJob.scrapedAt.getTime(), incomingJob.scrapedAt.getTime()))
         : existingJob.scrapedAt || incomingJob.scrapedAt || new Date();
 
+    const existingHasPlaceholderCompany = isPlaceholderCompany(existingJob.company);
+    const incomingHasPlaceholderCompany = isPlaceholderCompany(incomingJob.company);
+    const mergedCompany =
+      existingHasPlaceholderCompany && !incomingHasPlaceholderCompany
+        ? incomingJob.company
+        : !existingHasPlaceholderCompany && incomingHasPlaceholderCompany
+          ? existingJob.company
+          : incomingTier > existingTier
+            ? incomingJob.company
+            : existingJob.company;
+
     return {
       title: incomingTier > existingTier ? incomingJob.title : existingJob.title,
-      company: incomingTier > existingTier ? incomingJob.company : existingJob.company,
+      company: mergedCompany,
       source: primarySource,
       url: preferredUrl,
       applicationUrl: preferredApplicationUrl,
