@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { FingerprintService } from '../../src/modules/deduplication/fingerprint.service.js';
+import { DeduplicationService } from '../../src/modules/deduplication/deduplication.service.js';
+import { ListingMergerService } from '../../src/modules/deduplication/listingMerger.service.js';
+import { normalizeJob } from '../../src/modules/jobs/job.normalizer.js';
 import { JobSourceType, type Job } from '../../src/modules/jobs/job.types.js';
+import { runMergePlaceholderDuplicates } from '../../src/scripts/mergePlaceholderDuplicates.js';
 
 describe('TASK-28: Two-Tier Deduplication & Rich Data Merger', () => {
   const service = new FingerprintService();
@@ -301,6 +305,263 @@ describe('TASK-28: Two-Tier Deduplication & Rich Data Merger', () => {
           service.generateSemanticFingerprint(backend),
         );
       });
+    });
+  });
+
+  describe('TASK-74.1: Placeholder Company Deduplication & Identity Anchor', () => {
+    it('generates SHA256(canonicalTitle | canonicalUrl) and identical Level 1 keys across three placeholder labels for the same URL', () => {
+      const url = 'https://boards.greenhouse.io/acme/jobs/777?utm_source=feed';
+      const jobGoto: Job = {
+        ...baseJob,
+        title: 'Platform Infrastructure Engineer',
+        company: 'goto',
+        applicationUrl: url,
+        url,
+      };
+      const jobCompany: Job = { ...jobGoto, company: 'Company' };
+      const jobDirect: Job = { ...jobGoto, company: 'Direct Employer' };
+      const jobDjinni: Job = { ...jobGoto, company: 'Djinni Employer' };
+
+      const fpGoto = service.generate(jobGoto);
+      const fpCompany = service.generate(jobCompany);
+      const fpDirect = service.generate(jobDirect);
+      const fpDjinni = service.generate(jobDjinni);
+
+      const expectedWithoutCompany = createHash('sha256')
+        .update('platform infrastructure engineer|https://boards.greenhouse.io/acme/jobs/777')
+        .digest('hex');
+
+      expect(fpGoto).toBe(expectedWithoutCompany);
+      expect(fpCompany).toBe(fpGoto);
+      expect(fpDirect).toBe(fpGoto);
+      expect(fpDjinni).toBe(fpGoto);
+    });
+
+    it('normalizes Headway title-suffix drift across real and placeholder company labels to one Level 1 key', () => {
+      const title = 'Senior Product Designer, Patient Growth @ Headway';
+      const url = 'https://jobs.ashbyhq.com/headway/abc-123';
+      const runs = ['Headway', 'Direct Employer', 'goto'].map((company) =>
+        normalizeJob({
+          title,
+          company,
+          url,
+          applicationUrl: url,
+        }),
+      );
+
+      expect(runs.map((r) => r.company)).toEqual(['Headway', 'Headway', 'Headway']);
+      const keys = runs.map((r) => service.generate(r));
+      expect(keys[0]).toBe(keys[1]);
+      expect(keys[1]).toBe(keys[2]);
+    });
+
+    it('produces different Level 1 and Level 2 keys for two real employers with the same generic title', () => {
+      const stripe: Job = {
+        ...baseJob,
+        title: 'Software Engineer',
+        company: 'Stripe',
+        applicationUrl: 'https://stripe.com/jobs/se',
+        url: 'https://stripe.com/jobs/se',
+      };
+      const vercel: Job = {
+        ...baseJob,
+        title: 'Software Engineer',
+        company: 'Vercel',
+        applicationUrl: 'https://vercel.com/jobs/se',
+        url: 'https://vercel.com/jobs/se',
+      };
+
+      expect(service.generate(stripe)).not.toBe(service.generate(vercel));
+      expect(service.generateSemanticFingerprint(stripe)).not.toBe('');
+      expect(service.generateSemanticFingerprint(vercel)).not.toBe('');
+      expect(service.generateSemanticFingerprint(stripe)).not.toBe(
+        service.generateSemanticFingerprint(vercel),
+      );
+    });
+
+    it('never produces a Level 2 semantic key for placeholder companies and falls back to Level 1 in DeduplicationService', async () => {
+      for (const placeholder of [
+        'goto',
+        'Company',
+        'Direct Employer',
+        'Djinni Employer',
+        'Unknown',
+        'N/A',
+      ]) {
+        expect(
+          service.generateSemanticFingerprint({
+            ...baseJob,
+            title: 'Software Engineer',
+            company: placeholder,
+          }),
+        ).toBe('');
+      }
+
+      const dedup = new DeduplicationService(service);
+      const genericDifferentJobs: Job[] = [
+        {
+          ...baseJob,
+          title: 'Software Engineer',
+          company: 'goto',
+          applicationUrl: 'https://company-a.example.com/jobs/1',
+          url: 'https://company-a.example.com/jobs/1',
+        },
+        {
+          ...baseJob,
+          title: 'Software Engineer',
+          company: 'Direct Employer',
+          applicationUrl: 'https://company-b.example.com/jobs/2',
+          url: 'https://company-b.example.com/jobs/2',
+        },
+      ];
+
+      const distinctResult = await dedup.deduplicate(genericDifferentJobs);
+      expect(distinctResult.uniqueJobs).toHaveLength(2);
+      expect(distinctResult.duplicateJobs).toHaveLength(0);
+
+      const sameUrlDriftJobs: Job[] = [
+        {
+          ...baseJob,
+          title: 'Software Engineer',
+          company: 'goto',
+          applicationUrl: 'https://company-a.example.com/jobs/1',
+          url: 'https://company-a.example.com/jobs/1',
+        },
+        {
+          ...baseJob,
+          title: 'Software Engineer',
+          company: 'Company',
+          applicationUrl: 'https://company-a.example.com/jobs/1',
+          url: 'https://company-a.example.com/jobs/1',
+        },
+        {
+          ...baseJob,
+          title: 'Software Engineer',
+          company: 'Direct Employer',
+          applicationUrl: 'https://company-a.example.com/jobs/1',
+          url: 'https://company-a.example.com/jobs/1',
+        },
+      ];
+
+      const collapsedResult = await dedup.deduplicate(sameUrlDriftJobs);
+      expect(collapsedResult.uniqueJobs).toHaveLength(1);
+      expect(collapsedResult.duplicateJobs).toHaveLength(2);
+    });
+
+    it('preserves real employer and does not bump publishedAt when merging re-scraped placeholder listings', () => {
+      const merger = new ListingMergerService();
+      const firstPublished = new Date('2026-12-01T10:00:00Z');
+      const rescrapePublished = new Date('2026-12-20T10:00:00Z');
+
+      const existingPlaceholder: Job = {
+        ...baseJob,
+        source: JobSourceType.GOOGLE_ALERTS,
+        company: 'Direct Employer',
+        publishedAt: firstPublished,
+        publicationDate: firstPublished,
+      };
+      const incomingReal: Job = {
+        ...baseJob,
+        source: JobSourceType.GREENHOUSE,
+        company: 'Headway',
+        publishedAt: rescrapePublished,
+        publicationDate: rescrapePublished,
+      };
+
+      const mergedUpgraded = merger.mergeJobs(existingPlaceholder, incomingReal);
+      expect(mergedUpgraded.company).toBe('Headway');
+      expect(mergedUpgraded.publishedAt?.getTime()).toBe(firstPublished.getTime());
+
+      const existingReal: Job = {
+        ...baseJob,
+        source: JobSourceType.WE_WORK_REMOTELY,
+        company: 'Headway',
+        publishedAt: firstPublished,
+        publicationDate: firstPublished,
+      };
+      const incomingHigherTierPlaceholder: Job = {
+        ...baseJob,
+        source: JobSourceType.GREENHOUSE,
+        company: 'goto',
+        publishedAt: rescrapePublished,
+        publicationDate: rescrapePublished,
+      };
+
+      const mergedProtected = merger.mergeJobs(existingReal, incomingHigherTierPlaceholder);
+      expect(mergedProtected.company).toBe('Headway');
+      expect(mergedProtected.publishedAt?.getTime()).toBe(firstPublished.getTime());
+    });
+
+    it('runMergePlaceholderDuplicates groups by canonical title + clean URL, defaults to --dry-run, and commits via repository methods', async () => {
+      const rows = [
+        {
+          id: 'job-goto-1',
+          deduplicationKey: 'k1',
+          semanticKey: '',
+          title: 'Senior Product Designer, Patient Growth @ Headway',
+          company: 'goto',
+          url: 'https://boards.greenhouse.io/headway/jobs/1?utm_source=x',
+          publishedAt: new Date('2026-12-01T00:00:00Z'),
+          createdAt: new Date('2026-12-01T00:00:00Z'),
+        },
+        {
+          id: 'job-headway',
+          deduplicationKey: 'k2',
+          semanticKey: 's2',
+          title: 'Senior Product Designer, Patient Growth @ Headway',
+          company: 'Headway',
+          url: 'https://boards.greenhouse.io/headway/jobs/1',
+          publishedAt: new Date('2026-12-03T00:00:00Z'),
+          createdAt: new Date('2026-12-03T00:00:00Z'),
+        },
+        {
+          id: 'job-direct',
+          deduplicationKey: 'k3',
+          semanticKey: '',
+          title: 'Senior Product Designer, Patient Growth @ Headway',
+          company: 'Direct Employer',
+          url: 'https://boards.greenhouse.io/headway/jobs/1',
+          publishedAt: new Date('2026-12-04T00:00:00Z'),
+          createdAt: new Date('2026-12-04T00:00:00Z'),
+        },
+        {
+          id: 'job-generic-other',
+          deduplicationKey: 'k4',
+          semanticKey: '',
+          title: 'Software Engineer',
+          company: 'Direct Employer',
+          url: 'https://other.example.com/jobs/99',
+          publishedAt: new Date('2026-12-05T00:00:00Z'),
+          createdAt: new Date('2026-12-05T00:00:00Z'),
+        },
+      ];
+
+      const mockRepo = {
+        findActiveJobs: vi.fn().mockResolvedValue(rows),
+        reassignSentJobs: vi.fn().mockResolvedValue(2),
+        markJobAsClosed: vi.fn().mockResolvedValue(rows[0]),
+      };
+
+      const dryRunSummary = await runMergePlaceholderDuplicates(mockRepo as any, { commit: false });
+      expect(dryRunSummary.dryRun).toBe(true);
+      expect(dryRunSummary.duplicateGroups).toBe(1);
+      expect(dryRunSummary.losersToClose).toBe(2);
+      expect(dryRunSummary.groups[0]?.winnerId).toBe('job-headway');
+      expect(dryRunSummary.groups[0]?.winnerCompany).toBe('Headway');
+      expect(dryRunSummary.groups[0]?.loserIds).toEqual(['job-goto-1', 'job-direct']);
+      expect(mockRepo.reassignSentJobs).not.toHaveBeenCalled();
+      expect(mockRepo.markJobAsClosed).not.toHaveBeenCalled();
+
+      const commitSummary = await runMergePlaceholderDuplicates(mockRepo as any, { commit: true });
+      expect(commitSummary.dryRun).toBe(false);
+      expect(commitSummary.movedSentJobs).toBe(2);
+      expect(commitSummary.closedJobs).toBe(2);
+      expect(mockRepo.reassignSentJobs).toHaveBeenCalledWith(
+        ['job-goto-1', 'job-direct'],
+        'job-headway',
+      );
+      expect(mockRepo.markJobAsClosed).toHaveBeenCalledWith('job-goto-1', 'duplicate');
+      expect(mockRepo.markJobAsClosed).toHaveBeenCalledWith('job-direct', 'duplicate');
     });
   });
 });
