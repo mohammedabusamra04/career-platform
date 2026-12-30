@@ -283,6 +283,18 @@ describe('TASK-70.2: Public Web API (/api/public/jobs, /api/public/stats, /go/:j
 
     const missingRes = await fetch(`${baseUrl}/go/unknown-id-999`, { redirect: 'manual' });
     expect(missingRes.status).toBe(404);
+
+    mockRepo.findById.mockResolvedValueOnce(
+      makeJob({
+        id: 'job-expired-go',
+        status: 'EXPIRED' as any,
+        applicationUrl: 'https://dead.example.com/job/expired',
+      }),
+    );
+    const expiredRes = await fetch(`${baseUrl}/go/job-expired-go`, { redirect: 'manual' });
+    expect(expiredRes.status).toBe(410);
+    const expiredBody = await expiredRes.text();
+    expect(expiredBody.toLowerCase()).toContain('no longer available');
   });
 
   it('POST /api/public/jobs/:jobId/report deduplicates per IP+jobId, alerts ADMIN_CHAT_ID, and expires dead links after threshold', async () => {
