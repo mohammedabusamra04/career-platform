@@ -85,6 +85,7 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
         const params = new URLSearchParams({
           window: filters.window,
           experience: filters.exp,
+          sort: filters.sort,
           page: String(filters.page),
           pageSize: '12',
         });
@@ -135,6 +136,13 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
 
   return (
     <main className="container">
+      <style>{`@media (max-width: 640px) {
+        .hero-banner { max-height: 220px; padding: 12px 14px; margin-bottom: 12px; overflow: hidden; }
+        .hero-top { gap: 8px; }
+        .hero-title { font-size: 1.35rem; line-height: 1.25; margin-bottom: 4px; }
+        .hero-subtitle { font-size: 0.84rem; line-height: 1.4; }
+        .evening-pill { padding: 6px 10px; font-size: 0.78rem; }
+      }`}</style>
       <section className="hero-banner">
         <div className="hero-top">
           <div className="hero-copy">

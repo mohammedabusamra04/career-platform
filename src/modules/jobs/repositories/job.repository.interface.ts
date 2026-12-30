@@ -135,14 +135,22 @@ export interface AnalysisQueueMetrics {
   failed: number;
 }
 
+export interface PublicJobsCursor {
+  publishedAt: Date;
+  id: string;
+}
+
 export interface PublicJobsRepoQuery {
   since: Date;
   specializations?: Specialization[];
   workType?: WorkType;
   limit?: number;
+  pageSize?: number;
+  cursor?: PublicJobsCursor;
 }
 
 export interface PublicStatsCandidateRow {
+  id?: string;
   workType: WorkType;
   remoteScope: RemoteScope;
   primarySpecialization: Specialization;
@@ -150,6 +158,8 @@ export interface PublicStatsCandidateRow {
   skills: string[];
   publishedAt: Date;
   scrapedAt: Date;
+  status?: JobStatus;
+  analysisStatus?: JobAnalysisStatus;
 }
 
 export interface IJobRepository {
@@ -183,6 +193,7 @@ export interface IJobRepository {
     options?: { includeFrameworkFields?: boolean },
   ): Promise<JobEntity[]>;
   findPublicJobsCandidates?(query: PublicJobsRepoQuery): Promise<JobEntity[]>;
+  findPublicJobsCandidatesPage?(query: PublicJobsRepoQuery): Promise<JobEntity[]>;
   findPublicStatsCandidates?(since: Date): Promise<PublicStatsCandidateRow[]>;
   existsAny?(): Promise<boolean>;
   expireStaleJobs(retentionDays?: number, now?: Date): Promise<number>;

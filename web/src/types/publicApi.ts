@@ -19,13 +19,16 @@ export interface PublicJobItem {
   applyPath: string;
 }
 
+export type PublicTimeWindow = '24h' | '3d' | '7d' | '30d';
+export type PublicSortMode = 'latest' | 'best_match';
+
 export interface PublicJobsData {
   jobs: PublicJobItem[];
   total: number;
   page: number;
   pageSize: number;
   totalPages: number;
-  window: '24h' | '3d' | '7d';
+  window: PublicTimeWindow;
   canonicalQuery: string;
 }
 

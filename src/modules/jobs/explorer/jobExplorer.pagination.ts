@@ -35,6 +35,41 @@ export interface PaginatedExplorerJobs {
 }
 
 /**
+ * Deterministic comparator matching explorer LATEST and BEST_MATCH ordering.
+ */
+export function compareExplorerJobs(
+  a: ExplorerJobItem,
+  b: ExplorerJobItem,
+  sort: JobSortOrder,
+): number {
+  if (sort === 'LATEST') {
+    const timeA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
+    const timeB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
+    if (timeB !== timeA) return timeB - timeA;
+    return b.id.localeCompare(a.id);
+  }
+
+  const scoreDiff = (b.score ?? 0) - (a.score ?? 0);
+  if (scoreDiff !== 0) return scoreDiff;
+  const fwDiff = (b.frameworkScore ?? 0) - (a.frameworkScore ?? 0);
+  if (fwDiff !== 0) return fwDiff;
+  const timeA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
+  const timeB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
+  if (timeB !== timeA) return timeB - timeA;
+  return a.id.localeCompare(b.id);
+}
+
+/**
+ * Returns a sorted copy of explorer candidate items for the given sort order.
+ */
+export function sortExplorerJobs<T extends ExplorerJobItem>(
+  candidates: readonly T[],
+  sort: JobSortOrder,
+): T[] {
+  return [...candidates].sort((a, b) => compareExplorerJobs(a, b, sort));
+}
+
+/**
  * Sorts candidate explorer items deterministically and extracts a keyset-paginated slice.
  */
 export function sortAndPaginateExplorerJobs(
@@ -47,27 +82,7 @@ export function sortAndPaginateExplorerJobs(
   },
 ): PaginatedExplorerJobs {
   const { page, pageSize, sort, cursor } = params;
-  const sorted = [...candidates];
-
-  if (sort === 'LATEST') {
-    sorted.sort((a, b) => {
-      const timeA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
-      const timeB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
-      if (timeB !== timeA) return timeB - timeA;
-      return b.id.localeCompare(a.id);
-    });
-  } else {
-    sorted.sort((a, b) => {
-      const scoreDiff = (b.score ?? 0) - (a.score ?? 0);
-      if (scoreDiff !== 0) return scoreDiff;
-      const fwDiff = (b.frameworkScore ?? 0) - (a.frameworkScore ?? 0);
-      if (fwDiff !== 0) return fwDiff;
-      const timeA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
-      const timeB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
-      if (timeB !== timeA) return timeB - timeA;
-      return a.id.localeCompare(b.id);
-    });
-  }
+  const sorted = sortExplorerJobs(candidates, sort);
 
   const totalMatches = sorted.length;
   const totalPages = Math.max(1, Math.ceil(totalMatches / pageSize));

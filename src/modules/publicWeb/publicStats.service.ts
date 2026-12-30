@@ -1,8 +1,7 @@
-import ms from 'ms';
 import type { ICache } from '../../cache/cache.interface.js';
 import { cacheKeys } from '../../cache/cache.keys.js';
 import { CACHE_TTL } from '../../cache/cache.ttl.js';
-import { RemoteScope, WorkType } from '../../shared/types/domain.types.js';
+import { JobAnalysisStatus, RemoteScope, WorkType } from '../../shared/types/domain.types.js';
 import logger from '../../shared/utils/logger.js';
 import type {
   IJobRepository,
@@ -10,7 +9,13 @@ import type {
 } from '../jobs/repositories/job.repository.interface.js';
 import { evaluateFrameworkMatch } from '../matching/frameworkFilter.evaluator.js';
 import { ALL_FRAMEWORK_OPTIONS } from '../preferences/framework.taxonomy.js';
-import type { PublicStatsResponse, TrendingStackStat } from './publicWeb.types.js';
+import {
+  isPublicJobEligible,
+  resolveEffectivePublicDate,
+  resolvePublicWindowCutoff,
+  type PublicStatsResponse,
+  type TrendingStackStat,
+} from './publicWeb.types.js';
 
 const DEFAULT_FALLBACK_STACK_IDS = [
   'NODEJS_TS',
@@ -51,22 +56,32 @@ export class PublicStatsService {
     }
 
     const nowMs = Date.now();
-    const since24hMs = nowMs - ms('24h');
-    const since7d = new Date(nowMs - ms('7d'));
+    const since24hMs = resolvePublicWindowCutoff('24h', nowMs).getTime();
+    const since7d = resolvePublicWindowCutoff('7d', nowMs);
 
-    const rows: PublicStatsCandidateRow[] = this.jobRepository.findPublicStatsCandidates
+    const rawRows: PublicStatsCandidateRow[] = this.jobRepository.findPublicStatsCandidates
       ? await this.jobRepository.findPublicStatsCandidates(since7d)
-      : (await this.jobRepository.findActiveJobs({ publishedSince: since7d, limit: 2500 })).map(
-          (j) => ({
-            workType: j.workType,
-            remoteScope: j.remoteScope,
-            primarySpecialization: j.primarySpecialization,
-            title: j.title,
-            skills: j.skills,
-            publishedAt: j.publishedAt,
-            scrapedAt: j.scrapedAt,
-          }),
-        );
+      : (
+          await this.jobRepository.findActiveJobs({
+            publishedSince: since7d,
+            analysisStatus: JobAnalysisStatus.READY,
+            limit: 10_000,
+          })
+        ).map((j) => ({
+          id: j.id,
+          workType: j.workType,
+          remoteScope: j.remoteScope,
+          primarySpecialization: j.primarySpecialization,
+          title: j.title,
+          skills: j.skills,
+          publishedAt: j.publishedAt,
+          scrapedAt: j.scrapedAt,
+          status: j.status,
+          analysisStatus: j.analysisStatus,
+        }));
+
+    // Enforce the exact same ACTIVE + READY + effective-date window rule as PublicJobsService
+    const rows = rawRows.filter((row) => isPublicJobEligible(row, since7d));
 
     let added24h = 0;
     let remote = 0;
@@ -75,7 +90,7 @@ export class PublicStatsService {
     const stackCounts = new Map<string, number>();
 
     for (const row of rows) {
-      const ts = this.resolveEffectiveDate(row.publishedAt, row.scrapedAt).getTime();
+      const ts = resolveEffectivePublicDate(row.publishedAt, row.scrapedAt).getTime();
       if (ts >= since24hMs) {
         added24h += 1;
       }
@@ -126,10 +141,6 @@ export class PublicStatsService {
     }
 
     return stats;
-  }
-
-  private resolveEffectiveDate(publishedAt: Date | null | undefined, scrapedAt: Date): Date {
-    return publishedAt ?? scrapedAt;
   }
 
   private buildTrendingStacks(counts: Map<string, number>): TrendingStackStat[] {

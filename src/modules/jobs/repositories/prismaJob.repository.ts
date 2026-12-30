@@ -422,50 +422,109 @@ export class PrismaJobRepository implements IJobRepository {
   }
 
   public async findPublicJobsCandidates(query: PublicJobsRepoQuery): Promise<JobEntity[]> {
+    return this.findPublicJobsCandidatesPage(query);
+  }
+
+  public async findPublicJobsCandidatesPage(query: PublicJobsRepoQuery): Promise<JobEntity[]> {
+    const andClauses: Prisma.JobWhereInput[] = [
+      {
+        OR: [{ publishedAt: { gte: query.since } }, { scrapedAt: { gte: query.since } }],
+      },
+    ];
+
+    if (query.specializations && query.specializations.length > 0) {
+      andClauses.push({
+        OR: [
+          { primarySpecialization: { in: query.specializations } },
+          { secondarySpecialization: { in: query.specializations } },
+        ],
+      });
+    }
+
+    if (query.cursor) {
+      andClauses.push({
+        OR: [
+          { publishedAt: { lt: query.cursor.publishedAt } },
+          {
+            publishedAt: query.cursor.publishedAt,
+            id: { lt: query.cursor.id },
+          },
+        ],
+      });
+    }
+
     const records = await this.db.job.findMany({
       where: {
         status: 'ACTIVE',
         analysisStatus: 'READY',
-        OR: [{ publishedAt: { gte: query.since } }, { scrapedAt: { gte: query.since } }],
-        ...(query.specializations && query.specializations.length > 0
-          ? {
-              AND: [
-                {
-                  OR: [
-                    { primarySpecialization: { in: query.specializations } },
-                    { secondarySpecialization: { in: query.specializations } },
-                  ],
-                },
-              ],
-            }
-          : {}),
+        AND: andClauses,
         ...(query.workType ? { workType: query.workType } : {}),
       },
-      orderBy: [{ publishedAt: 'desc' }, { scrapedAt: 'desc' }, { id: 'desc' }],
-      take: query.limit ?? 500,
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: query.pageSize ?? query.limit ?? 500,
     });
 
     return records.map((r) => this.mapToEntity(r));
   }
 
   public async findPublicStatsCandidates(since: Date): Promise<PublicStatsCandidateRow[]> {
-    return this.db.job.findMany({
-      where: {
-        status: 'ACTIVE',
-        analysisStatus: 'READY',
-        OR: [{ publishedAt: { gte: since } }, { scrapedAt: { gte: since } }],
-      },
-      select: {
-        workType: true,
-        remoteScope: true,
-        primarySpecialization: true,
-        title: true,
-        skills: true,
-        publishedAt: true,
-        scrapedAt: true,
-      },
-      take: 2500,
-    });
+    const batchSize = 500;
+    const safetyCeiling = 10_000;
+    const rows: PublicStatsCandidateRow[] = [];
+    let cursor: { publishedAt: Date; id: string } | undefined;
+
+    while (rows.length < safetyCeiling) {
+      const remaining = safetyCeiling - rows.length;
+      const take = Math.min(batchSize, remaining);
+      const batch = await this.db.job.findMany({
+        where: {
+          status: 'ACTIVE',
+          analysisStatus: 'READY',
+          AND: [
+            { OR: [{ publishedAt: { gte: since } }, { scrapedAt: { gte: since } }] },
+            ...(cursor
+              ? [
+                  {
+                    OR: [
+                      { publishedAt: { lt: cursor.publishedAt } },
+                      { publishedAt: cursor.publishedAt, id: { lt: cursor.id } },
+                    ],
+                  },
+                ]
+              : []),
+          ],
+        },
+        select: {
+          id: true,
+          workType: true,
+          remoteScope: true,
+          primarySpecialization: true,
+          title: true,
+          skills: true,
+          publishedAt: true,
+          scrapedAt: true,
+          status: true,
+          analysisStatus: true,
+        },
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+        take,
+      });
+
+      if (batch.length === 0) {
+        break;
+      }
+
+      rows.push(...batch);
+
+      if (batch.length < take) {
+        break;
+      }
+
+      const lastRow = batch[batch.length - 1];
+      cursor = { publishedAt: lastRow.publishedAt, id: lastRow.id };
+    }
+
+    return rows;
   }
 
   public async expireStaleJobs(
