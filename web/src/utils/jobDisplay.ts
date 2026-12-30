@@ -1,4 +1,5 @@
-import type { UiLang } from '../i18n/copy.js';
+import { getUiCopy, type UiLang } from '../i18n/copy.js';
+import type { PublicJobDateSource } from '../types/publicApi.js';
 
 const NOISY_SKILL_TAGS = new Set([
   'all',
@@ -85,6 +86,29 @@ export function formatJobSalary(
       : String(salaryMin ?? salaryMax);
   const cleanCurrency = currency?.trim() ?? '';
   return cleanCurrency ? `${range} ${cleanCurrency}` : range;
+}
+
+/**
+ * Returns localized provenance label ("Posted"/"نُشرت" vs "Added"/"أُضيفت") for job dates.
+ */
+export function formatDateSourceLabel(
+  dateSource: PublicJobDateSource | undefined,
+  lang: UiLang,
+): string {
+  const t = getUiCopy(lang);
+  return dateSource === 'SCRAPED' ? t.addedLabel : t.postedLabel;
+}
+
+/**
+ * Formats a job's relative date prefixed with its localized provenance label.
+ */
+export function formatJobDateLabel(
+  iso: string,
+  dateSource: PublicJobDateSource | undefined,
+  lang: UiLang,
+  nowMs: number = Date.now(),
+): string {
+  return `${formatDateSourceLabel(dateSource, lang)} ${formatRelativeDate(iso, lang, nowMs)}`;
 }
 
 /**

@@ -96,6 +96,13 @@ export class PrismaJobRepository implements IJobRepository {
       }
 
       if (!existing) {
+        const effectiveScrapedAt = jobData.scrapedAt ?? now;
+        const resolvedDateSource =
+          jobData.dateSource ??
+          (effectiveScrapedAt.getTime() - jobData.publishedAt.getTime() > ms('5m')
+            ? 'PUBLISHED'
+            : 'SCRAPED');
+
         const created = await tx.job.create({
           data: {
             deduplicationKey: jobData.deduplicationKey,
@@ -118,7 +125,8 @@ export class PrismaJobRepository implements IJobRepository {
             salaryMax: jobData.salaryMax ?? null,
             currency: jobData.currency ?? null,
             publishedAt: jobData.publishedAt,
-            scrapedAt: jobData.scrapedAt ?? now,
+            scrapedAt: effectiveScrapedAt,
+            dateSource: resolvedDateSource,
             lastSeenAt: jobData.lastSeenAt ?? now,
             status: jobData.status ?? 'ACTIVE',
             ...(jobData.analysisStatus !== undefined
@@ -209,6 +217,9 @@ export class PrismaJobRepository implements IJobRepository {
           salaryMin: mergedSalary.min,
           salaryMax: mergedSalary.max,
           currency: mergedSalary.currency,
+          ...(existing.dateSource !== 'PUBLISHED' && jobData.dateSource === 'PUBLISHED'
+            ? { publishedAt: jobData.publishedAt, dateSource: 'PUBLISHED' }
+            : {}),
           lastSeenAt: jobData.lastSeenAt ?? now,
         },
       });
@@ -844,6 +855,7 @@ export class PrismaJobRepository implements IJobRepository {
       currency: row.currency,
       publishedAt: row.publishedAt,
       scrapedAt: row.scrapedAt,
+      dateSource: row.dateSource,
       lastSeenAt: row.lastSeenAt,
       status: row.status,
       analysisStatus: row.analysisStatus,

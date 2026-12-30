@@ -2,6 +2,7 @@ import ms from 'ms';
 import { z } from 'zod';
 import { MarketScope, Specialization, WorkType } from '../../shared/types/domain.types.js';
 import type { IKeyedRateLimiter } from '../delivery/tokenBucket.rateLimiter.js';
+import type { JobDateSource } from '../jobs/repositories/job.repository.interface.js';
 
 export const PUBLIC_WINDOWS = ['24h', '3d', '7d', '30d'] as const;
 export type PublicTimeWindow = (typeof PUBLIC_WINDOWS)[number];
@@ -95,6 +96,7 @@ export interface PublicJobDto {
   salaryMax: number | null;
   currency: string | null;
   publishedAt: string;
+  dateSource: JobDateSource;
   applyPath: string;
 }
 

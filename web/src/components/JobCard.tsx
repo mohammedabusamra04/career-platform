@@ -9,6 +9,7 @@ import {
 import type { PublicJobItem } from '../types/publicApi.js';
 import {
   cleanJobSkills,
+  formatJobDateLabel,
   formatJobLocation,
   formatJobSalary,
   formatRelativeDate,
@@ -80,7 +81,7 @@ export function JobCard({
         </span>
         <span className="meta-time">
           {isFresh && !isVisited && <span className="fresh-dot" aria-hidden="true" />}
-          {formatRelativeDate(job.publishedAt, lang)}
+          {formatJobDateLabel(job.publishedAt, job.dateSource, lang)}
         </span>
       </div>
 

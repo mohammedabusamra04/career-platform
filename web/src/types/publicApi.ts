@@ -1,3 +1,5 @@
+export type PublicJobDateSource = 'PUBLISHED' | 'SCRAPED';
+
 export interface PublicJobItem {
   id: string;
   title: string;
@@ -16,6 +18,7 @@ export interface PublicJobItem {
   salaryMax: number | null;
   currency: string | null;
   publishedAt: string;
+  dateSource?: PublicJobDateSource;
   applyPath: string;
 }
 

@@ -17,6 +17,7 @@ import { sortExplorerJobs } from '../jobs/explorer/jobExplorer.pagination.js';
 import type { ExplorerJobItem, JobSortOrder } from '../jobs/explorer/jobExplorer.types.js';
 import type {
   IJobRepository,
+  JobDateSource,
   JobEntity,
   PublicJobsCursor,
 } from '../jobs/repositories/job.repository.interface.js';
@@ -335,6 +336,7 @@ export class PublicJobsService {
 
   private mapToDto(job: JobEntity): PublicJobDto {
     const effectiveDate = resolveEffectivePublicDate(job.publishedAt, job.scrapedAt);
+    const dateSource: JobDateSource = job.dateSource ?? (job.publishedAt ? 'PUBLISHED' : 'SCRAPED');
     return {
       id: job.id,
       title: job.title,
@@ -353,6 +355,7 @@ export class PublicJobsService {
       salaryMax: job.salaryMax ?? null,
       currency: job.currency ?? null,
       publishedAt: effectiveDate.toISOString(),
+      dateSource,
       applyPath: `/go/${encodeURIComponent(job.id)}`,
     };
   }

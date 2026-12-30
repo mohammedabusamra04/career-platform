@@ -9,14 +9,19 @@ import type { ExperienceLevel, WorkType } from '../../shared/types/job.js';
 import type { RemoteScope } from '../../shared/types/domain.types.js';
 
 import { Job, JobSourceType } from './job.types.js';
+import type { JobDateSource } from './repositories/job.repository.interface.js';
+import { tryParsePublicationDate } from './sanitization/dateNormalizer.js';
 import {
   stripHtml,
   cleanUrl,
   sanitizeSingleLine,
   sanitizeCompanyName,
-  parsePublicationDate,
   normalizeLocation,
 } from './job.sanitizer.js';
+
+export interface NormalizedJob extends Job {
+  dateSource?: JobDateSource;
+}
 
 export interface RawJob {
   title?: string;
@@ -45,7 +50,7 @@ export interface RawJob {
   currency?: string;
 }
 
-export function normalizeJob(rawJob: RawJob): Job {
+export function normalizeJob(rawJob: RawJob): NormalizedJob {
   const scrapedAt = new Date();
 
   // --- URLs (TASK-27.1: strip UTM params, validate) ---
@@ -53,8 +58,13 @@ export function normalizeJob(rawJob: RawJob): Job {
     cleanUrl(rawJob.applicationUrl || rawJob.url) ||
     (rawJob.applicationUrl || rawJob.url || '').trim();
 
-  // --- Publication Date (TASK-27.2: multi-format parser) ---
-  const pubDate = parsePublicationDate(rawJob.publishedAt ?? rawJob.publicationDate, scrapedAt);
+  // --- Publication Date (TASK-27.2 & TASK-73.3: track PUBLISHED vs SCRAPED provenance) ---
+  const parsedPubDate = tryParsePublicationDate(
+    rawJob.publishedAt ?? rawJob.publicationDate,
+    scrapedAt,
+  );
+  const dateSource: JobDateSource = parsedPubDate ? 'PUBLISHED' : 'SCRAPED';
+  const pubDate = parsedPubDate ?? scrapedAt;
 
   // --- Description (TASK-27.1: safe HTML stripping & entity decoding) ---
   const cleanDescription = rawJob.description ? stripHtml(rawJob.description) : undefined;
@@ -92,6 +102,7 @@ export function normalizeJob(rawJob: RawJob): Job {
 
     publicationDate: pubDate,
     publishedAt: pubDate,
+    dateSource,
 
     salaryMin: typeof rawJob.salaryMin === 'number' ? rawJob.salaryMin : undefined,
     salaryMax: typeof rawJob.salaryMax === 'number' ? rawJob.salaryMax : undefined,
