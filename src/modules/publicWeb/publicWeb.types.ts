@@ -100,6 +100,10 @@ export interface PublicJobDto {
   applyPath: string;
 }
 
+export interface PublicJobsMeta {
+  excludedUnknownExperienceCount: number;
+}
+
 export interface PublicJobsResponse {
   jobs: PublicJobDto[];
   total: number;
@@ -108,6 +112,7 @@ export interface PublicJobsResponse {
   totalPages: number;
   window: PublicTimeWindow;
   canonicalQuery: string;
+  meta?: PublicJobsMeta;
 }
 
 export interface TrendingStackStat {

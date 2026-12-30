@@ -11,6 +11,7 @@ import {
 import { NON_MENA_REGION_REGEX } from '../preferences/geoTaxonomy.config.js';
 import { isMultiSelectMarketCompatible } from './marketFilter.evaluator.js';
 import { evaluateFrameworkMatch } from './frameworkFilter.evaluator.js';
+import { extractYearsOfExperienceEvidence } from '../jobs/classifier/seniority.classifier.js';
 
 export const ARAB_COUNTRY_CODES = new Set<string>([
   'EG', // Egypt
@@ -267,6 +268,16 @@ export class HardFilterEngine {
       ) {
         return false;
       }
+
+      if (!jobLevel || jobLevel === 'UNKNOWN') {
+        const yearsEvidence = extractYearsOfExperienceEvidence(
+          `${jobTitle} ${job.description || ''}`,
+        );
+        if (yearsEvidence && yearsEvidence.minYears >= 2) {
+          return false;
+        }
+      }
+
       return true;
     }
 
