@@ -69,7 +69,8 @@ export const UI_COPY = {
     botCta: 'بوت Telegram',
     headlineLead: 'بدك تعرف شو مطلوب في مجالك هاليومين؟',
     headlineAccent: 'تصفح أحدث الفرص على رواق',
-    subtitle: 'تصفح وظائف البرمجة والتقنية عبر كل أنماط العمل بمكان واحد، أو استلم الفرص اللي تناسبك كل مساء على Telegram.',
+    subtitle:
+      'تصفح وظائف البرمجة والتقنية عبر كل أنماط العمل بمكان واحد، أو استلم الفرص اللي تناسبك كل مساء على Telegram.',
     eveningBadge: 'ملخص Telegram يومي يجمع لك المهم فقط كل مساء',
     searchPlaceholder: 'ابحث بالمهارة أو المسمى (مثل: Node.js, PostgreSQL, React, Python...)',
     clearSearch: 'مسح البحث',
@@ -150,7 +151,8 @@ export const UI_COPY = {
     botCta: 'Telegram Bot',
     headlineLead: 'Want to see what your field is hiring for right now?',
     headlineAccent: 'Browse the latest roles calmly',
-    subtitle: 'Browse software and tech roles across all work modes in one place, or receive matching opportunities every evening on Telegram.',
+    subtitle:
+      'Browse software and tech roles across all work modes in one place, or receive matching opportunities every evening on Telegram.',
     eveningBadge: 'Daily Telegram digest with only what matters every evening',
     searchPlaceholder: 'Search by stack or role (e.g., Node.js, PostgreSQL, React, Python...)',
     clearSearch: 'Clear search',
