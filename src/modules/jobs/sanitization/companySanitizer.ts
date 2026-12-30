@@ -1,11 +1,13 @@
 import { sanitizeSingleLine } from './htmlSanitizer.js';
 
 /**
- * External config list of invalid company/source placeholders to reject or replace.
+ * Single authoritative set of known company/source placeholders to treat as non-employers.
  */
 export const INVALID_COMPANY_PLACEHOLDERS: ReadonlySet<string> = new Set([
   'goto',
   'company',
+  'direct employer',
+  'djinni employer',
   'onrender',
   'unknown',
   'n/a',
@@ -18,15 +20,22 @@ export const INVALID_COMPANY_PLACEHOLDERS: ReadonlySet<string> = new Set([
   'employer',
 ]);
 
-export function isInvalidCompanyPlaceholder(value: string | undefined | null): boolean {
-  if (!value) {
+/**
+ * Returns true when the given company name is missing or matches a known placeholder label.
+ */
+export function isPlaceholderCompany(name: string | undefined | null): boolean {
+  if (!name) {
     return true;
   }
-  const cleaned = sanitizeSingleLine(value).trim().toLowerCase();
+  const cleaned = sanitizeSingleLine(name).trim().toLowerCase().replace(/\s+/g, ' ');
   if (!cleaned) {
     return true;
   }
   return INVALID_COMPANY_PLACEHOLDERS.has(cleaned);
+}
+
+export function isInvalidCompanyPlaceholder(value: string | undefined | null): boolean {
+  return isPlaceholderCompany(value);
 }
 
 /**
@@ -37,7 +46,7 @@ export function sanitizeCompanyName(
   fallback: string = 'Direct Employer',
 ): string {
   const cleaned = sanitizeSingleLine(rawCompany);
-  if (!cleaned || isInvalidCompanyPlaceholder(cleaned)) {
+  if (!cleaned || isPlaceholderCompany(cleaned)) {
     return fallback;
   }
   return cleaned;

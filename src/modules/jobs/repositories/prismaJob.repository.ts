@@ -28,6 +28,21 @@ import {
   mergeSalary,
   mergeSkills,
 } from '../../deduplication/listingMerger.service.js';
+import { isPlaceholderCompany } from '../sanitization/companySanitizer.js';
+import logger from '../../../shared/utils/logger.js';
+
+function resolvePreferredCompany(existingCompany: string, incomingCompany: string): string {
+  const existingIsPlaceholder = isPlaceholderCompany(existingCompany);
+  const incomingIsPlaceholder = isPlaceholderCompany(incomingCompany);
+
+  if (existingIsPlaceholder && !incomingIsPlaceholder) {
+    return incomingCompany;
+  }
+  if (!existingIsPlaceholder && incomingIsPlaceholder) {
+    return existingCompany;
+  }
+  return incomingCompany || existingCompany;
+}
 
 export const DEFAULT_JOB_RETENTION_DAYS = 21;
 
@@ -193,13 +208,20 @@ export class PrismaJobRepository implements IJobRepository {
       const mergedWorkType =
         jobData.workType && jobData.workType !== 'UNKNOWN' ? jobData.workType : existing.workType;
 
+      const resolvedCompany = resolvePreferredCompany(existing.company, jobData.company);
+      const upgradeSemanticKey =
+        isPlaceholderCompany(existing.company) &&
+        !isPlaceholderCompany(resolvedCompany) &&
+        Boolean(jobData.semanticKey);
+
       const updated = await tx.job.update({
         where: {
           deduplicationKey: existing.deduplicationKey,
         },
         data: {
           title: jobData.title || existing.title,
-          company: jobData.company || existing.company,
+          company: resolvedCompany,
+          ...(upgradeSemanticKey ? { semanticKey: jobData.semanticKey } : {}),
           source: jobData.source || existing.source,
           url: preferredUrl || jobData.url || existing.url,
           applicationUrl:
@@ -218,7 +240,13 @@ export class PrismaJobRepository implements IJobRepository {
           salaryMax: mergedSalary.max,
           currency: mergedSalary.currency,
           ...(existing.dateSource !== 'PUBLISHED' && jobData.dateSource === 'PUBLISHED'
-            ? { publishedAt: jobData.publishedAt, dateSource: 'PUBLISHED' }
+            ? {
+                publishedAt:
+                  jobData.publishedAt.getTime() < existing.publishedAt.getTime()
+                    ? jobData.publishedAt
+                    : existing.publishedAt,
+                dateSource: 'PUBLISHED' as const,
+              }
             : {}),
           lastSeenAt: jobData.lastSeenAt ?? now,
         },
@@ -560,7 +588,7 @@ export class PrismaJobRepository implements IJobRepository {
     return result.count;
   }
 
-  public async markJobAsClosed(idOrDeduplicationKey: string): Promise<JobEntity> {
+  public async markJobAsClosed(idOrDeduplicationKey: string, reason?: string): Promise<JobEntity> {
     const existing = await this.db.job.findFirst({
       where: {
         OR: [{ id: idOrDeduplicationKey }, { deduplicationKey: idOrDeduplicationKey }],
@@ -578,7 +606,70 @@ export class PrismaJobRepository implements IJobRepository {
       },
     });
 
+    if (reason) {
+      logger.info(`[PrismaJobRepository] Closed job ${existing.id} (reason: ${reason})`);
+    }
+
     return this.mapToEntity(updated);
+  }
+
+  public async reassignSentJobs(fromJobIds: string[], toJobId: string): Promise<number> {
+    const uniqueFromIds = [...new Set(fromJobIds)].filter((id) => id && id !== toJobId);
+    if (uniqueFromIds.length === 0) {
+      return 0;
+    }
+
+    return this.db.$transaction(async (tx) => {
+      const existingWinnerSent = await tx.sentJob.findMany({
+        where: { jobId: toJobId },
+        select: { userId: true },
+      });
+      const recipientUserIds = new Set(existingWinnerSent.map((row) => row.userId));
+
+      const loserSentRows = await tx.sentJob.findMany({
+        where: { jobId: { in: uniqueFromIds } },
+        orderBy: { sentAt: 'asc' },
+        select: { id: true, userId: true },
+      });
+
+      let movedCount = 0;
+      for (const row of loserSentRows) {
+        if (recipientUserIds.has(row.userId)) {
+          await tx.sentJob.delete({ where: { id: row.id } });
+          continue;
+        }
+
+        await tx.sentJob.update({
+          where: { id: row.id },
+          data: { jobId: toJobId },
+        });
+        recipientUserIds.add(row.userId);
+        movedCount++;
+      }
+
+      return movedCount;
+    });
+  }
+
+  public async findActiveJobIdentities(): Promise<
+    Pick<
+      JobEntity,
+      'id' | 'title' | 'company' | 'url' | 'applicationUrl' | 'publishedAt' | 'createdAt'
+    >[]
+  > {
+    return this.db.job.findMany({
+      where: { status: 'ACTIVE' },
+      select: {
+        id: true,
+        title: true,
+        company: true,
+        url: true,
+        applicationUrl: true,
+        publishedAt: true,
+        createdAt: true,
+      },
+      orderBy: { publishedAt: 'desc' },
+    });
   }
 
   public async updateStatus(id: string, status: JobStatus): Promise<JobEntity> {
@@ -608,7 +699,7 @@ export class PrismaJobRepository implements IJobRepository {
       orClauses.push({ semanticKey: { in: cleanSemanticKeys }, status: 'ACTIVE' });
     }
 
-    return this.db.job.findMany({
+    const rows = await this.db.job.findMany({
       where: { OR: orClauses },
       select: {
         id: true,
@@ -625,6 +716,11 @@ export class PrismaJobRepository implements IJobRepository {
         enrichedAt: true,
       },
     });
+
+    return rows.map((row) => ({
+      ...row,
+      semanticKey: row.semanticKey || `__no_semantic__:${row.id}`,
+    }));
   }
 
   public async claimPendingJobsForEnrichment(
