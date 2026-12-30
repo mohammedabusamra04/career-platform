@@ -487,7 +487,7 @@ describe('TASK-62: Background Enrichment Queue, Deduplication & Filtering Integr
     expect(r1).toEqual({ claimed: 1, ready: 0, retried: 1, failed: 0 });
     expect(records.get(pendingJob.id)?.analysisStatus).toBe('PENDING');
     expect(records.get(pendingJob.id)?.analysisAttempts).toBe(1);
-    expect(records.get(pendingJob.id)?.lastAnalysisError).toContain('HTTP 503');
+    expect(records.get(pendingJob.id)?.lastAnalysisError).toBe('RETRYABLE_TIMEOUT');
 
     // Attempt 2 -> retried (PENDING)
     const r2 = await worker.processNextBatch();
