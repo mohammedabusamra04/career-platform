@@ -1,6 +1,8 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import type { AddressInfo } from 'node:net';
+import type http from 'node:http';
 import type { Request, Response } from 'express';
-import app, { getHealthTelemetry } from '../../src/app.js';
+import app, { getHealthTelemetry, createRequestTimeoutMiddleware } from '../../src/app.js';
 import {
   jobCollectionService,
   jobSourceManager,
@@ -83,8 +85,24 @@ vi.mock('../../src/config/services.js', () => ({
 }));
 
 describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
+  const originalPipelineSecret = process.env.PIPELINE_API_SECRET;
+  const originalCorsOrigins = process.env.CORS_ALLOWED_ORIGINS;
+
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    if (originalPipelineSecret === undefined) {
+      delete process.env.PIPELINE_API_SECRET;
+    } else {
+      process.env.PIPELINE_API_SECRET = originalPipelineSecret;
+    }
+    if (originalCorsOrigins === undefined) {
+      delete process.env.CORS_ALLOWED_ORIGINS;
+    } else {
+      process.env.CORS_ALLOWED_ORIGINS = originalCorsOrigins;
+    }
   });
 
   it('returns complete JSON telemetry object with database connectivity, connection pool stats, and last digest slot (Acceptance Criteria & Test Spec)', async () => {
@@ -230,7 +248,8 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
     expect(telemetry.lastDigestSlot).toBeNull();
   });
 
-  it('verifies GET /health endpoint handler returns HTTP 200 with formatted data response', async () => {
+  it('verifies GET /health/deep endpoint returns HTTP 200 with formatted data response when authenticated', async () => {
+    process.env.PIPELINE_API_SECRET = 'test-pipeline-secret';
     vi.mocked(databaseHealth.ping).mockResolvedValueOnce(true);
     vi.mocked(databaseHealth.getPoolMetrics).mockResolvedValueOnce({
       total: 4,
@@ -244,7 +263,9 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
     const mockReq = {
       method: 'GET',
       url: '/health/deep',
-      headers: {},
+      headers: {
+        authorization: 'Bearer test-pipeline-secret',
+      },
     } as unknown as Request;
 
     const mockRes = {
@@ -279,5 +300,111 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
         }),
       }),
     );
+  });
+
+  describe('TASK-77: Honest Readiness, Auth-Protected Deep Health, Security Headers & Timeout', () => {
+    async function startTestServer(): Promise<{ server: http.Server; baseUrl: string }> {
+      return new Promise((resolve) => {
+        const srv = app.listen(0, () => {
+          const addr = srv.address() as AddressInfo;
+          resolve({ server: srv, baseUrl: `http://127.0.0.1:${addr.port}` });
+        });
+      });
+    }
+
+    it('GET /health returns 200 when database pings ok and 503 with reason when database is unreachable', async () => {
+      const { server, baseUrl } = await startTestServer();
+      try {
+        vi.mocked(databaseHealth.ping).mockResolvedValueOnce(true);
+        const liveRes = await fetch(`${baseUrl}/health`);
+        const liveBody = (await liveRes.json()) as any;
+        expect(liveRes.status).toBe(200);
+        expect(liveBody.data.status).toBe('ok');
+
+        vi.mocked(databaseHealth.ping).mockResolvedValueOnce(false);
+        const deadRes = await fetch(`${baseUrl}/health`);
+        const deadBody = (await deadRes.json()) as any;
+        expect(deadRes.status).toBe(503);
+        expect(deadBody.status).toBe(false);
+        expect(deadBody.data.status).toBe('error');
+        expect(deadBody.data.reason).toBeTruthy();
+
+        vi.mocked(databaseHealth.ping).mockRejectedValueOnce(new Error('ECONNREFUSED'));
+        const errRes = await fetch(`${baseUrl}/health`);
+        expect(errRes.status).toBe(503);
+      } finally {
+        await new Promise<void>((resolve, reject) =>
+          server.close((e) => (e ? reject(e) : resolve())),
+        );
+      }
+    });
+
+    it('GET /health/deep rejects unauthenticated requests with 401', async () => {
+      process.env.PIPELINE_API_SECRET = 'top-secret-key';
+      const { server, baseUrl } = await startTestServer();
+      try {
+        const res = await fetch(`${baseUrl}/health/deep`);
+        expect(res.status).toBe(401);
+        expect(databaseHealth.ping).not.toHaveBeenCalled();
+      } finally {
+        await new Promise<void>((resolve, reject) =>
+          server.close((e) => (e ? reject(e) : resolve())),
+        );
+      }
+    });
+
+    it('sets helmet CSP headers allowing Google Fonts and enforces explicit CORS allowlist', async () => {
+      process.env.CORS_ALLOWED_ORIGINS = 'https://deployme.example';
+      const { server, baseUrl } = await startTestServer();
+      try {
+        vi.mocked(databaseHealth.ping).mockResolvedValueOnce(true);
+        const allowedRes = await fetch(`${baseUrl}/health`, {
+          headers: { Origin: 'https://deployme.example' },
+        });
+        expect(allowedRes.headers.get('x-content-type-options')).toBe('nosniff');
+        const csp = allowedRes.headers.get('content-security-policy') || '';
+        expect(csp).toContain('https://fonts.googleapis.com');
+        expect(csp).toContain('https://fonts.gstatic.com');
+        expect(allowedRes.headers.get('access-control-allow-origin')).toBe(
+          'https://deployme.example',
+        );
+
+        vi.mocked(databaseHealth.ping).mockResolvedValueOnce(true);
+        const blockedRes = await fetch(`${baseUrl}/health`, {
+          headers: { Origin: 'https://untrusted.example' },
+        });
+        expect(blockedRes.headers.get('access-control-allow-origin')).toBeNull();
+      } finally {
+        await new Promise<void>((resolve, reject) =>
+          server.close((e) => (e ? reject(e) : resolve())),
+        );
+      }
+    });
+
+    it('request timeout middleware returns 503 when request processing exceeds configured timeout', async () => {
+      const middleware = createRequestTimeoutMiddleware(25);
+      const status = vi.fn().mockReturnThis();
+      const json = vi.fn();
+      const next = vi.fn();
+      const req = { method: 'GET', originalUrl: '/slow' } as unknown as Request;
+      const res = {
+        headersSent: false,
+        status,
+        json,
+        on: vi.fn(),
+      } as unknown as Response;
+
+      middleware(req, res, next);
+      expect(next).toHaveBeenCalledTimes(1);
+
+      await new Promise((r) => setTimeout(r, 60));
+      expect(status).toHaveBeenCalledWith(503);
+      expect(json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: false,
+          message: expect.stringMatching(/timeout/i),
+        }),
+      );
+    });
   });
 });
