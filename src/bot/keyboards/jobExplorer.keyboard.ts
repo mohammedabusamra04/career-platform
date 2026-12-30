@@ -27,16 +27,16 @@ export function buildJobExplorerKeyboard(options: JobExplorerKeyboardOptions): I
   } = options;
   const isArabic = language === 'ar';
 
-  // 2. Sorting Toggle button
+  // 2. Sorting Toggle button — names both current order and tap action using site wording
   const nextSort: JobSortOrder = sort === 'BEST_MATCH' ? 'LATEST' : 'BEST_MATCH';
   const sortToggleLabel =
     sort === 'BEST_MATCH'
       ? isArabic
-        ? '⏱️ عرض: الأحدث نزولاً'
-        : '⏱️ Sort: Latest First'
+        ? '🎯 الحالي: الأنسب لمهاراتك | التبديل إلى: الأحدث نزولاً'
+        : '🎯 Current: Best match | Tap for Latest first'
       : isArabic
-        ? '🎯 عرض: الأنسب للـ Stack'
-        : '🎯 Sort: Best Stack Fit';
+        ? '⏱️ الحالي: الأحدث نزولاً | التبديل إلى: الأنسب لمهاراتك'
+        : '⏱️ Current: Latest first | Tap for Best match';
 
   keyboard.text(sortToggleLabel, `jobs:sort:${nextSort}`).row();
 
@@ -68,7 +68,7 @@ export function buildJobExplorerEmptyKeyboard(language: SupportedLanguage = 'ar'
   const keyboard = new InlineKeyboard();
   const isArabic = language === 'ar';
 
-  const editSpecsLabel = isArabic ? 'تعديل الـ Stack 🛠️' : 'Edit Stack 🛠️';
+  const editSpecsLabel = isArabic ? 'تعديل المهارات والتخصص 🛠️' : 'Edit Skills & Stack 🛠️';
   const expandRegionLabel = isArabic ? 'توسيع نطاق السوق 🌍' : 'Expand Target Region 🌍';
 
   keyboard.text(editSpecsLabel, 'settings_edit_specs').row();
