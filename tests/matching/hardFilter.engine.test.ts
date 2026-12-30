@@ -1,10 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   HardFilterEngine,
   hardFilterEngine,
   type FilterableJob,
   type CandidatePreferences,
 } from '../../src/modules/matching/hardFilter.engine.js';
+import { PublicJobsService } from '../../src/modules/publicWeb/publicJobs.service.js';
 import {
   Specialization,
   RegionPreference,
@@ -441,6 +442,158 @@ describe('TASK-37.1: Specialization & Region Incompatibility Exclusion (#109)', 
   describe('Singleton Instance', () => {
     it('exports singleton instance hardFilterEngine', () => {
       expect(hardFilterEngine).toBeInstanceOf(HardFilterEngine);
+    });
+  });
+
+  describe('TASK-74.3: UNKNOWN Experience 2+ Years Guard & Public Meta Reporting (#316)', () => {
+    it('excludes UNKNOWN-level roles from INTERN filter when description requires 2+ years', () => {
+      const unknownThreeYears: FilterableJob = {
+        id: 'job-3yr-unknown',
+        title: 'Full Stack Engineer',
+        description: 'We require 3+ years of experience with React and Node.js.',
+        primarySpecialization: Specialization.FULLSTACK,
+        experienceLevel: 'UNKNOWN',
+      };
+      const unknownArabicTwoYears: FilterableJob = {
+        id: 'job-ar-2yr-unknown',
+        title: 'Backend Engineer',
+        description: 'مطلوب خبرة لا تقل عن 2 سنوات في تطوير الأنظمة.',
+        primarySpecialization: Specialization.BACKEND,
+        experienceLevel: 'UNKNOWN',
+      };
+      const unknownZeroOneYear: FilterableJob = {
+        id: 'job-0-1yr-unknown',
+        title: 'Entry Backend Engineer',
+        description: 'Great for learners with 0-1 years of experience.',
+        primarySpecialization: Specialization.BACKEND,
+        experienceLevel: 'UNKNOWN',
+      };
+      const internPrefs: CandidatePreferences = {
+        specializations: [Specialization.FULLSTACK, Specialization.BACKEND],
+        regionPreference: RegionPreference.BOTH,
+        experienceLevel: 'INTERN',
+      };
+
+      expect(engine.isExperienceCompatible(unknownThreeYears, 'INTERN')).toBe(false);
+      expect(engine.evaluate(unknownThreeYears, internPrefs).passed).toBe(false);
+      expect(engine.isExperienceCompatible(unknownArabicTwoYears, 'INTERN')).toBe(false);
+      expect(engine.isExperienceCompatible(unknownZeroOneYear, 'INTERN')).toBe(true);
+    });
+
+    it('reports excludedUnknownExperienceCount in PublicJobsService response meta without altering existing fields', async () => {
+      const now = new Date();
+      const jobs = [
+        {
+          id: 'intern-real',
+          deduplicationKey: 'd1',
+          semanticKey: 's1',
+          title: 'Software Engineering Intern',
+          company: 'Acme',
+          source: 'greenhouse',
+          url: 'https://example.com/1',
+          applicationUrl: 'https://example.com/1',
+          location: 'Remote',
+          country: null,
+          remoteScope: 'WORLDWIDE',
+          primarySpecialization: Specialization.BACKEND,
+          secondarySpecialization: null,
+          experienceLevel: 'INTERN',
+          workType: 'INTERNSHIP',
+          description: 'Paid internship for university students.',
+          skills: ['TypeScript'],
+          salaryMin: null,
+          salaryMax: null,
+          currency: null,
+          publishedAt: now,
+          scrapedAt: now,
+          dateSource: 'PUBLISHED',
+          lastSeenAt: now,
+          status: 'ACTIVE',
+          analysisStatus: 'READY',
+          analysisAttempts: 0,
+          lastAnalysisError: null,
+          enrichedAt: now,
+          createdAt: now,
+        },
+        {
+          id: 'unknown-3yr-1',
+          deduplicationKey: 'd2',
+          semanticKey: 's2',
+          title: 'Full Stack Engineer',
+          company: 'Beta',
+          source: 'greenhouse',
+          url: 'https://example.com/2',
+          applicationUrl: 'https://example.com/2',
+          location: 'Remote',
+          country: null,
+          remoteScope: 'WORLDWIDE',
+          primarySpecialization: Specialization.FULLSTACK,
+          secondarySpecialization: null,
+          experienceLevel: 'UNKNOWN',
+          workType: 'FULL_TIME',
+          description: 'Requires 3+ years of experience building APIs.',
+          skills: ['Node.js'],
+          salaryMin: null,
+          salaryMax: null,
+          currency: null,
+          publishedAt: now,
+          scrapedAt: now,
+          dateSource: 'PUBLISHED',
+          lastSeenAt: now,
+          status: 'ACTIVE',
+          analysisStatus: 'READY',
+          analysisAttempts: 0,
+          lastAnalysisError: null,
+          enrichedAt: now,
+          createdAt: now,
+        },
+        {
+          id: 'unknown-4yr-2',
+          deduplicationKey: 'd3',
+          semanticKey: 's3',
+          title: 'Backend Engineer',
+          company: 'Gamma',
+          source: 'greenhouse',
+          url: 'https://example.com/3',
+          applicationUrl: 'https://example.com/3',
+          location: 'Remote',
+          country: null,
+          remoteScope: 'WORLDWIDE',
+          primarySpecialization: Specialization.BACKEND,
+          secondarySpecialization: null,
+          experienceLevel: 'UNKNOWN',
+          workType: 'FULL_TIME',
+          description: 'Minimum 4 years of production systems experience.',
+          skills: ['Go'],
+          salaryMin: null,
+          salaryMax: null,
+          currency: null,
+          publishedAt: now,
+          scrapedAt: now,
+          dateSource: 'PUBLISHED',
+          lastSeenAt: now,
+          status: 'ACTIVE',
+          analysisStatus: 'READY',
+          analysisAttempts: 0,
+          lastAnalysisError: null,
+          enrichedAt: now,
+          createdAt: now,
+        },
+      ];
+
+      const mockRepo = {
+        findPublicJobsCandidatesPage: vi.fn().mockResolvedValue(jobs),
+      };
+      const service = new PublicJobsService({ jobRepository: mockRepo as any });
+
+      const internResult = await service.searchJobs({ experience: 'INTERN', window: '7d' });
+      expect(internResult.total).toBe(1);
+      expect(internResult.jobs.map((j) => j.id)).toEqual(['intern-real']);
+      expect(internResult.meta?.excludedUnknownExperienceCount).toBe(2);
+
+      const allResult = await service.searchJobs({ experience: 'ALL', window: '7d' });
+      expect(allResult.total).toBe(3);
+      expect(allResult.meta?.excludedUnknownExperienceCount).toBe(0);
     });
   });
 });
