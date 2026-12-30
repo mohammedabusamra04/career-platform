@@ -225,7 +225,7 @@ export class DeterministicJobClassifier {
           confidence: 0,
           classificationMethod: 'DEFAULT',
           isExcluded: true,
-          exclusionReason: 'Default-Deny: missing explicit tech signal in title',
+          exclusionReason: 'Default-Deny: missing explicit software signal in title',
         };
       }
     }

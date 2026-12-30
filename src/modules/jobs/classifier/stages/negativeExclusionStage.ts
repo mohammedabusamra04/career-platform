@@ -10,7 +10,7 @@ export class NegativeExclusionStage implements IClassificationStage {
   constructor(private readonly matcher: NegativeExclusionMatcher = negativeExclusionMatcher) {}
 
   public execute(context: StageContext): StageResult | null {
-    const exclusion = this.matcher.evaluate(context.title);
+    const exclusion = this.matcher.evaluate(context.title, context.job?.company);
     if (exclusion.isExcluded) {
       return {
         handled: true,

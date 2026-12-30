@@ -187,4 +187,3 @@ export const AUDITED_NON_TECH_TITLES: readonly AuditedNonTechTitleCase[] = [
     category: 'field_technician',
   },
 ];
-
