@@ -40,3 +40,16 @@ jobs:
 
       - name: Build Project
         run: npm run build
+
+  docker-build:
+    name: Docker Image Build
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build Docker Image
+        run: docker build .

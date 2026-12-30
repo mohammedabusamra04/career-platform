@@ -1,4 +1,6 @@
-import express from 'express';
+import { createRequire } from 'node:module';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import helmet from 'helmet';
 import { errorHandler } from './shared/middleware/error.middleware.js';
 import { responseFormatter } from './shared/middleware/response.middleware.js';
 import { requirePipelineAuth } from './shared/middleware/auth.middleware.js';
@@ -13,10 +15,97 @@ import logger from './shared/utils/logger.js';
 import * as services from './config/services.js';
 import { getLastPruningStats } from './shared/database/pruning.service.js';
 import { getAiClassificationStats } from './modules/jobs/classifier/geminiAmbiguity.resolver.js';
+
+type CorsMiddlewareFactory = (options: {
+  origin: (
+    requestOrigin: string | undefined,
+    callback: (err: Error | null, allow?: boolean) => void,
+  ) => void;
+  methods?: string[];
+  allowedHeaders?: string[];
+}) => express.RequestHandler;
+
+const require = createRequire(import.meta.url);
+const cors = require('cors') as CorsMiddlewareFactory;
+
 const app = express();
 let publicWebRouter: ReturnType<typeof createPublicWebRouter> | null = null;
 
+function resolveAllowedCorsOrigins(): Set<string> {
+  const raw = process.env.CORS_ALLOWED_ORIGINS;
+  const list =
+    raw !== undefined
+      ? raw
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean)
+      : env.corsAllowedOrigins;
+  return new Set(list);
+}
+
+/**
+ * Request timeout guard returning 503 when processing exceeds the configured timeout.
+ */
+export function createRequestTimeoutMiddleware(timeoutMs?: number): express.RequestHandler {
+  return (_req: Request, res: Response, next: NextFunction): void => {
+    const resolvedTimeout = timeoutMs ?? env.requestTimeoutMs;
+    const timer = setTimeout(() => {
+      if (!res.headersSent) {
+        res.status(503).json({
+          status: false,
+          message: 'Service Unavailable: Request timeout exceeded',
+        });
+      }
+    }, resolvedTimeout);
+    timer.unref?.();
+
+    const clearTimer = (): void => {
+      clearTimeout(timer);
+    };
+
+    if (typeof res.on === 'function') {
+      res.on('finish', clearTimer);
+      res.on('close', clearTimer);
+    }
+
+    next();
+  };
+}
+
+app.disable('x-powered-by');
 app.set('trust proxy', env.trustProxyHops);
+app.use(
+  helmet({
+    xPoweredBy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        upgradeInsecureRequests: null,
+      },
+    },
+  }),
+);
+app.use(
+  cors({
+    origin(requestOrigin, callback) {
+      if (!requestOrigin) {
+        callback(null, false);
+        return;
+      }
+      const allowedOrigins = resolveAllowedCorsOrigins();
+      callback(null, allowedOrigins.has(requestOrigin));
+    },
+    methods: ['GET', 'POST', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
+  }),
+);
+app.use(createRequestTimeoutMiddleware());
 app.use(express.json());
 
 app.use(responseFormatter);
@@ -374,16 +463,49 @@ app.get('/go/:jobId', (req, res) =>
   })(req, res),
 );
 
-app.get('/health', (_req, res) => {
+app.get('/health', async (_req, res) => {
+  const dbHealthAdapter = 'databaseHealth' in services ? services.databaseHealth : undefined;
+  let isDbAlive = false;
+  let failureReason = 'Database health probe unavailable';
+
+  try {
+    if (typeof dbHealthAdapter?.ping === 'function') {
+      isDbAlive = await dbHealthAdapter.ping();
+      if (!isDbAlive) {
+        failureReason = 'Database ping failed';
+      }
+    }
+  } catch (err: unknown) {
+    failureReason = err instanceof Error ? err.message : String(err);
+  }
+
+  const basePayload = {
+    uptimeSeconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
+  };
+
+  if (!isDbAlive) {
+    res.status(503).json({
+      status: false,
+      message: failureReason,
+      data: {
+        status: 'error',
+        reason: failureReason,
+        ...basePayload,
+      },
+    });
+    return;
+  }
+
   res.success({
     data: {
       status: 'ok',
-      uptimeSeconds: Math.floor(process.uptime()),
-      timestamp: new Date().toISOString(),
+      ...basePayload,
     },
   });
 });
 
+app.use('/health/deep', requirePipelineAuth);
 app.get('/health/deep', async (_req, res, next) => {
   try {
     const data = await getHealthTelemetry();
