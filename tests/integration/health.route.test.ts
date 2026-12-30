@@ -90,6 +90,8 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(databaseHealth.ping).mockReset();
+    vi.mocked(databaseHealth.getPoolMetrics).mockReset();
   });
 
   afterEach(() => {
@@ -274,6 +276,8 @@ describe('TASK-46.1: Detailed Health Telemetry Endpoint (#130)', () => {
       json: vi.fn(),
       setHeader: vi.fn(),
       getHeader: vi.fn(),
+      removeHeader: vi.fn(),
+      on: vi.fn(),
     } as unknown as Response;
 
     await new Promise<void>((resolve) => {
