@@ -115,7 +115,7 @@ export function Header({
             type="button"
             className="pill-icon-btn"
             onClick={onToggleLang}
-            aria-label="Toggle language"
+            aria-label={lang === 'ar' ? 'EN — Switch to English' : 'عربي — التبديل إلى العربية'}
           >
             <span>{lang === 'ar' ? 'EN' : 'عربي'}</span>
           </button>
@@ -126,7 +126,11 @@ export function Header({
             onClick={onToggleTheme}
             aria-label="Toggle theme"
           >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            {theme === 'dark' ? (
+              <Sun size={16} aria-hidden="true" />
+            ) : (
+              <Moon size={16} aria-hidden="true" />
+            )}
           </button>
 
           <a
@@ -135,7 +139,7 @@ export function Header({
             rel="noopener noreferrer"
             className="bot-cta-btn"
           >
-            <Send size={14} />
+            <Send size={14} aria-hidden="true" />
             <span>{t.botCta}</span>
           </a>
         </div>
