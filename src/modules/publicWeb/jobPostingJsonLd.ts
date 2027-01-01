@@ -9,6 +9,9 @@ import {
 
 const DEFAULT_VALID_THROUGH_MS = ms('21d');
 const MAX_DESCRIPTION_CHARS = 5000;
+const PLACEHOLDER_LOCATION_RE = /^(?:not\s+specified|unspecified|unknown|n\/?a|none|null|tbd|-+)$/i;
+const REMOTE_HINT_RE =
+  /\b(?:fully\s+remote|100%\s+remote|remote[- ]first|work\s+from\s+home|telecommute)\b|\bremote\s+(?:[a-z-]+\s+)?(?:company|role|position|job|work|team|startup)\b|^\s*remote\s*$|عن\s*بُعد|عن\s*بعد/i;
 
 function stripHtmlToPlainText(raw: string): string {
   if (!raw.includes('<') && !raw.includes('&')) {
@@ -20,7 +23,11 @@ function stripHtmlToPlainText(raw: string): string {
   return $.root().text().replace(/\s+/g, ' ').trim();
 }
 
-function mapEmploymentType(workType: WorkType | string): string | undefined {
+function mapEmploymentType(
+  workType: WorkType | string,
+  title: string,
+  plainDesc: string,
+): string | undefined {
   switch (workType) {
     case WorkType.FULL_TIME:
       return 'FULL_TIME';
@@ -30,8 +37,14 @@ function mapEmploymentType(workType: WorkType | string): string | undefined {
       return 'CONTRACTOR';
     case WorkType.INTERNSHIP:
       return 'INTERN';
-    default:
+    default: {
+      const sample = `${title} ${plainDesc.slice(0, 2500)}`;
+      if (/\bfull[- ]?time\b|دوام كامل/i.test(sample)) return 'FULL_TIME';
+      if (/\bpart[- ]?time\b|دوام جزئي/i.test(sample)) return 'PART_TIME';
+      if (/\bintern(?:ship)?\b|تدريب/i.test(sample)) return 'INTERN';
+      if (/\bcontract(?:or)?\b|\bfreelance\b/i.test(sample)) return 'CONTRACTOR';
       return undefined;
+    }
   }
 }
 
@@ -40,11 +53,34 @@ function resolveValidThroughIso(job: JobEntity): string {
   return new Date(anchor.getTime() + DEFAULT_VALID_THROUGH_MS).toISOString();
 }
 
+function extractCountryFromLocality(locality: string): string | undefined {
+  const parts = locality
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length < 2) {
+    return undefined;
+  }
+  const last = parts[parts.length - 1];
+  if (PLACEHOLDER_LOCATION_RE.test(last) || /^remote$/i.test(last)) {
+    return undefined;
+  }
+  return last;
+}
+
 function buildJobLocation(
   job: JobEntity,
 ): { '@type': 'Place'; address: Record<string, string> } | undefined {
-  const locality = job.location?.trim();
-  const country = job.country?.trim();
+  const rawLocality = job.location?.trim() ?? '';
+  const locality = rawLocality && !PLACEHOLDER_LOCATION_RE.test(rawLocality) ? rawLocality : '';
+  const rawCountry = job.country?.trim() ?? '';
+  const country =
+    rawCountry && !PLACEHOLDER_LOCATION_RE.test(rawCountry)
+      ? rawCountry
+      : locality
+        ? extractCountryFromLocality(locality)
+        : undefined;
+
   if (!locality && !country) {
     return undefined;
   }
@@ -76,7 +112,7 @@ export function buildJobPostingJsonLd(
   const description = (plainDesc || cleanTitle).slice(0, MAX_DESCRIPTION_CHARS);
   const datePosted = (job.publishedAt ?? job.scrapedAt).toISOString();
   const validThrough = resolveValidThroughIso(job);
-  const employmentType = mapEmploymentType(job.workType);
+  const employmentType = mapEmploymentType(job.workType, cleanTitle, plainDesc);
   const company = sanitizeCompanyName(job.company);
 
   const payload: Record<string, unknown> = {
@@ -107,14 +143,19 @@ export function buildJobPostingJsonLd(
   }
 
   const isRemote =
-    job.remoteScope === RemoteScope.WORLDWIDE || job.remoteScope === RemoteScope.REGION;
+    job.remoteScope === RemoteScope.WORLDWIDE ||
+    job.remoteScope === RemoteScope.REGION ||
+    (job.remoteScope === RemoteScope.UNKNOWN &&
+      (REMOTE_HINT_RE.test(job.location ?? '') ||
+        REMOTE_HINT_RE.test(`${cleanTitle} ${plainDesc.slice(0, 800)}`)));
 
   if (isRemote) {
     payload.jobLocationType = 'TELECOMMUTE';
-    if (job.country?.trim()) {
+    const country = job.country?.trim();
+    if (country && !PLACEHOLDER_LOCATION_RE.test(country)) {
       payload.applicantLocationRequirements = {
         '@type': 'Country',
-        name: job.country.trim(),
+        name: country,
       };
     }
   } else {

@@ -283,12 +283,21 @@ select {
 }
 
 @media (max-width: 720px) {
+  .site-header {
+    height: 108px;
+    overflow: hidden;
+  }
+
   .header-inner {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    min-height: 112px;
-    align-content: center;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 36px 38px;
+    align-items: center;
+    row-gap: 10px;
+    column-gap: 8px;
+    min-height: 108px;
+    height: 108px;
+    padding: 12px 0;
   }
 
   .brand-link {
@@ -296,11 +305,14 @@ select {
     line-height: 1;
   }
 
+  .header-actions {
+    flex-shrink: 0;
+  }
+
   .header-nav {
-    order: 3;
-    width: 100%;
+    grid-column: 1 / -1;
     justify-content: center;
-    padding-top: 2px;
+    padding-top: 0;
   }
 
   .nav-link {
@@ -308,6 +320,40 @@ select {
     display: inline-flex;
     align-items: center;
     line-height: 1.2;
+  }
+}
+
+@media (max-width: 479px) {
+  .brand-link {
+    font-size: 1.04rem;
+    gap: 7px;
+  }
+
+  .brand-logo-svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .header-actions {
+    gap: 6px;
+  }
+
+  .pill-icon-btn {
+    height: 34px;
+    padding: 0 10px;
+    font-size: 0.78rem;
+  }
+
+  .circle-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .bot-cta-btn {
+    height: 34px;
+    padding: 0 11px;
+    font-size: 0.78rem;
+    gap: 5px;
   }
 }
 

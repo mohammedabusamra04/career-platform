@@ -106,18 +106,23 @@ export function createPublicPagesRouter(deps: PublicPagesRouterDeps): Router {
 
       const rawParam = req.params.slugId;
       const slugId = Array.isArray(rawParam) ? rawParam[0] : rawParam;
-      const nowMs = Date.now();
-      const cached = htmlCache.get(slugId);
-      if (cached && cached.expiresAtMs > nowMs) {
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.status(200).send(cached.value);
-        return;
-      }
-
       const result = await deps.publicJobsService.getPublicJobDetailBySlugOrId(slugId);
       if (!result) {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.status(404).send(deps.htmlRenderer.renderNotFoundHtml());
+        return;
+      }
+
+      if (req.path !== result.dto.slugPath) {
+        res.redirect(301, result.dto.slugPath);
+        return;
+      }
+
+      const nowMs = Date.now();
+      const cached = htmlCache.get(result.dto.slugPath);
+      if (cached && cached.expiresAtMs > nowMs) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.status(200).send(cached.value);
         return;
       }
 
@@ -128,7 +133,7 @@ export function createPublicPagesRouter(deps: PublicPagesRouterDeps): Router {
       if (htmlCache.size > 500) {
         htmlCache.clear();
       }
-      htmlCache.set(slugId, { value: html, expiresAtMs: nowMs + ttlMs });
+      htmlCache.set(result.dto.slugPath, { value: html, expiresAtMs: nowMs + ttlMs });
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.status(200).send(html);

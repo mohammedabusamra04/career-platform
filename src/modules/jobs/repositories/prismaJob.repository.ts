@@ -1117,10 +1117,13 @@ export class PrismaJobRepository implements IJobRepository {
   }
 
   public async findActiveJobsForSitemap(limit: number = 5000): Promise<SitemapJobRow[]> {
+    const since = new Date(Date.now() - ms('30d'));
     return this.db.job.findMany({
       where: {
         status: 'ACTIVE',
         analysisStatus: 'READY',
+        linkStatus: { not: 'DEAD' },
+        publishedAt: { gte: since },
       },
       select: {
         id: true,

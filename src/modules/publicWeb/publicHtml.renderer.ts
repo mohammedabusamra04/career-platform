@@ -115,6 +115,14 @@ export class PublicHtmlRenderer {
     const jsonLdTag = `<script type="application/ld+json">${escapeJsonForScriptTag(jsonLd)}</script>`;
     const stateTag = `<script id="deployme-initial-job" type="application/json">${escapeJsonForScriptTag({ job })}</script>`;
     html = html.replace('</head>', `  ${jsonLdTag}\n    ${stateTag}\n  </head>`);
+
+    const ssrBody =
+      `<div id="root"><main class="container"><article class="about-card job-detail-card">` +
+      `<h1 class="job-detail-title" dir="auto">${escapeHtmlText(job.title)}</h1>` +
+      `<p dir="auto">${escapeHtmlText(job.company)}</p>` +
+      `<div class="job-detail-description" dir="auto">${escapeHtmlText(plainDesc.slice(0, 800))}</div>` +
+      `</article></main></div>`;
+    html = html.replace(/<div\s+id=["']root["']\s*><\/div>/i, ssrBody);
     return html;
   }
 
