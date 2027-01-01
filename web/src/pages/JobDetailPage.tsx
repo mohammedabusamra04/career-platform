@@ -18,6 +18,22 @@ import {
   formatRelativeDate,
 } from '../utils/jobDisplay.js';
 
+function toSafeExternalHref(rawHref: string): string {
+  const trimmed = rawHref.trim();
+  if (!trimmed) {
+    return '#';
+  }
+  try {
+    const parsed = new URL(trimmed, window.location.origin);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+  } catch {
+    return '#';
+  }
+  return '#';
+}
+
 interface JobDetailPageProps {
   slugId: string;
   lang: UiLang;
@@ -183,6 +199,8 @@ export function JobDetailPage({
     }
   };
 
+  const safeApplyHref = toSafeExternalHref(job.applyPath);
+
   return (
     <main className="container">
       <article className="about-card job-detail-card">
@@ -261,7 +279,7 @@ export function JobDetailPage({
             </span>
           </button>
 
-          <a href={job.applyPath} target="_blank" rel="noopener noreferrer" className="apply-btn">
+          <a href={safeApplyHref} target="_blank" rel="noopener noreferrer" className="apply-btn">
             <span>{t.apply}</span>
             <ExternalLink size={14} aria-hidden="true" />
           </a>
