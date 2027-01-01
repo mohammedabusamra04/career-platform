@@ -33,8 +33,12 @@ export function StatsTicker({ stats, lang }: StatsTickerProps) {
     };
   }, []);
 
-  if (!stats || hiddenBelow480) {
+  if (hiddenBelow480) {
     return null;
+  }
+
+  if (!stats) {
+    return <div className="stats-ticker-wrap stats-ticker-placeholder" aria-hidden="true" />;
   }
 
   const t = getUiCopy(lang);
@@ -78,7 +82,6 @@ export function StatsTicker({ stats, lang }: StatsTickerProps) {
 
   return (
     <div className="stats-ticker-wrap" role="region" aria-label="Live market statistics">
-      <style>{`@media (max-width: 479px) { .stats-ticker-wrap { display: none; } }`}</style>
       <div className="stats-ticker-track">
         {renderGroup('primary', false)}
         {renderGroup('clone', true)}
