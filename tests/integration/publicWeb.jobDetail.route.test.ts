@@ -145,12 +145,13 @@ describe('TASK-82: SSR job detail route, per-route canonical, 404, and sitemap.x
     );
   });
 
-  it('returns 200 with JobPosting JSON-LD and canonical URL for an active job', async () => {
+  it('returns 200 with JobPosting JSON-LD, SSR <h1>, and canonical URL for an active job', async () => {
     const res = await fetch(`${baseUrl}/jobs/senior-backend-engineer-41e24acb`);
     const html = await res.text();
 
     expect(res.status).toBe(200);
     expect(html).toContain('Senior Backend Engineer');
+    expect(html).toMatch(/<h1[^>]*>Senior Backend Engineer<\/h1>/);
     expect(html).toContain('Acme Cloud');
     expect(html).toContain(
       '<link rel="canonical" href="https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-41e24acb" />',
@@ -158,6 +159,14 @@ describe('TASK-82: SSR job detail route, per-route canonical, 404, and sitemap.x
     expect(html).toContain('application/ld+json');
     expect(html).toContain('"@type":"JobPosting"');
     expect(html).toContain('"jobLocationType":"TELECOMMUTE"');
+  });
+
+  it('redirects (301) when a valid job short id is requested with a wrong slug', async () => {
+    const res = await fetch(`${baseUrl}/jobs/totally-wrong-slug-41e24acb`, {
+      redirect: 'manual',
+    });
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('/jobs/senior-backend-engineer-41e24acb');
   });
 
   it('returns HTTP 404 for unknown or expired job ids', async () => {

@@ -22,10 +22,11 @@ describe('TASK-81: web/index.html head tags, self-hosted fonts, favicon, and Ope
     expect(html).not.toContain('fonts.gstatic.com');
   });
 
-  it('preloads exactly one self-hosted woff2 hero font (ibm-plex-sans-arabic-700)', () => {
+  it('preloads exactly one self-hosted woff2 hero font on a single line (ibm-plex-sans-arabic-700)', () => {
     const html = readIndexHtml();
     const preloads = html.match(/<link[^>]+rel=["']preload["'][^>]+as=["']font["'][^>]*>/gi) ?? [];
     expect(preloads).toHaveLength(1);
+    expect(preloads[0]).not.toContain('\n');
     expect(preloads[0]).toMatch(/href=["']\/fonts\/ibm-plex-sans-arabic-700\.woff2["']/i);
   });
 

@@ -94,4 +94,48 @@ describe('TASK-82: JobPosting JSON-LD builder', () => {
       },
     });
   });
+
+  it('infers employmentType and TELECOMMUTE from description when workType/remoteScope are UNKNOWN and ignores "Not specified" location', () => {
+    const job = makeJob({
+      title: 'Senior Backend Engineer, Growth @ Horizon3',
+      company: 'Horizon3ai',
+      location: 'Not specified',
+      country: null,
+      remoteScope: RemoteScope.UNKNOWN,
+      workType: WorkType.UNKNOWN,
+      description:
+        'Horizon3 is a fast-growing, remote cybersecurity company. All full-time roles are eligible for equity.',
+    });
+    const jsonLd = buildJobPostingJsonLd(
+      job,
+      'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-growth-horizon3-41e24acb',
+    );
+
+    expect(jsonLd.employmentType).toBe('FULL_TIME');
+    expect(jsonLd.jobLocationType).toBe('TELECOMMUTE');
+    expect(JSON.stringify(jsonLd)).not.toContain('Not specified');
+    expect(jsonLd.jobLocation).toBeUndefined();
+  });
+
+  it('extracts addressCountry from location when country is null and omits placeholder locality', () => {
+    const job = makeJob({
+      remoteScope: RemoteScope.COUNTRY,
+      location: 'Berlin, Germany',
+      country: null,
+      workType: WorkType.FULL_TIME,
+    });
+    const jsonLd = buildJobPostingJsonLd(
+      job,
+      'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-41e24acb',
+    );
+
+    expect(jsonLd.jobLocation).toEqual({
+      '@type': 'Place',
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'Berlin, Germany',
+        addressCountry: 'Germany',
+      },
+    });
+  });
 });
