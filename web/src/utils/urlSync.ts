@@ -12,7 +12,60 @@ export interface JobFiltersState {
   page: number;
 }
 
-export const DEFAULT_LOCAL_COUNTRY = 'PS';
+const TIMEZONE_TO_COUNTRY: Readonly<Record<string, string>> = {
+  // Palestine
+  'Asia/Gaza': 'PS',
+  'Asia/Hebron': 'PS',
+  // Egypt
+  'Africa/Cairo': 'EG',
+  // Jordan
+  'Asia/Amman': 'JO',
+  // Gulf
+  'Asia/Riyadh': 'SA',
+  'Asia/Dubai': 'AE',
+  'Asia/Qatar': 'QA',
+  'Asia/Kuwait': 'KW',
+  // Other Arab countries in COUNTRY_OPTIONS
+  'Asia/Beirut': 'LB',
+  'Africa/Casablanca': 'MA',
+  'Africa/El_Aaiun': 'MA',
+  'Africa/Tunis': 'TN',
+  // Europe in COUNTRY_OPTIONS
+  'Europe/Berlin': 'DE',
+  'Europe/Busingen': 'DE',
+  'Europe/London': 'GB',
+  // USA
+  'America/New_York': 'US',
+  'America/Chicago': 'US',
+  'America/Denver': 'US',
+  'America/Los_Angeles': 'US',
+  'America/Phoenix': 'US',
+  'America/Anchorage': 'US',
+  'America/Detroit': 'US',
+  'America/Adak': 'US',
+  'Pacific/Honolulu': 'US',
+  'US/Eastern': 'US',
+  'US/Central': 'US',
+  'US/Mountain': 'US',
+  'US/Pacific': 'US',
+  'US/Alaska': 'US',
+  'US/Hawaii': 'US',
+};
+
+export function detectDefaultLocalCountry(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!tz) return 'PS';
+    if (tz.startsWith('America/Indiana/') || tz.startsWith('America/Kentucky/')) {
+      return 'US';
+    }
+    return TIMEZONE_TO_COUNTRY[tz] ?? 'PS';
+  } catch {
+    return 'PS';
+  }
+}
+
+export const DEFAULT_LOCAL_COUNTRY = detectDefaultLocalCountry();
 
 export const DEFAULT_FILTERS: JobFiltersState = {
   q: '',
