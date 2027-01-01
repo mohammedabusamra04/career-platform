@@ -1,4 +1,5 @@
 import { Building2, ExternalLink, MapPin } from 'lucide-react';
+import { buildJobPath } from '../../../src/modules/publicWeb/jobSlug.js';
 import {
   formatScopeLabel,
   getSpecLabel,
@@ -21,6 +22,7 @@ interface JobCardProps {
   job: PublicJobItem;
   lang: UiLang;
   onPreview: (job: PublicJobItem) => void;
+  onNavigateJob?: (jobPath: string, job: PublicJobItem) => void;
   isFresh?: boolean;
   hasActiveFilter?: boolean;
   isVisited?: boolean;
@@ -30,10 +32,12 @@ export function JobCard({
   job,
   lang,
   onPreview,
+  onNavigateJob,
   isFresh = false,
   hasActiveFilter = false,
   isVisited = false,
 }: JobCardProps) {
+  const jobPath = job.slugPath ?? buildJobPath(job.title, job.id);
   const t = getUiCopy(lang);
   const specLabel = getSpecLabel(job.primarySpecialization, lang);
   const scopeLabel = formatScopeLabel(job.remoteScope, job.location, job.country, lang);
@@ -53,16 +57,26 @@ export function JobCard({
 
   return (
     <article className={`job-card ${stateClass}`.trim()}>
-      <button
-        type="button"
+      <a
+        href={jobPath}
         className="job-title-btn"
         dir="auto"
-        onClick={() => {
-          onPreview(job);
+        onClick={(e) => {
+          if (
+            onNavigateJob &&
+            !e.metaKey &&
+            !e.ctrlKey &&
+            !e.shiftKey &&
+            !e.altKey &&
+            e.button === 0
+          ) {
+            e.preventDefault();
+            onNavigateJob(jobPath, job);
+          }
         }}
       >
         {job.title}
-      </button>
+      </a>
 
       <div className="meta-line">
         <span className="job-meta-item">

@@ -20,6 +20,7 @@ export interface PublicJobItem {
   publishedAt: string;
   dateSource?: PublicJobDateSource;
   applyPath: string;
+  slugPath?: string;
 }
 
 export type PublicTimeWindow = '24h' | '3d' | '7d' | '30d';

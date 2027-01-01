@@ -58,6 +58,16 @@ export function createPublicWebRouter(deps: PublicWebRouterDeps): Router {
     res.success({ data });
   };
 
+  const handleGetJobDetail = async (req: Request, res: Response): Promise<void> => {
+    const rawSlugId = req.params.slugId;
+    const slugId = Array.isArray(rawSlugId) ? rawSlugId[0] : rawSlugId;
+    const result = await deps.publicJobsService.getPublicJobDetailBySlugOrId(slugId);
+    if (!result) {
+      throw AppError.notFound('Job listing not found or expired');
+    }
+    res.success({ data: result.dto });
+  };
+
   const handleGetStats = async (_req: Request, res: Response): Promise<void> => {
     const data = await deps.publicStatsService.getStats();
     res.success({ data });
@@ -82,6 +92,10 @@ export function createPublicWebRouter(deps: PublicWebRouterDeps): Router {
 
   router.get('/jobs', createIpRateLimitMiddleware(jobsLimiter), (req, res, next) => {
     void handleGetJobs(req, res).catch(next);
+  });
+
+  router.get('/jobs/:slugId', createIpRateLimitMiddleware(jobsLimiter), (req, res, next) => {
+    void handleGetJobDetail(req, res).catch(next);
   });
 
   router.get('/stats', createIpRateLimitMiddleware(statsLimiter), (req, res, next) => {

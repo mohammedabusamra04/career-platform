@@ -1,5 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { load } from 'cheerio';
 import { describe, expect, it } from 'vitest';
 import { Header } from '../../../web/src/components/Header.js';
 
@@ -24,9 +25,7 @@ describe('TASK-81: Header language toggle accessible name (WCAG 2.5.3)', () => {
       expect(btnMatch, `missing language toggle button for lang=${lang}`).toBeTruthy();
 
       const openTag = btnMatch![0];
-      const parser = new DOMParser();
-      const parsed = parser.parseFromString(btnMatch![1], 'text/html');
-      const innerText = (parsed.body.textContent ?? '').trim();
+      const innerText = load(btnMatch![1]).root().text().trim();
       expect(innerText).toBe(expectedVisible);
 
       const ariaLabelMatch = /aria-label="([^"]*)"/i.exec(openTag);

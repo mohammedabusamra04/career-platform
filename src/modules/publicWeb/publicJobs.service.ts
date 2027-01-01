@@ -22,8 +22,10 @@ import type {
   JobDateSource,
   JobEntity,
   PublicJobsCursor,
+  SitemapJobRow,
 } from '../jobs/repositories/job.repository.interface.js';
 import { sanitizeCompanyName } from '../jobs/sanitization/companySanitizer.js';
+import { buildJobPath, parseJobLookupToken } from './jobSlug.js';
 import {
   APPROVED_PUBLIC_EXPERIENCES,
   APPROVED_PUBLIC_MARKETS,
@@ -356,6 +358,45 @@ export class PublicJobsService {
     return matched;
   }
 
+  public async getPublicJobDetailBySlugOrId(
+    slugOrId: string,
+  ): Promise<{ entity: JobEntity; dto: PublicJobDto } | null> {
+    const { lookupId } = parseJobLookupToken(slugOrId);
+    if (!lookupId) {
+      return null;
+    }
+
+    const job = this.jobRepository.findPublicJobByIdOrPrefix
+      ? await this.jobRepository.findPublicJobByIdOrPrefix(lookupId)
+      : await this.jobRepository.findById(lookupId);
+
+    if (!job) {
+      return null;
+    }
+    if (job.status !== 'ACTIVE' || (job.analysisStatus && job.analysisStatus !== 'READY')) {
+      return null;
+    }
+
+    return {
+      entity: job,
+      dto: this.mapToDto(job),
+    };
+  }
+
+  public async getActiveSitemapEntries(limit: number = 5000): Promise<SitemapJobRow[]> {
+    if (this.jobRepository.findActiveJobsForSitemap) {
+      return this.jobRepository.findActiveJobsForSitemap(limit);
+    }
+    const jobs = await this.jobRepository.findActiveJobs({ limit });
+    return jobs.map((job) => ({
+      id: job.id,
+      title: job.title,
+      lastSeenAt: job.lastSeenAt,
+      enrichedAt: job.enrichedAt ?? null,
+      publishedAt: job.publishedAt,
+    }));
+  }
+
   private mapToDto(job: JobEntity): PublicJobDto {
     const effectiveDate = resolveEffectivePublicDate(job.publishedAt, job.scrapedAt);
     const dateSource: JobDateSource = job.dateSource ?? (job.publishedAt ? 'PUBLISHED' : 'SCRAPED');
@@ -379,6 +420,7 @@ export class PublicJobsService {
       publishedAt: effectiveDate.toISOString(),
       dateSource,
       applyPath: `/go/${encodeURIComponent(job.id)}`,
+      slugPath: buildJobPath(job.title, job.id),
     };
   }
 }
