@@ -1,23 +1,23 @@
+import { load } from 'cheerio';
 import ms from 'ms';
 import { RemoteScope, WorkType } from '../../shared/types/domain.types.js';
 import type { JobEntity } from '../jobs/repositories/job.repository.interface.js';
-import { sanitizeCompanyName } from '../jobs/sanitization/companySanitizer.js';
-import { isPlaceholderCompany } from '../jobs/sanitization/companySanitizer.js';
+import {
+  isPlaceholderCompany,
+  sanitizeCompanyName,
+} from '../jobs/sanitization/companySanitizer.js';
 
 const DEFAULT_VALID_THROUGH_MS = ms('21d');
 const MAX_DESCRIPTION_CHARS = 5000;
 
 function stripHtmlToPlainText(raw: string): string {
-  return raw
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
+  if (!raw.includes('<') && !raw.includes('&')) {
+    return raw.replace(/\s+/g, ' ').trim();
+  }
+  const $ = load(raw);
+  $('script, style').remove();
+  $('p, div, li, br, h1, h2, h3, h4, h5, h6, tr').after(' ');
+  return $.root().text().replace(/\s+/g, ' ').trim();
 }
 
 function mapEmploymentType(workType: WorkType | string): string | undefined {

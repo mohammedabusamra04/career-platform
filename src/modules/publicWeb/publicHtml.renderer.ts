@@ -23,7 +23,7 @@ function escapeHtmlText(value: string): string {
 }
 
 function escapeJsonForScriptTag(value: unknown): string {
-  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/-->/g, '--\\>');
+  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
 }
 
 function replaceMetaOrLink(
