@@ -935,21 +935,21 @@ export class PrismaJobRepository implements IJobRepository {
       return { updated: 0, expired: 0 };
     }
 
-    const grouped = new Map<
-      string,
-      { linkStatus: JobLinkStatus; checkedAt: Date; ids: string[] }
-    >();
+    // One timestamp for the whole sweep. Stamping every verdict separately turned
+    // this into one updateMany per link inside a single interactive transaction,
+    // which outlived Prisma's transaction window and failed the run (TASK-80).
+    const checkedAt = verdicts.reduce(
+      (latest, verdict) => (verdict.checkedAt > latest ? verdict.checkedAt : latest),
+      verdicts[0]!.checkedAt,
+    );
+
+    const grouped = new Map<JobLinkStatus, string[]>();
     for (const verdict of verdicts) {
-      const key = `${verdict.linkStatus}:${verdict.checkedAt.toISOString()}`;
-      const existing = grouped.get(key);
-      if (existing) {
-        existing.ids.push(verdict.jobId);
+      const ids = grouped.get(verdict.linkStatus);
+      if (ids) {
+        ids.push(verdict.jobId);
       } else {
-        grouped.set(key, {
-          linkStatus: verdict.linkStatus,
-          checkedAt: verdict.checkedAt,
-          ids: [verdict.jobId],
-        });
+        grouped.set(verdict.linkStatus, [verdict.jobId]);
       }
     }
 
@@ -957,17 +957,17 @@ export class PrismaJobRepository implements IJobRepository {
       let updated = 0;
       let expired = 0;
 
-      for (const batch of grouped.values()) {
+      for (const [linkStatus, ids] of grouped.entries()) {
         const result = await tx.job.updateMany({
-          where: { id: { in: batch.ids } },
+          where: { id: { in: ids } },
           data: {
-            linkStatus: batch.linkStatus,
-            linkCheckedAt: batch.checkedAt,
-            ...(batch.linkStatus === 'DEAD' ? { status: 'EXPIRED' } : {}),
+            linkStatus,
+            linkCheckedAt: checkedAt,
+            ...(linkStatus === 'DEAD' ? { status: 'EXPIRED' } : {}),
           },
         });
         updated += result.count;
-        if (batch.linkStatus === 'DEAD') {
+        if (linkStatus === 'DEAD') {
           expired += result.count;
         }
       }
