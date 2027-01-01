@@ -18,9 +18,10 @@ import { PaginationBar } from '../components/PaginationBar.js';
 interface JobsPageProps {
   lang: UiLang;
   stats: PublicStatsData | null;
+  onNavigateJob?: (jobPath: string, job: PublicJobItem) => void;
 }
 
-export function JobsPage({ lang, stats }: JobsPageProps) {
+export function JobsPage({ lang, stats, onNavigateJob }: JobsPageProps) {
   const t = getUiCopy(lang);
   const [filters, setFilters] = useState<JobFiltersState>(() =>
     readFiltersFromUrl(window.location.search),
@@ -224,6 +225,7 @@ export function JobsPage({ lang, stats }: JobsPageProps) {
                 job={job}
                 lang={lang}
                 onPreview={handlePreviewJob}
+                onNavigateJob={onNavigateJob}
                 isFresh={isFresh}
                 hasActiveFilter={hasActiveFilter}
                 isVisited={visitedIds.has(job.id)}

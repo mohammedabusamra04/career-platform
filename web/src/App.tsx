@@ -1,10 +1,41 @@
 import { useEffect, useState } from 'react';
 import type { UiLang } from './i18n/copy.js';
-import type { PublicStatsData } from './types/publicApi.js';
+import type { PublicJobItem, PublicStatsData } from './types/publicApi.js';
 import { Header } from './components/Header.js';
 import { StatsTicker } from './components/StatsTicker.js';
 import { JobsPage } from './pages/JobsPage.js';
 import { AboutPage } from './pages/AboutPage.js';
+import { JobDetailPage } from './pages/JobDetailPage.js';
+
+interface InitialHydrationState {
+  job?: PublicJobItem;
+  notFound?: boolean;
+}
+
+function readInitialHydration(): InitialHydrationState {
+  if (typeof document === 'undefined') {
+    return {};
+  }
+  try {
+    const el = document.getElementById('deployme-initial-job');
+    if (!el?.textContent) {
+      return {};
+    }
+    return JSON.parse(el.textContent) as InitialHydrationState;
+  } catch {
+    return {};
+  }
+}
+
+function resolveRoutePath(pathname: string): string {
+  if (pathname === '/about') {
+    return '/about';
+  }
+  if (/^\/jobs\/[^/]+$/.test(pathname)) {
+    return pathname;
+  }
+  return '/';
+}
 
 function getInitialLang(): UiLang {
   const saved = window.localStorage.getItem('deployme_lang');
@@ -20,8 +51,10 @@ function getInitialTheme(): 'light' | 'dark' {
 }
 
 export function App() {
-  const [path, setPath] = useState<'/' | '/about'>(() =>
-    window.location.pathname === '/about' ? '/about' : '/',
+  const [initialHydration] = useState<InitialHydrationState>(() => readInitialHydration());
+  const [path, setPath] = useState<string>(() => resolveRoutePath(window.location.pathname));
+  const [selectedJobCache, setSelectedJobCache] = useState<PublicJobItem | null>(
+    () => initialHydration.job ?? null,
   );
   const [lang, setLang] = useState<UiLang>(getInitialLang);
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
@@ -29,7 +62,7 @@ export function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      setPath(window.location.pathname === '/about' ? '/about' : '/');
+      setPath(resolveRoutePath(window.location.pathname));
     };
     window.addEventListener('popstate', onPopState);
     return () => {
@@ -49,6 +82,18 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
+    const canonicalEl = document.querySelector('link[rel="canonical"]');
+    if (canonicalEl) {
+      canonicalEl.setAttribute('href', `${window.location.origin}${path}`);
+    }
+    if (path === '/') {
+      document.title = 'DeployMe — كل فرص التقنية، بمكان واحد';
+    } else if (path === '/about') {
+      document.title = 'عن DeployMe — كل فرص التقنية، بمكان واحد';
+    }
+  }, [path]);
+
+  useEffect(() => {
     fetch('/api/public/stats')
       .then((res) => (res.ok ? res.json() : null))
       .then((json: { data?: PublicStatsData } | null) => {
@@ -59,12 +104,20 @@ export function App() {
       .catch(() => {});
   }, []);
 
-  const navigate = (nextPath: '/' | '/about') => {
+  const navigate = (nextPath: string) => {
     if (nextPath !== path) {
       window.history.pushState(null, '', nextPath);
       setPath(nextPath);
+      window.scrollTo({ top: 0 });
     }
   };
+
+  const handleNavigateJob = (jobPath: string, job: PublicJobItem) => {
+    setSelectedJobCache(job);
+    navigate(jobPath);
+  };
+
+  const jobSlugIdMatch = /^\/jobs\/([^/]+)$/.exec(path);
 
   return (
     <div className="app-shell">
@@ -84,9 +137,23 @@ export function App() {
         }}
       />
 
-      {path !== '/about' && <StatsTicker stats={stats} lang={lang} />}
+      {path === '/' && <StatsTicker stats={stats} lang={lang} />}
 
-      {path === '/about' ? <AboutPage lang={lang} /> : <JobsPage lang={lang} stats={stats} />}
+      {path === '/about' ? (
+        <AboutPage lang={lang} />
+      ) : jobSlugIdMatch ? (
+        <JobDetailPage
+          slugId={decodeURIComponent(jobSlugIdMatch[1])}
+          lang={lang}
+          initialJob={selectedJobCache}
+          initialNotFound={Boolean(initialHydration.notFound && !selectedJobCache)}
+          onNavigateHome={() => {
+            navigate('/');
+          }}
+        />
+      ) : (
+        <JobsPage lang={lang} stats={stats} onNavigateJob={handleNavigateJob} />
+      )}
 
       <footer className="site-footer">
         <div className="container">

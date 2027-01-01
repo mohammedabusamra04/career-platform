@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Allow: /jobs/
+Disallow: /api/
+Disallow: /internal/
+
+Sitemap: https://career-platform-6p7y.onrender.com/sitemap.xml
+

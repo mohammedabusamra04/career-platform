@@ -8,6 +8,8 @@ import jobPipelineRouter from './modules/jobs/job.pipeline.route.js';
 import jobCollectionRouter from './modules/jobs/job.collection.route.js';
 import jobIngestRouter from './modules/jobs/job.ingest.route.js';
 import { createPublicWebRouter } from './modules/publicWeb/publicWeb.route.js';
+import { createPublicPagesRouter } from './modules/publicWeb/publicPages.route.js';
+import { PublicHtmlRenderer } from './modules/publicWeb/publicHtml.renderer.js';
 import { createGoRedirectHandler } from './modules/publicWeb/goRedirect.handler.js';
 import env from './config/env.js';
 import redisClient from './config/redis.js';
@@ -142,14 +144,27 @@ app.post('/internal/digest/run', requirePipelineAuth, async (_req, res, next) =>
   }
 });
 
-app.get(['/', '/about'], (_req, res) => {
-  res.sendFile('index.html', { root: 'dist/web' }, (err) => {
-    if (err && !res.headersSent) {
-      res.success({
-        message: 'AI Career Platform API is running',
+const publicHtmlRenderer = new PublicHtmlRenderer();
+let publicPagesRouter: ReturnType<typeof createPublicPagesRouter> | null = null;
+
+app.use((req, res, next) => {
+  if (
+    req.method === 'GET' &&
+    (req.path === '/' ||
+      req.path === '/about' ||
+      req.path === '/sitemap.xml' ||
+      /^\/jobs\/[^/]+$/.test(req.path))
+  ) {
+    if (!publicPagesRouter) {
+      publicPagesRouter = createPublicPagesRouter({
+        publicJobsService: services.publicJobsService,
+        htmlRenderer: publicHtmlRenderer,
       });
     }
-  });
+    publicPagesRouter(req, res, next);
+    return;
+  }
+  next();
 });
 
 function bytesToMegabytes(bytes: number): number {

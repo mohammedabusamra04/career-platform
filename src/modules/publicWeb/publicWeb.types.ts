@@ -98,6 +98,7 @@ export interface PublicJobDto {
   publishedAt: string;
   dateSource: JobDateSource;
   applyPath: string;
+  slugPath: string;
 }
 
 export interface PublicJobsMeta {

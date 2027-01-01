@@ -175,6 +175,14 @@ export interface PublicStatsCandidateRow {
   analysisStatus?: JobAnalysisStatus;
 }
 
+export interface SitemapJobRow {
+  id: string;
+  title: string;
+  lastSeenAt: Date;
+  enrichedAt: Date | null;
+  publishedAt: Date;
+}
+
 export interface IJobRepository {
   upsertJob(jobData: NormalizedJobInput): Promise<JobEntity>;
   upsertJobWithResult(jobData: NormalizedJobInput): Promise<UpsertResult>;
@@ -209,6 +217,8 @@ export interface IJobRepository {
   findPublicJobsCandidates?(query: PublicJobsRepoQuery): Promise<JobEntity[]>;
   findPublicJobsCandidatesPage?(query: PublicJobsRepoQuery): Promise<JobEntity[]>;
   findPublicStatsCandidates?(since: Date): Promise<PublicStatsCandidateRow[]>;
+  findPublicJobByIdOrPrefix?(token: string): Promise<JobEntity | null>;
+  findActiveJobsForSitemap?(limit?: number): Promise<SitemapJobRow[]>;
   existsAny?(): Promise<boolean>;
   expireStaleJobs(retentionDays?: number, now?: Date): Promise<number>;
   markJobAsClosed(idOrDeduplicationKey: string, reason?: string): Promise<JobEntity>;

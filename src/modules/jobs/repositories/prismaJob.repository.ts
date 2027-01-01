@@ -17,6 +17,7 @@ import type {
   ExplorerJobQuery,
   PublicJobsRepoQuery,
   PublicStatsCandidateRow,
+  SitemapJobRow,
   UpsertResult,
   ExistingDeduplicationMatch,
   JobEnrichmentCompletionInput,
@@ -1094,6 +1095,42 @@ export class PrismaJobRepository implements IJobRepository {
         updated += res.count;
       }
       return updated;
+    });
+  }
+
+  public async findPublicJobByIdOrPrefix(token: string): Promise<JobEntity | null> {
+    const cleaned = token.trim().toLowerCase();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(cleaned);
+    const isHexPrefix = /^[0-9a-f]{8}$/.test(cleaned);
+    if (!isUuid && !isHexPrefix) {
+      return null;
+    }
+
+    const record = await this.db.job.findFirst({
+      where: {
+        id: isUuid ? cleaned : { startsWith: cleaned },
+        status: 'ACTIVE',
+        analysisStatus: 'READY',
+      },
+    });
+    return record ? this.mapToEntity(record) : null;
+  }
+
+  public async findActiveJobsForSitemap(limit: number = 5000): Promise<SitemapJobRow[]> {
+    return this.db.job.findMany({
+      where: {
+        status: 'ACTIVE',
+        analysisStatus: 'READY',
+      },
+      select: {
+        id: true,
+        title: true,
+        lastSeenAt: true,
+        enrichedAt: true,
+        publishedAt: true,
+      },
+      orderBy: { publishedAt: 'desc' },
+      take: limit,
     });
   }
 
