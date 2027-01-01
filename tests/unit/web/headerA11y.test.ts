@@ -24,7 +24,9 @@ describe('TASK-81: Header language toggle accessible name (WCAG 2.5.3)', () => {
       expect(btnMatch, `missing language toggle button for lang=${lang}`).toBeTruthy();
 
       const openTag = btnMatch![0];
-      const innerText = btnMatch![1].replace(/<[^>]+>/g, '').trim();
+      const parser = new DOMParser();
+      const parsed = parser.parseFromString(btnMatch![1], 'text/html');
+      const innerText = (parsed.body.textContent ?? '').trim();
       expect(innerText).toBe(expectedVisible);
 
       const ariaLabelMatch = /aria-label="([^"]*)"/i.exec(openTag);
