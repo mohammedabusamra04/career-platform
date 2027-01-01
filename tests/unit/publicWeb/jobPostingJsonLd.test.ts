@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ExperienceLevel,
+  JobAnalysisStatus,
+  JobStatus,
+  RemoteScope,
+  Specialization,
+  WorkType,
+} from '../../../src/shared/types/domain.types.js';
+import type { JobEntity } from '../../../src/modules/jobs/repositories/job.repository.interface.js';
+import { buildJobPostingJsonLd } from '../../../src/modules/publicWeb/jobPostingJsonLd.js';
+
+function makeJob(overrides: Partial<JobEntity> = {}): JobEntity {
+  const publishedAt = new Date('2027-01-01T10:00:00.000Z');
+  const lastSeenAt = new Date('2027-01-01T18:00:00.000Z');
+  return {
+    id: '41e24acb-9b2f-4c8d-8e1a-1234567890ab',
+    deduplicationKey: 'dedup-1',
+    semanticKey: 'sem-1',
+    title: 'Senior Backend Engineer',
+    company: 'Acme Cloud',
+    source: 'remotive',
+    url: 'https://example.com/jobs/1',
+    applicationUrl: 'https://example.com/apply/1',
+    location: 'Remote',
+    country: null,
+    remoteScope: RemoteScope.WORLDWIDE,
+    primarySpecialization: Specialization.BACKEND,
+    secondarySpecialization: null,
+    experienceLevel: ExperienceLevel.SENIOR,
+    workType: WorkType.FULL_TIME,
+    description: '<p>Build resilient APIs with <strong>TypeScript</strong> and Postgres.</p>',
+    skills: ['TypeScript', 'PostgreSQL'],
+    salaryMin: null,
+    salaryMax: null,
+    currency: null,
+    publishedAt,
+    scrapedAt: publishedAt,
+    lastSeenAt,
+    status: JobStatus.ACTIVE,
+    analysisStatus: JobAnalysisStatus.READY,
+    ...overrides,
+  };
+}
+
+describe('TASK-82: JobPosting JSON-LD builder', () => {
+  it('builds valid Schema.org JobPosting with TELECOMMUTE for remote jobs and ISO validThrough', () => {
+    const job = makeJob();
+    const canonicalUrl =
+      'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-41e24acb';
+    const jsonLd = buildJobPostingJsonLd(job, canonicalUrl);
+
+    expect(jsonLd['@context']).toBe('https://schema.org');
+    expect(jsonLd['@type']).toBe('JobPosting');
+    expect(jsonLd.title).toBe('Senior Backend Engineer');
+    expect(jsonLd.description).toBe('Build resilient APIs with TypeScript and Postgres.');
+    expect(jsonLd.datePosted).toBe('2027-01-01T10:00:00.000Z');
+    expect(jsonLd.employmentType).toBe('FULL_TIME');
+    expect(jsonLd.hiringOrganization).toEqual({
+      '@type': 'Organization',
+      name: 'Acme Cloud',
+    });
+    expect(jsonLd.jobLocationType).toBe('TELECOMMUTE');
+    expect(jsonLd.directApply).toBe(true);
+    expect(jsonLd.url).toBe(canonicalUrl);
+    expect(typeof jsonLd.validThrough).toBe('string');
+    expect(Number.isNaN(Date.parse(String(jsonLd.validThrough)))).toBe(false);
+
+    // Ensure no undefined values appear anywhere in the serialized payload
+    const serialized = JSON.stringify(jsonLd);
+    expect(serialized).not.toContain('undefined');
+  });
+
+  it('includes jobLocation for non-remote jobs and omits unknown employmentType instead of inventing it', () => {
+    const job = makeJob({
+      remoteScope: RemoteScope.COUNTRY,
+      location: 'Ramallah',
+      country: 'PS',
+      workType: WorkType.UNKNOWN,
+    });
+    const jsonLd = buildJobPostingJsonLd(
+      job,
+      'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-41e24acb',
+    );
+
+    expect(jsonLd.employmentType).toBeUndefined();
+    expect(jsonLd.jobLocationType).toBeUndefined();
+    expect(jsonLd.jobLocation).toEqual({
+      '@type': 'Place',
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'Ramallah',
+        addressCountry: 'PS',
+      },
+    });
+  });
+});

@@ -22,11 +22,22 @@ describe('TASK-81: web/index.html head tags, self-hosted fonts, favicon, and Ope
     expect(html).not.toContain('fonts.gstatic.com');
   });
 
-  it('preloads at least one self-hosted woff2 hero font', () => {
+  it('preloads exactly one self-hosted woff2 hero font (ibm-plex-sans-arabic-700)', () => {
     const html = readIndexHtml();
-    expect(html).toMatch(
-      /<link[^>]+rel=["']preload["'][^>]+as=["']font["'][^>]+href=["']\/fonts\/[^"']+\.woff2["']/i,
-    );
+    const preloads = html.match(/<link[^>]+rel=["']preload["'][^>]+as=["']font["'][^>]*>/gi) ?? [];
+    expect(preloads).toHaveLength(1);
+    expect(preloads[0]).toMatch(/href=["']\/fonts\/ibm-plex-sans-arabic-700\.woff2["']/i);
+  });
+
+  it('uses ar_PS for og:locale and declares valid robots.txt for /jobs/ and sitemap.xml', () => {
+    const html = readIndexHtml();
+    expect(html).toMatch(/<meta[^>]+property=["']og:locale["'][^>]+content=["']ar_PS["']/i);
+
+    const robotsPath = path.join(webRoot, 'public', 'robots.txt');
+    expect(fs.existsSync(robotsPath), `missing robots.txt at ${robotsPath}`).toBe(true);
+    const robots = fs.readFileSync(robotsPath, 'utf8');
+    expect(robots).toMatch(/Allow:\s*\/jobs\//i);
+    expect(robots).toMatch(/Sitemap:\s*https:\/\/[^\s]+\/sitemap\.xml/i);
   });
 
   it('declares Open Graph, Twitter Card, and canonical tags with existing og:image asset', () => {
