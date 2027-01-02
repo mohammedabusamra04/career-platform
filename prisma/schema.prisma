@@ -147,7 +147,7 @@ model Job {
   location                String?
   country                 String?
   remoteScope             RemoteScope       @default(UNKNOWN)
-  primarySpecialization   Specialization
+  primarySpecialization   Specialization?
   secondarySpecialization Specialization?
   experienceLevel         ExperienceLevel   @default(UNKNOWN)
   workType                WorkType          @default(UNKNOWN)

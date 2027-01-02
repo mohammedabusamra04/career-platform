@@ -17,6 +17,7 @@
     "db:prune": "tsx src/scripts/dbPrune.ts",
     "db:merge-placeholder-duplicates": "tsx src/scripts/mergePlaceholderDuplicates.ts",
     "link:sweep": "tsx src/scripts/linkSweep.ts",
+    "classify:reclassify-fullstack": "tsx src/scripts/reclassifyFullstack.ts",
     "analysis:requeue": "tsx src/scripts/requeueFailedAnalyses.ts",
     "data:normalize": "tsx src/scripts/normalizeAllData.ts",
     "test:load": "vitest run tests/load",

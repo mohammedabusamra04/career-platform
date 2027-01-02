@@ -30,7 +30,7 @@ export interface JobEntity {
   location: string | null;
   country: string | null;
   remoteScope: RemoteScope;
-  primarySpecialization: Specialization;
+  primarySpecialization: Specialization | null;
   secondarySpecialization: Specialization | null;
   experienceLevel: ExperienceLevel;
   workType: WorkType;
@@ -65,7 +65,7 @@ export interface NormalizedJobInput {
   location?: string | null;
   country?: string | null;
   remoteScope?: RemoteScope;
-  primarySpecialization: Specialization;
+  primarySpecialization: Specialization | null;
   secondarySpecialization?: Specialization | null;
   experienceLevel?: ExperienceLevel;
   workType?: WorkType;
@@ -121,7 +121,7 @@ export interface ExistingDeduplicationMatch {
   semanticKey: string;
   analysisStatus: JobAnalysisStatus;
   status: JobStatus;
-  primarySpecialization: Specialization;
+  primarySpecialization: Specialization | null;
   secondarySpecialization: Specialization | null;
   remoteScope: RemoteScope;
   country: string | null;
@@ -132,7 +132,7 @@ export interface ExistingDeduplicationMatch {
 
 export interface JobEnrichmentCompletionInput {
   description: string;
-  primarySpecialization: Specialization;
+  primarySpecialization: Specialization | null;
   secondarySpecialization: Specialization | null;
   remoteScope: RemoteScope;
   country: string | null;
@@ -166,7 +166,7 @@ export interface PublicStatsCandidateRow {
   id?: string;
   workType: WorkType;
   remoteScope: RemoteScope;
-  primarySpecialization: Specialization;
+  primarySpecialization: Specialization | null;
   title: string;
   skills: string[];
   publishedAt: Date;

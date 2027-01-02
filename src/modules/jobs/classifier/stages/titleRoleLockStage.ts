@@ -12,6 +12,13 @@ import {
   hasSoftwareQaSignal,
 } from '../classificationTaxonomy.config.js';
 
+export const AI_TITLE_TOKEN_REGEX =
+  /\b(?:ai|ml|machine\s+learning|deep\s+learning|nlp|llm|llms|computer\s+vision|data\s+scientist|prompt\s+engineer|artificial\s+intelligence)\b|(?:ذكاء\s+اصطناعي|تعلم\s+الآلة|تعلم\s+عميق|شات\s+بوت|شاتبوت|بوت\s+ذكاء\s+اصطناعي|أتمتة\s+ذكية|اتمتة\s+ذكية)/i;
+
+export function hasAiTitleToken(title: string): boolean {
+  return AI_TITLE_TOKEN_REGEX.test(title);
+}
+
 export const SHARED_ROLE_PATTERNS = [
   /\b(?:platform|infrastructure|infra|cloud)\s+(?:engineer|developer|architect|lead|specialist)\b/i,
 ];
@@ -227,7 +234,15 @@ export class TitleRoleLockStage implements IClassificationStage {
       }
     }
 
-    const primarySpecialization = sortedSpecs[0][0];
+    let primarySpecialization = sortedSpecs[0][0];
+    if (
+      (primarySpecialization === Specialization.FRONTEND ||
+        primarySpecialization === Specialization.BACKEND) &&
+      (scores.get(Specialization.FRONTEND) ?? 0) >= 60 &&
+      (scores.get(Specialization.BACKEND) ?? 0) >= 60
+    ) {
+      primarySpecialization = Specialization.FULLSTACK;
+    }
     let secondarySpecialization: Specialization | null = null;
 
     const nonBackendPrimaries: Specialization[] = [

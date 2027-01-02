@@ -1,16 +1,22 @@
-import type { ExclusionRule } from './classificationTypes.js';
+import type { ExclusionRule, ExtendedExclusionEntry } from './classificationTypes.js';
 import {
+  EXPLICIT_SOFTWARE_ENGINEERING_ROLE_RE,
+  EXTENDED_NON_SOFTWARE_EXCLUSION_TABLE,
   LOOKALIKE_EXCLUSION_RULES,
   NON_SOFTWARE_DOMAIN_EXCLUSION_RULES,
+  NON_SOFTWARE_ROLE_NOUN_RE,
   isEmployerOnlyOrFragmentTitle,
 } from './classificationTaxonomy.config.js';
 
-export type { ExclusionRule };
+export type { ExclusionRule, ExtendedExclusionEntry };
+export { EXTENDED_NON_SOFTWARE_EXCLUSION_TABLE };
 
 export interface ExclusionResult {
   isExcluded: boolean;
   reason?: string;
   matchedPattern?: string;
+  matchedTerm?: string;
+  exclusionClass?: string;
 }
 
 /**
@@ -85,6 +91,14 @@ const CONTEXTUAL_EXCLUSION_RULES: readonly ExclusionRule[] = [
   },
 ];
 
+const SOFTWARE_DOMAIN_SAFE_LABELS = new Set(['sales', 'marketing/writing', 'support/admin']);
+
+function isSoftwareDomainContextSafe(title: string): boolean {
+  return (
+    EXPLICIT_SOFTWARE_ENGINEERING_ROLE_RE.test(title) && !NON_SOFTWARE_ROLE_NOUN_RE.test(title)
+  );
+}
+
 /**
  * Finds the first matching exclusion rule for a text string.
  */
@@ -104,9 +118,37 @@ export function findMatchingExclusionRule(
   return null;
 }
 
+interface ExtendedMatchResult {
+  entry: ExtendedExclusionEntry;
+  matchedTerm: string;
+}
+
+function findExtendedExclusionMatch(clean: string, normalized: string): ExtendedMatchResult | null {
+  for (const entry of EXTENDED_NON_SOFTWARE_EXCLUSION_TABLE) {
+    const cleanMatch = entry.pattern.exec(clean);
+    const normalizedMatch = cleanMatch ? null : entry.pattern.exec(normalized);
+    const match = cleanMatch ?? normalizedMatch;
+    if (!match) {
+      continue;
+    }
+    if (
+      entry.allowIfTitleMatches &&
+      (entry.allowIfTitleMatches.test(clean) || entry.allowIfTitleMatches.test(normalized)) &&
+      !NON_SOFTWARE_ROLE_NOUN_RE.test(clean)
+    ) {
+      continue;
+    }
+    return {
+      entry,
+      matchedTerm: match[0].toLowerCase().trim() || entry.term,
+    };
+  }
+  return null;
+}
+
 /**
- * TASK-30.2: Explicit Exclusion Negative Matcher.
- * Evaluates job titles against non-technical / recruiter / sales patterns prior to positive classification.
+ * TASK-30.2 & TASK-79.1: Explicit Exclusion Negative Matcher.
+ * Evaluates job titles against non-technical patterns and extended non-software exclusion table.
  */
 export class NegativeExclusionMatcher {
   private static readonly EXCLUSION_PATTERNS: readonly ExclusionRule[] = [
@@ -117,25 +159,22 @@ export class NegativeExclusionMatcher {
   ];
 
   private readonly rules: readonly ExclusionRule[];
+  private readonly useExtendedTable: boolean;
 
-  constructor(rules: readonly ExclusionRule[] = NegativeExclusionMatcher.EXCLUSION_PATTERNS) {
-    this.rules = rules;
+  constructor(rules?: readonly ExclusionRule[]) {
+    this.rules = rules ?? NegativeExclusionMatcher.EXCLUSION_PATTERNS;
+    this.useExtendedTable = rules === undefined;
   }
 
   /**
    * Normalizes Arabic text by removing diacritics/tashkeel, unifying alef, and removing separators.
    */
   public static normalizeArabic(text: string): string {
-    return (
-      text
-        // Remove tashkeel / diacritics (fatha, damma, kasra, shadda, sukun, tanween)
-        .replace(/[\u064B-\u065F\u0670]/g, '')
-        // Unify alef forms (أ, إ, آ -> ا)
-        .replace(/[أإآ]/g, 'ا')
-        // Replace slashes, dashes, brackets with space (e.g. مُعلّق/ة -> معلق ة)
-        .replace(/[\\/()_-]/g, ' ')
-        .toLowerCase()
-    );
+    return text
+      .replace(/[\u064B-\u065F\u0670]/g, '')
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/[\\/()_-]/g, ' ')
+      .toLowerCase();
   }
 
   /**
@@ -152,18 +191,39 @@ export class NegativeExclusionMatcher {
         isExcluded: true,
         reason: 'Excluded employer-only or fragment title',
         matchedPattern: 'employer_only_fragment',
+        matchedTerm: title.trim(),
+        exclusionClass: 'employer_only_fragment',
       };
     }
 
     const clean = title.trim();
     const normalized = NegativeExclusionMatcher.normalizeArabic(clean);
+
+    if (this.useExtendedTable) {
+      const extendedMatch = findExtendedExclusionMatch(clean, normalized);
+      if (extendedMatch) {
+        return {
+          isExcluded: true,
+          reason: `Excluded [${extendedMatch.entry.class}] term "${extendedMatch.matchedTerm}": ${extendedMatch.entry.reason}`,
+          matchedPattern: extendedMatch.entry.class,
+          matchedTerm: extendedMatch.matchedTerm,
+          exclusionClass: extendedMatch.entry.class,
+        };
+      }
+    }
+
     const matched = findMatchingExclusionRule(clean, this.rules, normalized);
 
     if (matched) {
+      if (SOFTWARE_DOMAIN_SAFE_LABELS.has(matched.label) && isSoftwareDomainContextSafe(clean)) {
+        return { isExcluded: false };
+      }
       return {
         isExcluded: true,
         reason: `Matched negative pattern: ${matched.label}`,
         matchedPattern: matched.label,
+        matchedTerm: matched.label,
+        exclusionClass: matched.label,
       };
     }
 
