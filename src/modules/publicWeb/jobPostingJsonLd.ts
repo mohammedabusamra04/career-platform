@@ -23,6 +23,86 @@ function stripHtmlToPlainText(raw: string): string {
   return $.root().text().replace(/\s+/g, ' ').trim();
 }
 
+const SINGLE_EMPLOYER_SOURCES: Readonly<Record<string, string>> = {
+  unifonic: 'Unifonic',
+  tabby: 'Tabby',
+  deel_careers: 'Deel',
+};
+const GENERIC_ATS_SLUGS = new Set(['jobs', 'careers', 'apply', 'embed', 'www', 'app', 'api']);
+
+function humanizeSlug(rawSlug: string): string | undefined {
+  const clean = decodeURIComponent(rawSlug).replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean || clean.length < 2) {
+    return undefined;
+  }
+  const lower = clean.toLowerCase();
+  if (GENERIC_ATS_SLUGS.has(lower) || isPlaceholderCompany(clean)) {
+    return undefined;
+  }
+  return clean.replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+}
+
+function extractEmployerFromAtsUrl(rawUrl?: string | null): string | undefined {
+  if (!rawUrl) {
+    return undefined;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return undefined;
+  }
+  const host = parsed.hostname.toLowerCase();
+  const segments = parsed.pathname.split('/').filter(Boolean);
+
+  if (
+    host === 'boards.greenhouse.io' ||
+    host === 'job-boards.greenhouse.io' ||
+    host === 'jobs.lever.co' ||
+    host === 'jobs.ashbyhq.com' ||
+    host === 'apply.workable.com' ||
+    host === 'jobs.smartrecruiters.com'
+  ) {
+    return segments[0] ? humanizeSlug(segments[0]) : undefined;
+  }
+
+  const subdomainMatch = /^([a-z0-9-]+)\.(?:teamtailor\.com|recruitee\.com|breezy\.hr)$/i.exec(
+    host,
+  );
+  if (subdomainMatch?.[1]) {
+    return humanizeSlug(subdomainMatch[1]);
+  }
+
+  return undefined;
+}
+
+/**
+ * Resolves a valid hiringOrganization name from stored company, ATS board URL, single-employer source,
+ * or the exact fallback string displayed on the page ("Direct Employer").
+ */
+export function resolveHiringOrganizationName(
+  job: Pick<JobEntity, 'company' | 'applicationUrl' | 'url' | 'source'>,
+): string {
+  const explicit = sanitizeCompanyName(job.company, '');
+  if (explicit && !isPlaceholderCompany(explicit)) {
+    return explicit;
+  }
+
+  const fromApplyUrl =
+    extractEmployerFromAtsUrl(job.applicationUrl) ?? extractEmployerFromAtsUrl(job.url);
+  if (fromApplyUrl) {
+    return fromApplyUrl;
+  }
+
+  const sourceKey = (job.source || '').trim().toLowerCase();
+  const fromSource = SINGLE_EMPLOYER_SOURCES[sourceKey];
+  if (fromSource) {
+    return fromSource;
+  }
+
+  return sanitizeCompanyName(job.company);
+}
+
 function mapEmploymentType(
   workType: WorkType | string,
   title: string,
@@ -39,10 +119,18 @@ function mapEmploymentType(
       return 'INTERN';
     default: {
       const sample = `${title} ${plainDesc.slice(0, 2500)}`;
-      if (/\bfull[- ]?time\b|دوام كامل/i.test(sample)) return 'FULL_TIME';
-      if (/\bpart[- ]?time\b|دوام جزئي/i.test(sample)) return 'PART_TIME';
-      if (/\bintern(?:ship)?\b|تدريب/i.test(sample)) return 'INTERN';
-      if (/\bcontract(?:or)?\b|\bfreelance\b/i.test(sample)) return 'CONTRACTOR';
+      if (/\bfull[- ]?time\b|\bpermanent\b|دوام\s*كامل|وظيفة\s*كاملة/i.test(sample)) {
+        return 'FULL_TIME';
+      }
+      if (/\bpart[- ]?time\b|دوام\s*جزئي/i.test(sample)) {
+        return 'PART_TIME';
+      }
+      if (/\bintern(?:ship)?\b|\bco[- ]?op\b|تدريب|متدرب/i.test(sample)) {
+        return 'INTERN';
+      }
+      if (/\bcontract(?:or)?\b|\bfreelance\b|عقد|عمل\s*حر|مستقل/i.test(sample)) {
+        return 'CONTRACTOR';
+      }
       return undefined;
     }
   }
@@ -100,20 +188,48 @@ function buildJobLocation(
 }
 
 /**
- * Builds a Schema.org `JobPosting` JSON-LD object without inventing missing fields
- * or emitting `undefined` values.
+ * Guard ensuring no incomplete JobPosting JSON-LD block is emitted to HTML.
+ */
+export function isValidJobPostingJsonLd(
+  payload: Record<string, unknown> | null | undefined,
+): payload is Record<string, unknown> {
+  if (!payload || payload['@type'] !== 'JobPosting') {
+    return false;
+  }
+  if (
+    typeof payload.title !== 'string' ||
+    !payload.title.trim() ||
+    typeof payload.description !== 'string' ||
+    !payload.description.trim() ||
+    typeof payload.datePosted !== 'string' ||
+    !payload.datePosted.trim()
+  ) {
+    return false;
+  }
+  const org = payload.hiringOrganization as Record<string, unknown> | undefined;
+  if (!org || typeof org.name !== 'string' || !org.name.trim()) {
+    return false;
+  }
+  const hasLocation = Boolean(payload.jobLocation);
+  const hasTelecommute = payload.jobLocationType === 'TELECOMMUTE';
+  return hasLocation || hasTelecommute;
+}
+
+/**
+ * Builds a Schema.org `JobPosting` JSON-LD object without inventing missing locations
+ * or emitting invalid structured data. Returns null when required location signals are absent.
  */
 export function buildJobPostingJsonLd(
   job: JobEntity,
   canonicalUrl: string,
-): Record<string, unknown> {
+): Record<string, unknown> | null {
   const cleanTitle = job.title.trim();
   const plainDesc = stripHtmlToPlainText(job.description || '');
   const description = (plainDesc || cleanTitle).slice(0, MAX_DESCRIPTION_CHARS);
   const datePosted = (job.publishedAt ?? job.scrapedAt).toISOString();
   const validThrough = resolveValidThroughIso(job);
   const employmentType = mapEmploymentType(job.workType, cleanTitle, plainDesc);
-  const company = sanitizeCompanyName(job.company);
+  const company = resolveHiringOrganizationName(job);
 
   const payload: Record<string, unknown> = {
     '@context': 'https://schema.org',
@@ -124,6 +240,10 @@ export function buildJobPostingJsonLd(
     validThrough,
     directApply: true,
     url: canonicalUrl,
+    hiringOrganization: {
+      '@type': 'Organization',
+      name: company,
+    },
     identifier: {
       '@type': 'PropertyValue',
       name: 'DeployMe',
@@ -133,13 +253,6 @@ export function buildJobPostingJsonLd(
 
   if (employmentType) {
     payload.employmentType = employmentType;
-  }
-
-  if (company && !isPlaceholderCompany(company)) {
-    payload.hiringOrganization = {
-      '@type': 'Organization',
-      name: company,
-    };
   }
 
   const isRemote =
@@ -165,5 +278,5 @@ export function buildJobPostingJsonLd(
     }
   }
 
-  return payload;
+  return isValidJobPostingJsonLd(payload) ? payload : null;
 }
