@@ -52,7 +52,9 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
   }
 
   const t = getUiCopy(lang);
-  const specLabel = getSpecLabel(job.primarySpecialization, lang);
+  const specLabel = job.primarySpecialization
+    ? getSpecLabel(job.primarySpecialization, lang)
+    : null;
   const sourceLabel = formatSourceLabel(job.source, lang);
   const scopeLabel = formatScopeLabel(job.remoteScope, job.location, job.country, lang);
   const visibleSkills = cleanJobSkills(job.skills, job.title);
@@ -108,7 +110,7 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
         </div>
 
         <div className="badges-row">
-          <span className="badge badge-spec mono-ltr">{specLabel}</span>
+          {specLabel && <span className="badge badge-spec mono-ltr">{specLabel}</span>}
           <span className="badge">
             {t.sourceLabel}: {sourceLabel}
           </span>

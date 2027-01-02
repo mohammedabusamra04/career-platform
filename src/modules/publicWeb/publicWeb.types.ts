@@ -86,7 +86,7 @@ export interface PublicJobDto {
   location: string | null;
   country: string | null;
   remoteScope: string;
-  primarySpecialization: Specialization;
+  primarySpecialization: Specialization | null;
   secondarySpecialization: Specialization | null;
   experienceLevel: string;
   workType: string;

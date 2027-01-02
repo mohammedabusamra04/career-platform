@@ -39,7 +39,9 @@ export function JobCard({
 }: JobCardProps) {
   const jobPath = job.slugPath ?? buildJobPath(job.title, job.id);
   const t = getUiCopy(lang);
-  const specLabel = getSpecLabel(job.primarySpecialization, lang);
+  const specLabel = job.primarySpecialization
+    ? getSpecLabel(job.primarySpecialization, lang)
+    : null;
   const scopeLabel = formatScopeLabel(job.remoteScope, job.location, job.country, lang);
   const workLabel =
     job.workType && job.workType !== 'UNKNOWN' ? getWorkTypeLabel(job.workType, lang) : null;
@@ -83,10 +85,14 @@ export function JobCard({
           <Building2 size={14} />
           <span dir="auto">{job.company}</span>
         </span>
-        <span className="meta-sep" aria-hidden="true">
-          ·
-        </span>
-        <span className="mono-ltr">{specLabel}</span>
+        {specLabel && (
+          <>
+            <span className="meta-sep" aria-hidden="true">
+              ·
+            </span>
+            <span className="mono-ltr">{specLabel}</span>
+          </>
+        )}
         {workLabel && (
           <>
             <span className="meta-sep" aria-hidden="true">

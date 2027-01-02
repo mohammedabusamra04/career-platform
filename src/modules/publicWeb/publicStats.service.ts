@@ -107,9 +107,11 @@ export class PublicStatsService {
         onsite += 1;
       }
 
-      const candidateOptIds = ALL_FRAMEWORK_OPTIONS.filter(
-        (opt) => opt.specialization === row.primarySpecialization,
-      ).map((opt) => opt.id);
+      const candidateOptIds = row.primarySpecialization
+        ? ALL_FRAMEWORK_OPTIONS.filter(
+            (opt) => opt.specialization === row.primarySpecialization,
+          ).map((opt) => opt.id)
+        : [];
 
       if (candidateOptIds.length > 0) {
         const match = evaluateFrameworkMatch(
