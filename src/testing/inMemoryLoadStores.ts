@@ -12,6 +12,7 @@ import type {
 } from '../modules/preferences/repositories/userPreference.repository.interface.js';
 import { computePreferenceHash } from '../modules/preferences/preference.hasher.js';
 import type { IUserRepository } from '../modules/users/repositories/user.repository.interface.js';
+import { isUserEligibleForDigest } from '../modules/users/user.stateMachine.js';
 import { UserStatus, type User, type CreateUserInput } from '../modules/users/user.types.js';
 import {
   ExperienceLevel,
@@ -216,7 +217,12 @@ export function createInstrumentedLoadStores(options: {
     markAsDeleted: async () => {
       throw new Error('Not implemented in load store');
     },
-    findActiveRecipients: () => trackQuery('user', () => [...usersById.values()]),
+    findActiveRecipients: (now: Date = new Date()) =>
+      trackQuery('user', () =>
+        [...usersById.values()].filter(
+          (u) => isUserEligibleForDigest(u, now) && prefsByUserId.has(u.id),
+        ),
+      ),
   };
 
   const preferenceRepository: IUserPreferenceRepository = {

@@ -599,4 +599,30 @@ describe('TASK-70.2: Public Web API (/api/public/jobs, /api/public/stats, /go/:j
     expect(localUsRes.status).toBe(200);
     expect(localUsBody.data.jobs.map((j: any) => j.id)).toEqual(['mkt-us-country']);
   });
+
+  it('GET /api/public/jobs returns 400 (never 500) on malformed query params and 200 on pageSize=50 (TASK-83)', async () => {
+    const invalidCases = [
+      { query: 'pageSize=60', field: 'pageSize', rangeHint: '50' },
+      { query: 'pageSize=0', field: 'pageSize', rangeHint: '1' },
+      { query: 'pageSize=-1', field: 'pageSize', rangeHint: '1' },
+      { query: 'pageSize=abc', field: 'pageSize', rangeHint: '50' },
+      { query: 'page=-1', field: 'page', rangeHint: '1' },
+      { query: 'window=bogus', field: 'window', rangeHint: '7d' },
+    ];
+
+    for (const tc of invalidCases) {
+      const res = await fetch(`${baseUrl}/api/public/jobs?${tc.query}`);
+      const body = (await res.json()) as any;
+      expect(res.status, `Expected 400 for ?${tc.query}`).toBe(400);
+      expect(body.status).toBe(false);
+      expect(String(body.message)).toContain(tc.field);
+      expect(String(body.message)).toContain(tc.rangeHint);
+    }
+
+    const maxValidRes = await fetch(`${baseUrl}/api/public/jobs?pageSize=50`);
+    const maxValidBody = (await maxValidRes.json()) as any;
+    expect(maxValidRes.status).toBe(200);
+    expect(maxValidBody.status).toBe(true);
+    expect(Array.isArray(maxValidBody.data.jobs)).toBe(true);
+  });
 });

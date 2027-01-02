@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { PublicJobDto } from './publicWeb.types.js';
+import { isValidJobPostingJsonLd } from './jobPostingJsonLd.js';
 
 export const DEFAULT_PUBLIC_BASE_URL = 'https://career-platform-6p7y.onrender.com';
 
@@ -95,7 +96,7 @@ export class PublicHtmlRenderer {
     });
   }
 
-  public renderJobDetailHtml(job: PublicJobDto, jsonLd: Record<string, unknown>): string {
+  public renderJobDetailHtml(job: PublicJobDto, jsonLd: Record<string, unknown> | null): string {
     const canonicalUrl = `${this.baseUrl}${job.slugPath}`;
     const pageTitle = `${job.title} — ${job.company} | DeployMe`;
     const plainDesc = job.description.replace(/\s+/g, ' ').trim();
@@ -112,9 +113,12 @@ export class PublicHtmlRenderer {
       ogType: 'article',
     });
 
-    const jsonLdTag = `<script type="application/ld+json">${escapeJsonForScriptTag(jsonLd)}</script>`;
+    const jsonLdTag = isValidJobPostingJsonLd(jsonLd)
+      ? `<script type="application/ld+json">${escapeJsonForScriptTag(jsonLd)}</script>`
+      : '';
     const stateTag = `<script id="deployme-initial-job" type="application/json">${escapeJsonForScriptTag({ job })}</script>`;
-    html = html.replace('</head>', `  ${jsonLdTag}\n    ${stateTag}\n  </head>`);
+    const injectedScripts = [jsonLdTag, stateTag].filter(Boolean).join('\n    ');
+    html = html.replace('</head>', `  ${injectedScripts}\n  </head>`);
 
     const ssrBody =
       `<div id="root"><main class="container"><article class="about-card job-detail-card">` +

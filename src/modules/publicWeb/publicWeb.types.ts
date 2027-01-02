@@ -66,8 +66,19 @@ export const publicJobsQuerySchema = z.object({
   workType: z.string().trim().optional().default(''),
   window: z.enum(PUBLIC_WINDOWS).optional().default('7d'),
   sort: z.enum(PUBLIC_SORT_MODES).optional().default('latest'),
-  page: z.coerce.number().int().min(1).optional().default(1),
-  pageSize: z.coerce.number().int().min(1).max(50).optional().default(12),
+  page: z.coerce
+    .number({ message: 'page must be an integer >= 1' })
+    .int({ message: 'page must be an integer >= 1' })
+    .min(1, { message: 'page must be an integer >= 1' })
+    .optional()
+    .default(1),
+  pageSize: z.coerce
+    .number({ message: 'pageSize must be an integer between 1 and 50' })
+    .int({ message: 'pageSize must be an integer between 1 and 50' })
+    .min(1, { message: 'pageSize must be an integer between 1 and 50' })
+    .max(50, { message: 'pageSize must be an integer between 1 and 50' })
+    .optional()
+    .default(12),
 });
 
 export type PublicJobsQueryInput = z.input<typeof publicJobsQuerySchema>;

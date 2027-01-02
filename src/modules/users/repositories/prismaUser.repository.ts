@@ -131,6 +131,9 @@ export class PrismaUserRepository implements IUserRepository {
   public async findActiveRecipients(now: Date = new Date()): Promise<User[]> {
     const records = await this.db.user.findMany({
       where: {
+        preference: {
+          isNot: null,
+        },
         OR: [
           { status: UserStatus.ACTIVE },
           {

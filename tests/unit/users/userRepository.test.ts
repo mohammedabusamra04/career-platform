@@ -206,7 +206,7 @@ describe('PrismaUserRepository', () => {
   });
 
   describe('findActiveRecipients', () => {
-    it('queries for ACTIVE users or PAUSED users where pausedUntil is <= now', async () => {
+    it('queries only users with preferences who are ACTIVE or PAUSED past pausedUntil', async () => {
       const now = new Date('2026-10-25T12:00:00Z');
       mockPrisma.user.findMany.mockResolvedValue([mockDbUser]);
 
@@ -214,6 +214,9 @@ describe('PrismaUserRepository', () => {
 
       expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
         where: {
+          preference: {
+            isNot: null,
+          },
           OR: [
             { status: 'ACTIVE' },
             {

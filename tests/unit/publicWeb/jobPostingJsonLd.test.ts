@@ -48,8 +48,9 @@ describe('TASK-82: JobPosting JSON-LD builder', () => {
     const job = makeJob();
     const canonicalUrl =
       'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-41e24acb';
-    const jsonLd = buildJobPostingJsonLd(job, canonicalUrl);
+    const jsonLd = buildJobPostingJsonLd(job, canonicalUrl)!;
 
+    expect(jsonLd).not.toBeNull();
     expect(jsonLd['@context']).toBe('https://schema.org');
     expect(jsonLd['@type']).toBe('JobPosting');
     expect(jsonLd.title).toBe('Senior Backend Engineer');
@@ -81,8 +82,9 @@ describe('TASK-82: JobPosting JSON-LD builder', () => {
     const jsonLd = buildJobPostingJsonLd(
       job,
       'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-41e24acb',
-    );
+    )!;
 
+    expect(jsonLd).not.toBeNull();
     expect(jsonLd.employmentType).toBeUndefined();
     expect(jsonLd.jobLocationType).toBeUndefined();
     expect(jsonLd.jobLocation).toEqual({
@@ -109,8 +111,9 @@ describe('TASK-82: JobPosting JSON-LD builder', () => {
     const jsonLd = buildJobPostingJsonLd(
       job,
       'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-growth-horizon3-41e24acb',
-    );
+    )!;
 
+    expect(jsonLd).not.toBeNull();
     expect(jsonLd.employmentType).toBe('FULL_TIME');
     expect(jsonLd.jobLocationType).toBe('TELECOMMUTE');
     expect(JSON.stringify(jsonLd)).not.toContain('Not specified');
@@ -127,8 +130,9 @@ describe('TASK-82: JobPosting JSON-LD builder', () => {
     const jsonLd = buildJobPostingJsonLd(
       job,
       'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-41e24acb',
-    );
+    )!;
 
+    expect(jsonLd).not.toBeNull();
     expect(jsonLd.jobLocation).toEqual({
       '@type': 'Place',
       address: {
@@ -137,5 +141,73 @@ describe('TASK-82: JobPosting JSON-LD builder', () => {
         addressCountry: 'Germany',
       },
     });
+  });
+
+  it('derives hiringOrganization from ATS apply URL, single-employer source, or visible Direct Employer fallback, and omits invalid no-location blocks (TASK-83)', () => {
+    const atsJob = makeJob({
+      company: 'Direct Employer',
+      applicationUrl: 'https://boards.greenhouse.io/vercel-labs/jobs/123',
+    });
+    const atsJsonLd = buildJobPostingJsonLd(
+      atsJob,
+      'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-41e24acb',
+    )!;
+    expect(atsJsonLd.hiringOrganization).toEqual({
+      '@type': 'Organization',
+      name: 'Vercel Labs',
+    });
+
+    const sourceNamedJob = makeJob({
+      company: 'goto',
+      source: 'tabby',
+      applicationUrl: 'https://example.com/apply',
+    });
+    const sourceJsonLd = buildJobPostingJsonLd(
+      sourceNamedJob,
+      'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-41e24acb',
+    )!;
+    expect(sourceJsonLd.hiringOrganization).toEqual({
+      '@type': 'Organization',
+      name: 'Tabby',
+    });
+
+    const fallbackSentinelJob = makeJob({
+      company: 'Direct Employer',
+      source: 'bayt',
+      applicationUrl: 'https://www.bayt.com/en/job/123',
+    });
+    const sentinelJsonLd = buildJobPostingJsonLd(
+      fallbackSentinelJob,
+      'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-41e24acb',
+    )!;
+    expect(sentinelJsonLd.hiringOrganization).toEqual({
+      '@type': 'Organization',
+      name: 'Direct Employer',
+    });
+
+    const arabicWorkTypeJob = makeJob({
+      workType: WorkType.UNKNOWN,
+      description: 'مطلوب مطور بنظام دوام جزئي للعمل مع الفريق.',
+    });
+    expect(
+      buildJobPostingJsonLd(
+        arabicWorkTypeJob,
+        'https://career-platform-6p7y.onrender.com/jobs/senior-backend-engineer-41e24acb',
+      )?.employmentType,
+    ).toBe('PART_TIME');
+
+    const noLocationJob = makeJob({
+      title: 'Backend Engineer',
+      location: 'Not specified',
+      country: null,
+      remoteScope: RemoteScope.UNKNOWN,
+      description: 'Build distributed PostgreSQL and Go backend services for enterprise systems.',
+    });
+    expect(
+      buildJobPostingJsonLd(
+        noLocationJob,
+        'https://career-platform-6p7y.onrender.com/jobs/backend-engineer-41e24acb',
+      ),
+    ).toBeNull();
   });
 });

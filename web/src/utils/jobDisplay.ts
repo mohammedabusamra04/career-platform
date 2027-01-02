@@ -142,3 +142,42 @@ export function cleanJobSkills(skills: readonly string[], jobTitle: string): str
 
   return cleaned;
 }
+
+const LRI = '\u2066';
+const PDI = '\u2069';
+const LATIN_TOKEN_PATTERN = String.raw`\.?[A-Za-z][A-Za-z0-9+#]*(?:[._/-][A-Za-z0-9+#]+)*`;
+const LATIN_RUN_RE = new RegExp(
+  `(${LATIN_TOKEN_PATTERN}(?:(?:\\s+|\\s*[/&,+|-]\\s*)${LATIN_TOKEN_PATTERN})*)`,
+  'g',
+);
+
+/**
+ * Isolates Latin technical runs (`.NET`, `C#`, `Node.js`, `.NET / C#`) with
+ * Unicode Left-to-Right Isolate markers (`U+2066` ... `U+2069`) when rendering
+ * Arabic RTL copy so neutral dots/slashes/# keep LTR order inside RTL prose.
+ */
+export function isolateLatinRuns(text: string, lang: 'ar' | 'en' = 'ar'): string {
+  if (lang === 'en' || !text || text.includes(LRI)) {
+    return text;
+  }
+
+  return text.replace(LATIN_RUN_RE, `${LRI}$1${PDI}`);
+}
+
+/**
+ * Computes an instant scroll Y target to bring the results header into view
+ * below the sticky header when paging, or returns null if it is already visible.
+ */
+export function resolveResultsScrollTargetY(
+  rectTop: number,
+  rectBottom: number,
+  scrollY: number,
+  viewportHeight: number,
+  topOffset = 76,
+): number | null {
+  if (rectTop >= topOffset && rectBottom <= viewportHeight) {
+    return null;
+  }
+
+  return Math.max(0, Math.round(scrollY + rectTop - topOffset));
+}

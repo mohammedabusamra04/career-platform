@@ -179,6 +179,26 @@ describe('TASK-82: SSR job detail route, per-route canonical, 404, and sitemap.x
     expect(expiredRes.status).toBe(404);
   });
 
+  it('omits JobPosting JSON-LD when a job lacks both location and remote signals instead of shipping invalid schema (TASK-83)', async () => {
+    jobs.push(
+      makeJob({
+        id: '778899aa-1111-2222-3333-444455556666',
+        title: 'Database Systems Engineer',
+        company: 'Direct Employer',
+        location: 'Not specified',
+        country: null,
+        remoteScope: RemoteScope.UNKNOWN,
+        description: 'Architect low-latency database storage engines in Rust.',
+      }),
+    );
+
+    const res = await fetch(`${baseUrl}/jobs/database-systems-engineer-778899aa`);
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).not.toContain('application/ld+json');
+    expect(html).toContain('deployme-initial-job');
+  });
+
   it('serves /sitemap.xml with active jobs and lastmod from lastSeenAt', async () => {
     const res = await fetch(`${baseUrl}/sitemap.xml`);
     const xml = await res.text();

@@ -4,6 +4,8 @@ import {
   formatDateSourceLabel,
   formatJobDateLabel,
   formatRelativeDate,
+  isolateLatinRuns,
+  resolveResultsScrollTargetY,
 } from '../../../web/src/utils/jobDisplay.js';
 
 describe('Web job display helpers (relative time & skill tag cleaning)', () => {
@@ -43,5 +45,20 @@ describe('Web job display helpers (relative time & skill tag cleaning)', () => {
     expect(formatJobDateLabel(twoHoursAgo, 'SCRAPED', 'en', now)).toBe('Added 2h ago');
     expect(formatJobDateLabel(twoHoursAgo, 'PUBLISHED', 'ar', now)).toBe('نُشرت منذ ساعتين');
     expect(formatJobDateLabel(twoHoursAgo, 'SCRAPED', 'ar', now)).toBe('أُضيفت منذ ساعتين');
+  });
+
+  it('isolates Latin technical terms in Arabic RTL strings while leaving English untouched', () => {
+    const isolated = isolateLatinRuns('مطور .NET و Flutter / Node.js أول', 'ar');
+    expect(isolated).toBe('مطور \u2066.NET\u2069 و \u2066Flutter / Node.js\u2069 أول');
+    expect(isolateLatinRuns('.NET / C#', 'ar')).toBe('\u2066.NET / C#\u2069');
+    expect(isolateLatinRuns('مهندس برمجيات', 'ar')).toBe('مهندس برمجيات');
+    expect(isolateLatinRuns('.NET & C#', 'en')).toBe('.NET & C#');
+    expect(isolateLatinRuns(isolated, 'ar')).toBe(isolated);
+  });
+
+  it('jumps instantly to results header on page change only when header is not in view', () => {
+    expect(resolveResultsScrollTargetY(120, 160, 0, 813, 76)).toBeNull();
+    expect(resolveResultsScrollTargetY(-340, -300, 900, 813, 76)).toBe(484);
+    expect(resolveResultsScrollTargetY(900, 940, 100, 813, 76)).toBe(924);
   });
 });

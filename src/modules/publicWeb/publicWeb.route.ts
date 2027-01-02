@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import env from '../../config/env.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { resolveClientIp } from '../../shared/network/clientIp.js';
+import { validateQuery } from '../../shared/middleware/validation.middleware.js';
 import {
   KeyedTokenBucketRateLimiter,
   type IKeyedRateLimiter,
@@ -9,7 +10,11 @@ import {
 import type { PublicJobsService } from './publicJobs.service.js';
 import type { PublicStatsService } from './publicStats.service.js';
 import type { PublicJobReportService } from './publicJobReport.service.js';
-import { reportBrokenLinkBodySchema, type PublicWebRateLimiters } from './publicWeb.types.js';
+import {
+  publicJobsQuerySchema,
+  reportBrokenLinkBodySchema,
+  type PublicWebRateLimiters,
+} from './publicWeb.types.js';
 
 export interface PublicWebRouterDeps {
   publicJobsService: PublicJobsService;
@@ -90,9 +95,14 @@ export function createPublicWebRouter(deps: PublicWebRouterDeps): Router {
     res.success({ data });
   };
 
-  router.get('/jobs', createIpRateLimitMiddleware(jobsLimiter), (req, res, next) => {
-    void handleGetJobs(req, res).catch(next);
-  });
+  router.get(
+    '/jobs',
+    createIpRateLimitMiddleware(jobsLimiter),
+    validateQuery(publicJobsQuerySchema),
+    (req, res, next) => {
+      void handleGetJobs(req, res).catch(next);
+    },
+  );
 
   router.get('/jobs/:slugId', createIpRateLimitMiddleware(jobsLimiter), (req, res, next) => {
     void handleGetJobDetail(req, res).catch(next);
