@@ -304,14 +304,14 @@ export class PruningService {
         location: job.location ?? undefined,
       });
 
-      if (classification.isExcluded || !classification.primarySpecialization) {
+      if (classification.isExcluded) {
         await this.db.job.update({
           where: { id: job.id },
           data: { status: 'CLOSED' },
         });
         closedOrExpiredCount++;
         logger.info(
-          `[PruningService] Reclassify: closed excluded or non-specialized job: "${job.title}" (${classification.exclusionReason || 'NO_SPEC'})`,
+          `[PruningService] Reclassify: closed excluded job: "${job.title}" (${classification.exclusionReason || 'EXCLUDED'})`,
         );
         continue;
       }
