@@ -135,7 +135,7 @@ export class PrismaJobRepository implements IJobRepository {
             location: jobData.location ?? null,
             country: jobData.country ?? null,
             remoteScope: jobData.remoteScope ?? 'UNKNOWN',
-            primarySpecialization: jobData.primarySpecialization,
+            primarySpecialization: jobData.primarySpecialization ?? null,
             secondarySpecialization: jobData.secondarySpecialization ?? null,
             experienceLevel: jobData.experienceLevel ?? 'UNKNOWN',
             workType: jobData.workType ?? 'UNKNOWN',
@@ -234,7 +234,7 @@ export class PrismaJobRepository implements IJobRepository {
           location: jobData.location ?? existing.location,
           country: jobData.country ?? existing.country,
           remoteScope: mergedRemoteScope,
-          primarySpecialization: jobData.primarySpecialization || existing.primarySpecialization,
+          primarySpecialization: jobData.primarySpecialization ?? existing.primarySpecialization,
           secondarySpecialization:
             jobData.secondarySpecialization ?? existing.secondarySpecialization,
           experienceLevel: mergedExperienceLevel,

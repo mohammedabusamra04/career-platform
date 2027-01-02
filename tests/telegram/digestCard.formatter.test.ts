@@ -14,6 +14,7 @@ import {
   DEFAULT_PAGE_SIZE,
   type DigestCardJob,
 } from '../../src/modules/notifications/telegram/digestCard.formatter.js';
+import { formatJobsExplorerMessage } from '../../src/modules/jobs/explorer/jobExplorer.formatter.js';
 
 describe('DigestCardFormatter (TASK-43.1)', () => {
   describe('cleanAndEscapeTitle', () => {
@@ -249,6 +250,62 @@ describe('DigestCardFormatter (TASK-43.1)', () => {
       expect(card).toContain('Senior / Tech Lead');
       expect(card).toContain('Partial Fit');
       expect(card).not.toContain('🔗 [Apply Now]');
+    });
+
+    it('omits track label/segment in digest and explorer cards when primarySpecialization is null (TASK-79.2)', () => {
+      const card = formatJobCard(
+        {
+          title: 'QA Engineer',
+          company: 'Acme QA',
+          primarySpecialization: null,
+          applicationUrl: 'https://example.com/qa',
+          experienceLevel: 'MID',
+          score: 75,
+        },
+        1,
+        'en',
+      );
+      expect(card).not.toContain('🎯');
+      expect(card).not.toContain('null');
+
+      const explorerPage = formatJobsExplorerMessage(
+        {
+          hasMatches: true,
+          totalMatches: 1,
+          currentPage: 1,
+          totalPages: 1,
+          pageSize: 5,
+          sort: 'LATEST',
+          executionTimeMs: 1,
+          jobs: [
+            {
+              id: 'exp-1',
+              title: 'QA Engineer',
+              company: 'Acme QA',
+              source: 'greenhouse',
+              url: 'https://example.com/qa',
+              applicationUrl: 'https://example.com/qa',
+              remoteScope: 'WORLDWIDE',
+              experienceLevel: 'MID',
+              primarySpecialization: null,
+              publishedAt: new Date(),
+              score: 80,
+            },
+          ],
+        },
+        { language: 'en', templateIndex: 0 },
+      );
+      const cardLines = explorerPage
+        .split('────────────────────')
+        .slice(1, -1)
+        .join('\n')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+      expect(cardLines).toHaveLength(7);
+      expect(cardLines.some((line) => /^🎯\s+High Stack Fit$/.test(line))).toBe(true);
+      expect(cardLines.some((line) => /^🎯\s+(?!High Stack Fit)/.test(line))).toBe(false);
+      expect(cardLines.join('\n')).not.toContain('null');
     });
   });
 

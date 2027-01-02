@@ -249,7 +249,10 @@ export function getLocalizedText(pair: { ar: string; en: string }, lang: UiLang)
   return lang === 'en' ? pair.en : pair.ar;
 }
 
-export function getSpecLabel(spec: string, lang: UiLang): string {
+export function getSpecLabel(spec: string | null | undefined, lang: UiLang): string {
+  if (!spec) {
+    return '';
+  }
   const pair = SPEC_LABEL_MAP.get(spec);
   return pair ? getLocalizedText(pair, lang) : spec;
 }

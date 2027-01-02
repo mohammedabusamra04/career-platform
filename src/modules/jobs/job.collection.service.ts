@@ -24,7 +24,6 @@ import {
   resolveInitialAnalysisStatus,
 } from './enrichment/enrichmentTrigger.js';
 import type { IJobEnrichmentQueue } from './enrichment/jobEnrichmentQueue.js';
-import { Specialization } from '../../shared/types/domain.types.js';
 import {
   AdvisoryLockService,
   JOB_COLLECTION_ADVISORY_LOCK_ID,
@@ -267,7 +266,7 @@ export class JobCollectionService {
           const initialAnalysisStatus = resolveInitialAnalysisStatus(job);
           const classification = await this.classifyJobOnce(job, deduplicationKey);
 
-          if (classification.isExcluded || !classification.primarySpecialization) {
+          if (classification.isExcluded) {
             continue;
           }
 
@@ -421,16 +420,7 @@ export class JobCollectionService {
         continue;
       }
 
-      if (!classification.primarySpecialization && !deferAiUntilEnriched) {
-        logger.info(
-          `[JobCollectionService] Dropping non-technical job: "${job.title}" (Non-technical)`,
-        );
-        droppedNonTechnical++;
-        continue;
-      }
-
-      const primarySpecialization =
-        classification.primarySpecialization ?? Specialization.FULLSTACK;
+      const primarySpecialization = classification.primarySpecialization ?? null;
 
       const input: NormalizedJobInput = {
         deduplicationKey,

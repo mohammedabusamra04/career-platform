@@ -8,7 +8,7 @@ export interface PublicJobItem {
   location: string | null;
   country: string | null;
   remoteScope: string;
-  primarySpecialization: string;
+  primarySpecialization: string | null;
   secondarySpecialization: string | null;
   experienceLevel: string;
   workType: string;

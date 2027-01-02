@@ -206,6 +206,25 @@ export function hasExplicitTechTitleSignal(title: string): boolean {
   return false;
 }
 
+const DOMAIN_QUALIFIER_TITLE_RE =
+  /\b(?:data|analytics|big\s+data|etl|bi|sql|security|cybersecurity|infosec|appsec|secops|pentest|penetration\s+tester|ethical\s+hacker|information\s+security|soc|mobile|ios|android|flutter|react\s+native|swift|kotlin|sdet|playwright|cypress|selenium|appium|test\s+automation|software\s+test(?:ing|er)?|ui\/ux|ux\/ui|ux|ui|product\s+designer|interaction\s+designer|figma|devops|sre|site\s+reliability|cloud|infrastructure|infra|platform|kubernetes|terraform|sysadmin|backend|back-end|back\s+end|laravel|php|magento|django|spring|golang|rust|node(?:\.js)?|java|python|c#|\.net|ruby|frontend|front-end|front\s+end|react|vue|angular|svelte|next\.js|lovable|web\s+designer|javascript|typescript|fullstack|full-stack|full\s+stack|mern|mean|application\s+developer|ai|ml|machine\s+learning|deep\s+learning|nlp|llm|llms|computer\s+vision|artificial\s+intelligence|data\s+scientist|prompt\s+engineer)\b|(?:بيانات|علم\s+البيانات|أمن\s+سيبراني|أمن\s+معلومات|موبايل|جوال|فحص\s+جودة|جودة\s+البرمجيات|مصمم\s+(?:مواقع|موقع|ويب|واجهات)|تصميم|سحابي|ديف\s*اوبس|خلفي|باك\s*اند|واجهات\s+أمامية|فرونت\s*اند|فول\s+ستاك|مطور\s+شامل|ذكاء\s+اصطناعي|تعلم\s+الآلة|تعلم\s+عميق|شات\s*بوت|لارافيل|فلاتر|رياكت|فيجما)/i;
+
+export function hasExplicitDomainQualifier(title: string): boolean {
+  const clean = title.trim();
+  if (!clean) {
+    return false;
+  }
+  if (hasSoftwareQaSignal(clean)) {
+    return true;
+  }
+  if (/\b(?:qa|test(?:ing|er)?|quality\s+assurance)\b/i.test(clean)) {
+    // Bare QA/test tokens without an explicit software signal only count if another domain qualifier exists.
+    const withoutBareQa = clean.replace(/\b(?:qa|test(?:ing|er)?|quality\s+assurance)\b/gi, ' ');
+    return DOMAIN_QUALIFIER_TITLE_RE.test(withoutBareQa);
+  }
+  return DOMAIN_QUALIFIER_TITLE_RE.test(clean);
+}
+
 export function isGrayZoneTitle(title: string): boolean {
   const clean = title.trim();
   if (!clean) {

@@ -329,7 +329,8 @@ export class JobEnrichmentWorker {
       if (this.jobRepository.markJobAnalysisReady) {
         await this.jobRepository.markJobAnalysisReady(job.id, {
           description: enrichedDescription,
-          primarySpecialization: classification.primarySpecialization ?? job.primarySpecialization,
+          primarySpecialization:
+            classification.primarySpecialization ?? job.primarySpecialization ?? null,
           secondarySpecialization:
             classification.secondarySpecialization ?? job.secondarySpecialization,
           remoteScope:
