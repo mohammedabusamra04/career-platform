@@ -100,6 +100,14 @@ export interface ExclusionRule {
   readonly pattern: RegExp;
 }
 
+export interface ExtendedExclusionEntry {
+  readonly term: string;
+  readonly class: string;
+  readonly reason: string;
+  readonly pattern: RegExp;
+  readonly allowIfTitleMatches?: RegExp;
+}
+
 export interface TaxonomyTokenEntry {
   spec: Specialization;
   weight: number;

@@ -12,6 +12,13 @@ import {
   hasSoftwareQaSignal,
 } from '../classificationTaxonomy.config.js';
 
+export const AI_TITLE_TOKEN_REGEX =
+  /\b(?:ai|ml|machine\s+learning|deep\s+learning|nlp|llm|llms|computer\s+vision|data\s+scientist|prompt\s+engineer|artificial\s+intelligence)\b|(?:ذكاء\s+اصطناعي|تعلم\s+الآلة|تعلم\s+عميق|شات\s+بوت|شاتبوت|بوت\s+ذكاء\s+اصطناعي|أتمتة\s+ذكية|اتمتة\s+ذكية)/i;
+
+export function hasAiTitleToken(title: string): boolean {
+  return AI_TITLE_TOKEN_REGEX.test(title);
+}
+
 export const SHARED_ROLE_PATTERNS = [
   /\b(?:platform|infrastructure|infra|cloud)\s+(?:engineer|developer|architect|lead|specialist)\b/i,
 ];

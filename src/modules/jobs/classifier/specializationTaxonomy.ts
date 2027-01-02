@@ -52,7 +52,17 @@ export const SPECIALIZATION_TAXONOMY_RULES: SpecializationTaxonomyRule[] = [
       'llamaindex',
       'cuda',
     ],
-    antiSignals: ['ai platform', 'vision ai platform', 'ai startup', 'ai company'],
+    antiSignals: [
+      'ai platform',
+      'vision ai platform',
+      'ai startup',
+      'ai company',
+      'ai-powered company',
+      'we use ai',
+      'ai-first consultancy',
+      'our ai platform',
+      'ai research lab',
+    ],
     titleRegex:
       /\b(?:ai|artificial intelligence|machine learning|ml|deep learning|nlp|llm|computer vision|data scientist|prompt engineer)\b/i,
     skillsRegex: /\b(?:pytorch|tensorflow|scikit-learn|langchain|keras|huggingface|opencv|llm)\b/i,

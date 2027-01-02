@@ -12,7 +12,14 @@ import {
   AIAmbiguityResolutionSchema,
 } from '../../../src/modules/jobs/classifier/job.classifier.js';
 import type { TextGenerator } from '../../../src/modules/jobs/classifier/geminiAmbiguity.resolver.js';
-import { AUDITED_NON_TECH_TITLES } from '../../fixtures/nonTechTitles.fixture.js';
+import { EXTENDED_NON_SOFTWARE_EXCLUSION_TABLE } from '../../../src/modules/jobs/classifier/negativeExclusion.matcher.js';
+import { NegativeExclusionStage } from '../../../src/modules/jobs/classifier/stages/negativeExclusionStage.js';
+import { SPECIALIZATION_TAXONOMY_RULES } from '../../../src/modules/jobs/classifier/specializationTaxonomy.js';
+import logger from '../../../src/shared/utils/logger.js';
+import {
+  AUDITED_NON_TECH_TITLES,
+  TASK79_1_LIVE_NON_SOFTWARE_CASES,
+} from '../../fixtures/nonTechTitles.fixture.js';
 import { Specialization, RemoteScope, ExperienceLevel, WorkType } from '@prisma/client';
 
 describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK-26.1 / TASK-30)', () => {
@@ -2169,6 +2176,350 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       expect(mockResolver.resolve).toHaveBeenCalledTimes(1);
       expect(resolved.primarySpecialization).toBe(Specialization.DEVOPS);
       expect(resolved.classificationMethod).toBe('AI_FALLBACK');
+    });
+  });
+
+  describe('TASK-79.1: AI Title Veto & Extended Non-Software Exclusions (#354)', () => {
+    it('adds the real false-positive company blurb phrases to AI_ENGINEER antiSignals', () => {
+      const aiRule = SPECIALIZATION_TAXONOMY_RULES.find(
+        (rule) => rule.spec === Specialization.AI_ENGINEER,
+      );
+      expect(aiRule).toBeDefined();
+      for (const phrase of [
+        'ai-powered company',
+        'we use ai',
+        'ai-first consultancy',
+        'our ai platform',
+        'ai research lab',
+      ]) {
+        expect(aiRule!.antiSignals).toContain(phrase);
+      }
+    });
+
+    it('vetoes AI_ENGINEER on all 7 audited false positives and falls through cleanly', () => {
+      const aiVetoCases = [
+        {
+          title: 'Cloud Services Software Engineer',
+          company: 'NVIDIA',
+          skills: ['Go', 'Kubernetes', 'Terraform', 'AWS'],
+          description:
+            'About NVIDIA: NVIDIA leads AI platform computing and deep learning infrastructure. ' +
+            'About the role: Build multi-tenant Kubernetes control planes and Terraform modules.',
+          expected: Specialization.DEVOPS,
+        },
+        {
+          title: 'Senior Software Engineer',
+          company: 'Defense Systems Corp',
+          skills: ['Java', 'Spring Boot', 'PostgreSQL', 'Kafka'],
+          description:
+            'Company Description: We are an AI-powered company transforming defense with our AI platform. ' +
+            'Responsibilities: Design Java and Spring Boot backend APIs and PostgreSQL schemas.',
+          expected: Specialization.BACKEND,
+        },
+        {
+          title: 'Senior Software Engineer',
+          company: 'GoodShip',
+          skills: ['TypeScript', 'Node.js', 'PostgreSQL', 'GraphQL'],
+          description:
+            'Who we are: GoodShip brings machine learning and LLM insights to freight procurement. ' +
+            'What you will do: Architect Node.js backend services and GraphQL APIs.',
+          expected: Specialization.BACKEND,
+        },
+        {
+          title: 'Software Engineer I',
+          company: 'Smartsheet',
+          skills: ['React', 'TypeScript', 'Java', 'REST APIs'],
+          description:
+            'About Smartsheet: We use AI across our collaborative work management platform. ' +
+            'The role: Build interactive React and TypeScript UI components.',
+          expected: Specialization.FRONTEND,
+        },
+        {
+          title: 'Sr. Product Engineer Internal Tools',
+          company: 'Scale AI',
+          skills: ['React', 'Node.js', 'TypeScript', 'PostgreSQL'],
+          description:
+            'About us: Our AI research lab powers frontier LLM and computer vision evaluations. ' +
+            'What you will do: Build internal web apps with React, Node.js, and PostgreSQL.',
+          expected: Specialization.BACKEND,
+        },
+        {
+          title: 'Staff Developer Authentication Enablement',
+          company: '1Password',
+          skills: ['OAuth', 'SSO', 'SAML', 'Go', 'Cryptography'],
+          description:
+            'About 1Password: We are an AI-first consultancy and security leader building an AI platform. ' +
+            'Responsibilities: Architect OAuth2, OIDC, SAML authentication workflows and zero-trust security SDKs.',
+          expected: Specialization.SECURITY,
+        },
+        {
+          title: 'System Software Engineer',
+          company: 'NVIDIA',
+          skills: ['C++', 'Rust', 'Linux', 'Distributed Systems'],
+          description:
+            'About NVIDIA: Join the AI company powering generative AI, NLP, and deep learning. ' +
+            'What you will do: Design low-latency Linux kernel drivers, C++ allocators, and backend services.',
+          expected: Specialization.BACKEND,
+        },
+      ];
+
+      for (const tc of aiVetoCases) {
+        const res = classifier.classify(tc);
+        expect(res.isExcluded).toBe(false);
+        expect(res.primarySpecialization).toBe(tc.expected);
+      }
+    });
+
+    it('never assigns AI_ENGINEER from company-section text even with action verbs, but allows genuine AI responsibility sentences', () => {
+      const companyOnly = classifier.classify({
+        title: 'Senior Software Engineer',
+        company: 'VisionCorp',
+        skills: ['TypeScript', 'PostgreSQL', 'Node.js'],
+        description:
+          'About us: At VisionCorp we build, train, deploy, fine-tune, and ship LLM, PyTorch, and TensorFlow models. ' +
+          'Responsibilities: Design TypeScript and Node.js backend REST APIs.',
+      });
+      expect(companyOnly.primarySpecialization).toBe(Specialization.BACKEND);
+
+      const genuineAi = classifier.classify({
+        title: 'Senior Software Engineer',
+        company: 'ProductCo',
+        skills: ['Python', 'PyTorch', 'LangChain'],
+        description:
+          'About the role: You will build, fine-tune, evaluate, and deploy LLM pipelines and machine learning inference services with PyTorch.',
+      });
+      expect(genuineAi.primarySpecialization).toBe(Specialization.AI_ENGINEER);
+    });
+
+    it('covers all 15 non-software classes in EXTENDED_NON_SOFTWARE_EXCLUSION_TABLE and excludes all 23 live audit rows', () => {
+      const classes = new Set(EXTENDED_NON_SOFTWARE_EXCLUSION_TABLE.map((entry) => entry.class));
+      for (const cls of [
+        'hse_safety',
+        'civil_structural_mechanical_electrical',
+        'teaching_instructing',
+        'data_annotation_ai_training',
+        'helpdesk_desktop_sysadmin',
+        'commercial',
+        'games_publishing',
+        'functional_consulting',
+        'marketing',
+        'non_software_qa',
+        'physical_security',
+        'non_engineering_research',
+        'enablement_training_leads',
+        'hardware_design',
+        'vendor_support',
+      ]) {
+        expect(classes.has(cls), `Missing class ${cls}`).toBe(true);
+      }
+
+      expect(TASK79_1_LIVE_NON_SOFTWARE_CASES).toHaveLength(23);
+      for (const item of TASK79_1_LIVE_NON_SOFTWARE_CASES) {
+        const res = classifier.classify({
+          title: item.title,
+          company: item.company,
+          description: 'Join our growing team.',
+        });
+        expect(res.isExcluded, `Expected ${item.id} ("${item.title}") to be excluded`).toBe(true);
+        expect(res.primarySpecialization).toBeNull();
+        expect(res.classificationMethod).toBe('NEGATIVE_EXCLUSION');
+      }
+
+      for (const title of [
+        'AI Training Specialist (Healthcare)',
+        "Children's Coding School Instructor",
+        'System Administrator',
+        'Helpdesk Engineer',
+      ]) {
+        const res = classifier.classify({ title });
+        expect(res.isExcluded).toBe(true);
+        expect(res.primarySpecialization).toBeNull();
+      }
+    });
+
+    it('enforces word boundaries (qa != Qatar), logs matched term/class, and keeps 30 must-survive software roles classified', () => {
+      expect(negativeExclusionMatcher.evaluate('Senior Software Engineer — Qatar').isExcluded).toBe(
+        false,
+      );
+      const qatarRes = classifier.classify({
+        title: 'Backend Engineer in Qatar',
+        skills: ['Node.js'],
+      });
+      expect(qatarRes.isExcluded).toBe(false);
+      expect(qatarRes.primarySpecialization).toBe(Specialization.BACKEND);
+
+      const infoSpy = vi.spyOn(logger, 'info').mockImplementation(() => logger);
+      try {
+        const stage = new NegativeExclusionStage();
+        const res = stage.execute({
+          job: { company: 'Syarah' },
+          title: 'IT Helpdesk Specialist',
+          normalizedTitle: 'it helpdesk specialist',
+        });
+        expect(res?.isExcluded).toBe(true);
+        expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining('helpdesk_desktop_sysadmin'));
+        expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining('helpdesk'));
+      } finally {
+        infoSpy.mockRestore();
+      }
+
+      const mustSurvive: Array<{ title: string; skills?: string[]; expected: Specialization }> = [
+        {
+          title: 'Partner Engineer, Platform',
+          skills: ['Go', 'Kubernetes'],
+          expected: Specialization.DEVOPS,
+        },
+        {
+          title: 'Support Engineer, Backend APIs',
+          skills: ['Node.js', 'REST APIs'],
+          expected: Specialization.BACKEND,
+        },
+        {
+          title: 'Research Engineer, ML',
+          skills: ['PyTorch', 'Python'],
+          expected: Specialization.AI_ENGINEER,
+        },
+        {
+          title: 'Producer Tools Engineer',
+          skills: ['C++', 'Python'],
+          expected: Specialization.BACKEND,
+        },
+        { title: 'QA Automation Engineer', skills: ['Playwright'], expected: Specialization.QA },
+        {
+          title: 'Security Engineer, Loss Prevention Platform',
+          skills: ['Go', 'AppSec'],
+          expected: Specialization.SECURITY,
+        },
+        {
+          title: 'System Administrator / DevOps Engineer',
+          skills: ['Terraform'],
+          expected: Specialization.DEVOPS,
+        },
+        {
+          title: 'Site Reliability Engineer (System Administrator)',
+          skills: ['SRE', 'Linux'],
+          expected: Specialization.DEVOPS,
+        },
+        {
+          title: 'Support Engineer, Platform Infrastructure',
+          skills: ['Kubernetes'],
+          expected: Specialization.DEVOPS,
+        },
+        {
+          title: 'Success Engineer, DevOps & Cloud',
+          skills: ['Terraform'],
+          expected: Specialization.DEVOPS,
+        },
+        {
+          title: 'Support Engineer, SRE & Observability',
+          skills: ['Prometheus'],
+          expected: Specialization.DEVOPS,
+        },
+        {
+          title: 'Backend Engineer, Qatar Payment Gateway',
+          skills: ['Node.js'],
+          expected: Specialization.BACKEND,
+        },
+        {
+          title: 'Senior Fullstack Developer (Qatar Fintech)',
+          skills: ['React', 'Node.js'],
+          expected: Specialization.FULLSTACK,
+        },
+        {
+          title: 'Salesforce Backend Developer (Apex & APIs)',
+          skills: ['Java'],
+          expected: Specialization.BACKEND,
+        },
+        {
+          title: 'Marketing Tech Frontend Engineer (React)',
+          skills: ['React'],
+          expected: Specialization.FRONTEND,
+        },
+        {
+          title: 'Sales Analytics Data Engineer',
+          skills: ['dbt', 'Snowflake'],
+          expected: Specialization.DATA,
+        },
+        {
+          title: 'Community Platform Fullstack Engineer',
+          skills: ['React', 'Node.js'],
+          expected: Specialization.FULLSTACK,
+        },
+        {
+          title: 'Publishing Platform Backend Engineer',
+          skills: ['Python', 'Django'],
+          expected: Specialization.BACKEND,
+        },
+        {
+          title: 'AI Research Scientist (LLM & Deep Learning)',
+          skills: ['PyTorch'],
+          expected: Specialization.AI_ENGINEER,
+        },
+        {
+          title: 'SDET / Software Test Automation Engineer',
+          skills: ['Selenium'],
+          expected: Specialization.QA,
+        },
+        {
+          title: 'Mobile QA Automation Engineer (Appium)',
+          skills: ['Appium'],
+          expected: Specialization.QA,
+        },
+        {
+          title: 'Software Security Engineer (AppSec)',
+          skills: ['OWASP'],
+          expected: Specialization.SECURITY,
+        },
+        {
+          title: 'Platform Engineer, Developer Enablement',
+          skills: ['Kubernetes'],
+          expected: Specialization.DEVOPS,
+        },
+        {
+          title: 'Frontend Engineer, SEO & Web Performance',
+          skills: ['Next.js'],
+          expected: Specialization.FRONTEND,
+        },
+        {
+          title: 'Senior Python Backend Engineer (Training Data Pipeline)',
+          skills: ['Python'],
+          expected: Specialization.BACKEND,
+        },
+        {
+          title: 'iOS Mobile Developer (Tutoring App)',
+          skills: ['Swift'],
+          expected: Specialization.MOBILE,
+        },
+        {
+          title: 'Data Platform Engineer (Healthcare Analytics)',
+          skills: ['Spark'],
+          expected: Specialization.DATA,
+        },
+        {
+          title: 'UI/UX Designer (Design Systems & Figma)',
+          skills: ['Figma'],
+          expected: Specialization.UIUX,
+        },
+        {
+          title: 'Backend Software Engineer (Customer Support Platform)',
+          skills: ['Node.js'],
+          expected: Specialization.BACKEND,
+        },
+        {
+          title: 'DevOps & Cloud Security Engineer',
+          skills: ['AWS', 'Terraform'],
+          expected: Specialization.DEVOPS,
+        },
+      ];
+
+      expect(mustSurvive).toHaveLength(30);
+      for (const item of mustSurvive) {
+        const res = classifier.classify({ title: item.title, skills: item.skills });
+        expect(res.isExcluded, `Falsely excluded "${item.title}": ${res.exclusionReason}`).toBe(
+          false,
+        );
+        expect(res.primarySpecialization).toBe(item.expected);
+      }
     });
   });
 });
