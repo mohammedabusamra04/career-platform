@@ -5,6 +5,13 @@ import {
   PruningService,
   RETENTION_POLICIES,
 } from '../../../src/shared/database/pruning.service.js';
+import {
+  parseReclassifyArgs,
+  runReclassifyFullstack,
+  type ReclassifyFullstackRepository,
+  type ReclassifyFullstackRow,
+} from '../../../src/scripts/reclassifyFullstack.js';
+import { Specialization } from '../../../src/shared/types/domain.types.js';
 
 describe('PruningService - Data Retention & Pruning Lifecycle (TASK-24.2)', () => {
   let mockPrisma: any;
@@ -272,6 +279,286 @@ describe('PruningService - Data Retention & Pruning Lifecycle (TASK-24.2)', () =
       });
       expect(result.closedOrExpiredCount).toBe(1);
       expect(result.updatedCount).toBe(0);
+    });
+  });
+
+  describe('TASK-79.3: reclassifyFullstack Backfill Script (#356)', () => {
+    function makeStatefulRepo(
+      initialRows: ReclassifyFullstackRow[],
+    ): ReclassifyFullstackRepository & {
+      rows: ReclassifyFullstackRow[];
+      updateCalls: Array<{
+        id: string;
+        primarySpecialization: Specialization | null;
+        secondarySpecialization: Specialization | null;
+      }>;
+    } {
+      const rows = initialRows.map((row) => ({ ...row }));
+      const updateCalls: Array<{
+        id: string;
+        primarySpecialization: Specialization | null;
+        secondarySpecialization: Specialization | null;
+      }> = [];
+
+      return {
+        rows,
+        updateCalls,
+        async findFullstackBatch({ cursorId, take }) {
+          const filtered = rows
+            .filter(
+              (r) =>
+                r.primarySpecialization === Specialization.FULLSTACK &&
+                r.description.trim().length > 0,
+            )
+            .sort((a, b) => a.id.localeCompare(b.id));
+          const startIdx = cursorId ? filtered.findIndex((r) => r.id > cursorId) : 0;
+          if (startIdx < 0) return [];
+          return filtered.slice(startIdx, startIdx + take);
+        },
+        async updateJobSpecialization(id, update) {
+          updateCalls.push({ id, ...update });
+          const target = rows.find((r) => r.id === id);
+          if (target) {
+            target.primarySpecialization = update.primarySpecialization;
+            target.secondarySpecialization = update.secondarySpecialization;
+          }
+        },
+      };
+    }
+
+    it('parses CLI flags defaulting to --dry-run and supporting --commit, --limit, and --batch-size', () => {
+      expect(parseReclassifyArgs([])).toEqual({ dryRun: true, limit: undefined, batchSize: 100 });
+      expect(parseReclassifyArgs(['--commit', '--limit', '25', '--batch-size=10'])).toEqual({
+        dryRun: false,
+        limit: 25,
+        batchSize: 10,
+      });
+      expect(parseReclassifyArgs(['--commit', '--dry-run', '--limit=5'])).toEqual({
+        dryRun: true,
+        limit: 5,
+        batchSize: 100,
+      });
+    });
+
+    it('runs dry-run without writing anything, prints before/after table & summary, and adds up counts', async () => {
+      const repo = makeStatefulRepo([
+        {
+          id: 'job-1',
+          title: 'Senior Fullstack Developer (MERN Stack)',
+          company: 'Acme',
+          source: 'greenhouse',
+          location: 'Remote',
+          country: null,
+          description: 'Build full-stack React, Node.js, Express, and MongoDB applications.',
+          skills: ['React', 'Node.js', 'MongoDB'],
+          primarySpecialization: Specialization.FULLSTACK,
+          secondarySpecialization: null,
+        },
+        {
+          id: 'job-2',
+          title: 'QA Engineer',
+          company: 'QualityCo',
+          source: 'ashby',
+          location: 'Remote',
+          country: null,
+          description:
+            'Partner with agile squads to review release readiness across weekly sprints.',
+          skills: [],
+          primarySpecialization: Specialization.FULLSTACK,
+          secondarySpecialization: null,
+        },
+        {
+          id: 'job-3',
+          title: 'Senior Backend Engineer',
+          company: 'ApiCo',
+          source: 'lever',
+          location: 'Remote',
+          country: null,
+          description: 'Architect scalable Go and PostgreSQL microservices and REST APIs.',
+          skills: ['Go', 'PostgreSQL'],
+          primarySpecialization: Specialization.FULLSTACK,
+          secondarySpecialization: null,
+        },
+      ]);
+
+      const logged: string[] = [];
+      const summary = await runReclassifyFullstack(repo, {
+        dryRun: true,
+        batchSize: 2,
+        log: (line) => logged.push(line),
+      });
+
+      expect(repo.updateCalls).toHaveLength(0);
+      expect(summary.scanned).toBe(3);
+      expect(summary.kept).toBe(1);
+      expect(summary.moved.get(Specialization.BACKEND)).toBe(1);
+      expect(summary.unclassified).toBe(1);
+      expect(
+        summary.kept + (summary.moved.get(Specialization.BACKEND) ?? 0) + summary.unclassified,
+      ).toBe(summary.scanned);
+      expect(logged.join('\n')).toContain('| Track | Before | After |');
+      expect(logged.at(-1)).toBe(
+        '[Reclassify][DRY-RUN] Scanned 3: FULLSTACK kept=1, moved=BACKEND:1, unclassified=1',
+      );
+    });
+
+    it('commits only eligible FULLSTACK rows with descriptions, ignores others, and is idempotent on second run', async () => {
+      const baseRepo = makeStatefulRepo([
+        {
+          id: 'fs-1',
+          title: 'Full Stack Software Engineer',
+          company: 'FullCo',
+          source: 'greenhouse',
+          location: 'Remote',
+          country: null,
+          description: 'Work across React TypeScript frontends and Node.js backend APIs.',
+          skills: ['React', 'Node.js'],
+          primarySpecialization: Specialization.FULLSTACK,
+          secondarySpecialization: null,
+        },
+        {
+          id: 'fs-2',
+          title: 'Senior Backend Engineer',
+          company: 'BackCo',
+          source: 'greenhouse',
+          location: 'Remote',
+          country: null,
+          description: 'Build Python and FastAPI distributed services backed by PostgreSQL.',
+          skills: ['Python', 'PostgreSQL'],
+          primarySpecialization: Specialization.FULLSTACK,
+          secondarySpecialization: null,
+        },
+        {
+          id: 'fs-3',
+          title: 'QA Engineer',
+          company: 'StubCo',
+          source: 'ashby',
+          location: 'Remote',
+          country: null,
+          description:
+            'Coordinate weekly sprint releases and product sign-offs with engineering teams.',
+          skills: [],
+          primarySpecialization: Specialization.FULLSTACK,
+          secondarySpecialization: null,
+        },
+        {
+          id: 'fs-empty-desc',
+          title: 'Backend Engineer',
+          company: 'NoDescCo',
+          source: 'bayt',
+          location: 'Remote',
+          country: null,
+          description: '   ',
+          skills: ['Node.js'],
+          primarySpecialization: Specialization.FULLSTACK,
+          secondarySpecialization: null,
+        },
+        {
+          id: 'non-fs',
+          title: 'Frontend Developer',
+          company: 'FrontCo',
+          source: 'lever',
+          location: 'Remote',
+          country: null,
+          description: 'Build React interfaces.',
+          skills: ['React'],
+          primarySpecialization: Specialization.FRONTEND,
+          secondarySpecialization: null,
+        },
+      ]);
+
+      // Wrap repo so findFullstackBatch intentionally leaks non-FULLSTACK & empty-desc rows
+      // to prove runReclassifyFullstack itself enforces both safety invariants.
+      const leakyRepo: ReclassifyFullstackRepository = {
+        async findFullstackBatch({ cursorId, take }) {
+          const sorted = [...baseRepo.rows].sort((a, b) => a.id.localeCompare(b.id));
+          const startIdx = cursorId ? sorted.findIndex((r) => r.id > cursorId) : 0;
+          if (startIdx < 0) return [];
+          return sorted.slice(startIdx, startIdx + take);
+        },
+        updateJobSpecialization: baseRepo.updateJobSpecialization,
+      };
+
+      const logsRun1: string[] = [];
+      const run1 = await runReclassifyFullstack(leakyRepo, {
+        dryRun: false,
+        batchSize: 2,
+        log: (line) => logsRun1.push(line),
+      });
+
+      expect(run1.scanned).toBe(3);
+      expect(run1.kept).toBe(1);
+      expect(run1.moved.get(Specialization.BACKEND)).toBe(1);
+      expect(run1.unclassified).toBe(1);
+      expect(run1.updated).toBe(2);
+      expect(logsRun1.at(-1)).toBe(
+        '[Reclassify][COMMIT] Scanned 3: FULLSTACK kept=1, moved=BACKEND:1, unclassified=1',
+      );
+      expect(baseRepo.rows.find((r) => r.id === 'fs-2')?.primarySpecialization).toBe(
+        Specialization.BACKEND,
+      );
+      expect(baseRepo.rows.find((r) => r.id === 'fs-3')?.primarySpecialization).toBeNull();
+      expect(baseRepo.rows.find((r) => r.id === 'fs-empty-desc')?.primarySpecialization).toBe(
+        Specialization.FULLSTACK,
+      );
+      expect(baseRepo.rows.find((r) => r.id === 'non-fs')?.primarySpecialization).toBe(
+        Specialization.FRONTEND,
+      );
+
+      // Second pass must be a strict no-op (0 updates)
+      baseRepo.updateCalls.length = 0;
+      const run2 = await runReclassifyFullstack(baseRepo, {
+        dryRun: false,
+        batchSize: 2,
+        log: () => {},
+      });
+      expect(run2.scanned).toBe(1);
+      expect(run2.kept).toBe(1);
+      expect(run2.updated).toBe(0);
+      expect(baseRepo.updateCalls).toHaveLength(0);
+    });
+
+    it('respects --limit N across batched scans', async () => {
+      const repo = makeStatefulRepo([
+        {
+          id: 'a1',
+          title: 'Backend Engineer',
+          company: 'C1',
+          source: 'greenhouse',
+          location: 'Remote',
+          country: null,
+          description: 'Build Go backend services and REST APIs.',
+          skills: ['Go'],
+          primarySpecialization: Specialization.FULLSTACK,
+          secondarySpecialization: null,
+        },
+        {
+          id: 'a2',
+          title: 'Data Engineer',
+          company: 'C2',
+          source: 'greenhouse',
+          location: 'Remote',
+          country: null,
+          description: 'Build Spark and Airflow data pipelines.',
+          skills: ['Spark'],
+          primarySpecialization: Specialization.FULLSTACK,
+          secondarySpecialization: null,
+        },
+      ]);
+
+      const summary = await runReclassifyFullstack(repo, {
+        dryRun: false,
+        limit: 1,
+        batchSize: 1,
+        log: () => {},
+      });
+
+      expect(summary.scanned).toBe(1);
+      expect(summary.updated).toBe(1);
+      expect(repo.updateCalls.map((c) => c.id)).toEqual(['a1']);
+      expect(repo.rows.find((r) => r.id === 'a2')?.primarySpecialization).toBe(
+        Specialization.FULLSTACK,
+      );
     });
   });
 });
