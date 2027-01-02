@@ -14,6 +14,7 @@ import {
   formatJobLocation,
   formatJobSalary,
   formatRelativeDate,
+  isolateLatinRuns,
 } from '../utils/jobDisplay.js';
 
 interface JobPreviewModalProps {
@@ -98,10 +99,10 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
         <div className="modal-header">
           <div>
             <h2 className="modal-title" dir="auto">
-              {job.title}
+              {isolateLatinRuns(job.title, lang)}
             </h2>
             <div className="modal-subtitle" dir="auto">
-              {job.company} · {locationLabel}
+              {isolateLatinRuns(job.company, lang)} · {isolateLatinRuns(locationLabel, lang)}
             </div>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t.close}>
@@ -131,10 +132,10 @@ export function JobPreviewModal({ job, lang, onClose }: JobPreviewModalProps) {
         </div>
 
         {visibleSkills.length > 0 && (
-          <div className="stack-tags">
+          <div className="stack-tags" dir="ltr">
             {visibleSkills.map((skill) => (
-              <span key={skill} className="stack-tag" dir="auto">
-                {skill}
+              <span key={skill} className="stack-tag" dir="ltr">
+                {isolateLatinRuns(skill, lang)}
               </span>
             ))}
           </div>

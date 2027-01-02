@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { getUiCopy, type UiLang } from '../i18n/copy.js';
 import type { PublicJobItem, PublicJobsData, PublicStatsData } from '../types/publicApi.js';
+import { resolveResultsScrollTargetY } from '../utils/jobDisplay.js';
 import { resolveQuickStackChips } from '../utils/quickStackChips.js';
 import {
   DEFAULT_FILTERS,
@@ -23,6 +24,7 @@ interface JobsPageProps {
 
 export function JobsPage({ lang, stats, onNavigateJob }: JobsPageProps) {
   const t = getUiCopy(lang);
+  const resultsHeaderRef = useRef<HTMLDivElement | null>(null);
   const [filters, setFilters] = useState<JobFiltersState>(() =>
     readFiltersFromUrl(window.location.search),
   );
@@ -174,7 +176,7 @@ export function JobsPage({ lang, stats, onNavigateJob }: JobsPageProps) {
         }}
       />
 
-      <div className={`jobs-meta-bar ${loading ? 'is-loading' : ''}`}>
+      <div ref={resultsHeaderRef} className={`jobs-meta-bar ${loading ? 'is-loading' : ''}`}>
         {loading ? (
           <span className="meta-loading-text">{t.loadingResults}</span>
         ) : (
@@ -247,7 +249,22 @@ export function JobsPage({ lang, stats, onNavigateJob }: JobsPageProps) {
           lang={lang}
           onPageChange={(nextPage) => {
             updateFilters({ page: nextPage });
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            const headerEl = resultsHeaderRef.current;
+            if (headerEl) {
+              const rect = headerEl.getBoundingClientRect();
+              const siteHeaderHeight =
+                document.querySelector('.site-header')?.getBoundingClientRect().height ?? 64;
+              const targetY = resolveResultsScrollTargetY(
+                rect.top,
+                rect.bottom,
+                window.scrollY,
+                window.innerHeight,
+                siteHeaderHeight + 12,
+              );
+              if (targetY !== null) {
+                window.scrollTo({ top: targetY, behavior: 'auto' });
+              }
+            }
           }}
         />
       )}

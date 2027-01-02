@@ -14,6 +14,7 @@ import {
   formatJobLocation,
   formatJobSalary,
   formatRelativeDate,
+  isolateLatinRuns,
 } from '../utils/jobDisplay.js';
 
 export { formatRelativeDate };
@@ -77,13 +78,13 @@ export function JobCard({
           }
         }}
       >
-        {job.title}
+        {isolateLatinRuns(job.title, lang)}
       </a>
 
       <div className="meta-line">
         <span className="job-meta-item">
           <Building2 size={14} />
-          <span dir="auto">{job.company}</span>
+          <span dir="auto">{isolateLatinRuns(job.company, lang)}</span>
         </span>
         {specLabel && (
           <>
@@ -137,7 +138,9 @@ export function JobCard({
         <div className="stack-line" dir="ltr">
           {visibleSkills.map((skill, idx) => (
             <span key={skill} className="stack-token-wrap">
-              <span className="stack-token">{skill}</span>
+              <span className="stack-token" dir="ltr">
+                {isolateLatinRuns(skill, lang)}
+              </span>
               {idx < visibleSkills.length - 1 && (
                 <span className="stack-sep" aria-hidden="true">
                   ·

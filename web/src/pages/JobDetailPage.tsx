@@ -16,6 +16,7 @@ import {
   formatJobLocation,
   formatJobSalary,
   formatRelativeDate,
+  isolateLatinRuns,
 } from '../utils/jobDisplay.js';
 
 function toSafeExternalHref(rawHref: string): string {
@@ -210,19 +211,19 @@ export function JobDetailPage({
 
         <header>
           <h1 className="job-detail-title" dir="auto">
-            {job.title}
+            {isolateLatinRuns(job.title, lang)}
           </h1>
           <div className="meta-line" style={{ marginTop: '10px' }}>
             <span className="job-meta-item">
               <Building2 size={15} aria-hidden="true" />
-              <span dir="auto">{job.company}</span>
+              <span dir="auto">{isolateLatinRuns(job.company, lang)}</span>
             </span>
             <span className="meta-sep" aria-hidden="true">
               ·
             </span>
             <span className="job-meta-item">
               <MapPin size={15} aria-hidden="true" />
-              <span dir="auto">{locationLabel}</span>
+              <span dir="auto">{isolateLatinRuns(locationLabel, lang)}</span>
             </span>
           </div>
         </header>
@@ -249,8 +250,8 @@ export function JobDetailPage({
         {visibleSkills.length > 0 && (
           <div className="stack-tags" dir="ltr">
             {visibleSkills.map((skill) => (
-              <span key={skill} className="stack-tag">
-                {skill}
+              <span key={skill} className="stack-tag" dir="ltr">
+                {isolateLatinRuns(skill, lang)}
               </span>
             ))}
           </div>

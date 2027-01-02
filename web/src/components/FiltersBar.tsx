@@ -134,6 +134,7 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
           <Search size={17} className="search-leading-icon" />
           <input
             type="search"
+            dir="auto"
             className="search-input"
             value={filters.q}
             onChange={(e) => {
@@ -199,26 +200,29 @@ export function FiltersBar({ filters, chips, lang, onUpdate, onReset }: FiltersB
           </select>
         </label>
 
-        <label className="filter-field">
+        <label className="filter-field filter-field-framework">
           <span className="filter-label">{t.frameworkLabel}</span>
           <select
-            className="filter-select"
+            className="filter-select filter-select-framework"
+            dir="ltr"
             value={selectedFrameworkSlug}
             onChange={(e) => {
               onUpdate({ q: e.target.value, page: 1 });
             }}
           >
-            <option value="">{t.allFrameworks}</option>
+            <option value="" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+              {t.allFrameworks}
+            </option>
             {hasSelectedSpec
               ? frameworkOptions.map((fw) => (
-                  <option key={fw.id} value={fw.slug}>
+                  <option key={fw.id} value={fw.slug} dir="ltr">
                     {fw.labelEn}
                   </option>
                 ))
               : groupedFrameworkOptions.map((group) => (
-                  <optgroup key={group.specialization} label={group.label}>
+                  <optgroup key={group.specialization} label={group.label} dir="ltr">
                     {group.options.map((fw) => (
-                      <option key={fw.id} value={fw.slug}>
+                      <option key={fw.id} value={fw.slug} dir="ltr">
                         {fw.labelEn}
                       </option>
                     ))}
