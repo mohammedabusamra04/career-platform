@@ -303,8 +303,56 @@ describe('JobCollectionService - Decoupled Collection Pipeline Engine (TASK-26.1
           primarySpecialization: Specialization.BACKEND,
         }),
       );
-      // Ambiguous job triggered resolver, failed safely, remained unresolved without throwing, and dropped from pool
+      // Ambiguous job triggered resolver, failed safely, remained unresolved without throwing
       expect(failingResolver.resolve).toHaveBeenCalledTimes(1);
+    });
+
+    it('persists no-signal genuine software roles with primarySpecialization: null instead of defaulting to FULLSTACK (TASK-79.2)', async () => {
+      const noSignalQaJob: Job = {
+        title: 'QA Engineer',
+        company: 'QualityCorp',
+        source: JobSourceType.GREENHOUSE,
+        url: 'https://boards.greenhouse.io/qualitycorp/jobs/1',
+        description:
+          'Collaborate with product managers and engineering squads on release readiness across weekly sprints.',
+        publicationDate: new Date(),
+        scrapedAt: new Date(),
+      };
+
+      const pipelineService = new JobCollectionService(
+        {
+          fetchJobs: vi.fn().mockResolvedValue([noSignalQaJob]),
+          fetchJobsDetailed: vi.fn().mockResolvedValue({
+            attempted: 1,
+            succeeded: 1,
+            failed: 0,
+            jobs: [noSignalQaJob],
+            telemetry: [],
+            durationMs: 25,
+          }),
+          getLastTelemetry: vi.fn().mockReturnValue([]),
+        } as any,
+        mockJobRepository,
+        mockDeduplicationService,
+        mockFingerprintService,
+        new DeterministicJobClassifier(),
+        mockAdvisoryLock,
+      );
+
+      mockDeduplicationService.deduplicate.mockResolvedValueOnce({
+        uniqueJobs: [noSignalQaJob],
+        duplicateJobs: [],
+      });
+
+      const outcome = await pipelineService.executeCollectionCycle();
+      expect(outcome.executed).toBe(true);
+      expect(mockJobRepository.upsertJobWithResult).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'QA Engineer',
+          primarySpecialization: null,
+          analysisStatus: 'READY',
+        }),
+      );
     });
   });
 });

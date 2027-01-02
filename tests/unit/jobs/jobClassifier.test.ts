@@ -2023,7 +2023,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
       const magentoSkillOnly = classifier.classify({
         title: 'E-Commerce Software Engineer',
         skills: ['Magento', 'PHP'],
-        description: 'Maintain and scale Magento e-commerce backend modules.',
+        description:
+          'Maintain and scale high-throughput Magento 2 e-commerce backend APIs, PHP server services, MySQL schemas, and checkout integrations.',
       });
       expect(magentoSkillOnly.primarySpecialization).toBe(Specialization.BACKEND);
     });
@@ -2241,7 +2242,7 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
           description:
             'About us: Our AI research lab powers frontier LLM and computer vision evaluations. ' +
             'What you will do: Build internal web apps with React, Node.js, and PostgreSQL.',
-          expected: Specialization.BACKEND,
+          expected: Specialization.FULLSTACK,
         },
         {
           title: 'Staff Developer Authentication Enablement',
@@ -2382,6 +2383,8 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
         {
           title: 'Producer Tools Engineer',
           skills: ['C++', 'Python'],
+          description:
+            'Build internal C++ and Python asset pipeline tools, backend services, and editor integrations for game production teams.',
           expected: Specialization.BACKEND,
         },
         { title: 'QA Automation Engineer', skills: ['Playwright'], expected: Specialization.QA },
@@ -2514,11 +2517,316 @@ describe('DeterministicJobClassifier - 10-Domain Specialization Classifier (TASK
 
       expect(mustSurvive).toHaveLength(30);
       for (const item of mustSurvive) {
-        const res = classifier.classify({ title: item.title, skills: item.skills });
+        const res = classifier.classify({
+          title: item.title,
+          skills: item.skills,
+          description: (item as { description?: string }).description,
+        });
         expect(res.isExcluded, `Falsely excluded "${item.title}": ${res.exclusionReason}`).toBe(
           false,
         );
         expect(res.primarySpecialization).toBe(item.expected);
+      }
+    });
+  });
+
+  describe('TASK-79.2: Role vs Company Scoring, Stub Policy, FULLSTACK Real Signal & No-Signal Null Track (#355)', () => {
+    it('scores plain descriptions identically when no company block exists, while down-weighting company sections to 0.25x', () => {
+      const plainDesc =
+        'Build React, TypeScript, Next.js frontend interfaces and reusable component libraries.';
+      const baseline = classifier.scoreDescription(plainDesc, 'React TypeScript');
+      expect(baseline.get(Specialization.FRONTEND)).toBe(8 * 2 * 3 + 8 * 3 + 8 * 1);
+
+      const withCompanyBlurbs =
+        'About us: Our AI platform powers machine learning, deep learning, PyTorch, TensorFlow, LLM, and NLP workflows. ' +
+        'About the role: ' +
+        plainDesc;
+      const splitScores = classifier.scoreDescription(withCompanyBlurbs, 'React TypeScript');
+
+      // Company block contributes 0.25x while role block contributes 1.0x
+      const aiScore = splitScores.get(Specialization.AI_ENGINEER) ?? 0;
+      const frontendScore = splitScores.get(Specialization.FRONTEND) ?? 0;
+      expect(frontendScore).toBe(baseline.get(Specialization.FRONTEND));
+      expect(aiScore).toBeLessThan(frontendScore);
+      expect(aiScore).toBeGreaterThan(0);
+
+      // Unheaded ~300-char company intro followed by role body
+      const unheaded =
+        'Acme AI is a global artificial intelligence startup building enterprise machine learning infrastructure and generative AI pipelines for Fortune 500 financial enterprises across Europe and North America today. ' +
+        'We pride ourselves on strong engineering culture and deep technical excellence globally. ' +
+        plainDesc;
+      const unheadedScores = classifier.scoreDescription(unheaded, 'React TypeScript');
+      expect(unheadedScores.get(Specialization.FRONTEND)).toBeGreaterThan(
+        unheadedScores.get(Specialization.AI_ENGINEER) ?? 0,
+      );
+    });
+
+    it('keeps correct tracks across 7 company-blurb postings and Arabic section headings', () => {
+      const cases = [
+        {
+          title: 'Cloud Infrastructure Software Engineer',
+          skills: ['Terraform', 'Kubernetes', 'AWS'],
+          description:
+            'About the company: We build cutting-edge generative AI, LLM, and PyTorch research tools. ' +
+            'The role: Manage AWS Kubernetes clusters, Terraform modules, and CI/CD infrastructure.',
+          expected: Specialization.DEVOPS,
+        },
+        {
+          title: 'Senior Software Engineer',
+          skills: ['Java', 'Spring Boot', 'PostgreSQL'],
+          description:
+            'Company Description: Leading AI and deep learning SaaS platform using NLP and LLMs. ' +
+            'Responsibilities: Build resilient Java Spring Boot backend APIs and optimize PostgreSQL.',
+          expected: Specialization.BACKEND,
+        },
+        {
+          title: 'Product Software Engineer',
+          skills: ['React', 'Next.js', 'TypeScript'],
+          description:
+            'Who we are: We use machine learning and AI agents to automate sales teams globally. ' +
+            'What you will do: Build accessible React, Next.js, and TypeScript web applications.',
+          expected: Specialization.FRONTEND,
+        },
+        {
+          title: 'Analytics Platform Software Engineer',
+          skills: ['Snowflake', 'dbt', 'Airflow'],
+          description:
+            'About us: We train LLMs, TensorFlow models, and computer vision systems at scale. ' +
+            'What you will do: Architect Snowflake warehouses, dbt models, and Airflow ETL pipelines.',
+          expected: Specialization.DATA,
+        },
+        {
+          title: 'Application Security Software Engineer',
+          skills: ['OWASP', 'OAuth', 'AppSec'],
+          description:
+            'Our company: An AI research powerhouse advancing deep learning and transformers. ' +
+            'Responsibilities: Lead AppSec threat modeling, OWASP audits, and zero-trust IAM services.',
+          expected: Specialization.SECURITY,
+        },
+        {
+          title: 'Client Software Engineer',
+          skills: ['Swift', 'iOS', 'Flutter'],
+          description:
+            'من نحن: شركة تقنية متخصصة في الذكاء الاصطناعي وتعلم الآلة وبناء الشات بوت للمؤسسات. ' +
+            'المهام: تطوير تطبيقات iOS و Flutter عالية الأداء للعملاء.',
+          expected: Specialization.MOBILE,
+        },
+        {
+          title: 'Release Quality Software Engineer',
+          skills: ['Playwright', 'Cypress', 'Selenium'],
+          description:
+            'عن الشركة: نطور نماذج ذكاء اصطناعي وتعلم عميق لتحليل النصوص. ' +
+            'المسؤوليات: بناء منظومة اختبار برمجيات آلي باستخدام Playwright و Cypress و Selenium.',
+          expected: Specialization.QA,
+        },
+      ];
+
+      for (const tc of cases) {
+        const res = classifier.classify(tc);
+        expect(res.primarySpecialization).toBe(tc.expected);
+        expect(res.isExcluded).toBe(false);
+      }
+    });
+
+    it('enforces <120 char stub policy: qualifier-free stubs return null while explicit domain-qualifier titles classify', () => {
+      const qualifierFreeStubs = [
+        { title: 'Software Engineer', description: 'Join our fast-growing engineering team.' },
+        {
+          title: 'Senior Software Developer',
+          description: 'React, TypeScript, CSS.',
+          skills: ['React', 'TypeScript'],
+        },
+        {
+          title: 'Developer',
+          description: 'Build great products with Node.js and SQL.',
+          skills: ['Node.js', 'SQL'],
+        },
+        {
+          title: 'Staff Engineer',
+          description: 'Short stub under 120 chars.',
+          skills: ['Python', 'Django'],
+        },
+        {
+          title: 'QA Engineer',
+          description: 'Work closely with product managers on weekly releases.',
+        },
+      ];
+
+      let classifiedStubs = 0;
+      for (const stub of qualifierFreeStubs) {
+        const res = classifier.classify(stub);
+        expect(
+          res.primarySpecialization,
+          `Stub "${stub.title}" must stay null under 120-char guard`,
+        ).toBeNull();
+        expect(res.isExcluded).toBe(false);
+        if (res.primarySpecialization) classifiedStubs += 1;
+      }
+      expect(classifiedStubs).toBe(0);
+
+      const qualifiedStubs: Array<{
+        title: string;
+        description: string;
+        expected: Specialization;
+      }> = [
+        {
+          title: 'Senior Backend Engineer',
+          description: 'Short description.',
+          expected: Specialization.BACKEND,
+        },
+        {
+          title: 'Frontend Engineer',
+          description: 'Short description.',
+          expected: Specialization.FRONTEND,
+        },
+        {
+          title: 'Full-Stack Developer',
+          description: 'Short description.',
+          expected: Specialization.FULLSTACK,
+        },
+        {
+          title: 'Senior Data Engineer',
+          description: 'Short description.',
+          expected: Specialization.DATA,
+        },
+        {
+          title: 'Security Engineer',
+          description: 'Short description.',
+          expected: Specialization.SECURITY,
+        },
+        {
+          title: 'iOS Mobile Developer',
+          description: 'Short description.',
+          expected: Specialization.MOBILE,
+        },
+        {
+          title: 'Flutter Engineer',
+          description: 'Short description.',
+          expected: Specialization.MOBILE,
+        },
+        {
+          title: 'QA Automation Engineer',
+          description: 'Short description.',
+          expected: Specialization.QA,
+        },
+        {
+          title: 'Product UI/UX Designer',
+          description: 'Short description.',
+          expected: Specialization.UIUX,
+        },
+        {
+          title: 'DevOps / SRE Engineer',
+          description: 'Short description.',
+          expected: Specialization.DEVOPS,
+        },
+      ];
+
+      for (const stub of qualifiedStubs) {
+        const res = classifier.classify(stub);
+        expect(res.primarySpecialization).toBe(stub.expected);
+        expect(res.isExcluded).toBe(false);
+      }
+
+      const mixedTotal = qualifierFreeStubs.length + qualifiedStubs.length;
+      const coverage = qualifiedStubs.length / mixedTotal;
+      expect(coverage).toBeCloseTo(10 / 15, 4);
+    });
+
+    it('requires real signal for FULLSTACK (40 genuine fullstack titles + dual frontend/backend) and returns null for no-signal roles', () => {
+      const genuineFullstack40 = [
+        'Full Stack Engineer',
+        'Senior Fullstack Developer',
+        'Full-Stack Software Engineer',
+        'Staff Full Stack Web Developer',
+        'Junior Fullstack Engineer',
+        'Lead Full-Stack Engineer (TypeScript)',
+        'MERN Stack Developer',
+        'MEAN Stack Software Engineer',
+        'Full Stack JavaScript Developer',
+        'Full Stack Python & React Engineer',
+        'Fullstack TypeScript Engineer',
+        'Full Stack Node.js / React Developer',
+        'Mid-Level Full Stack Developer',
+        'Principal Full-Stack Architect',
+        'Founding Full Stack Engineer',
+        'Product Full-Stack Engineer',
+        'Remote Fullstack Engineer (MERN)',
+        'Full Stack Next.js Developer',
+        'Full-Stack C# & Angular Developer',
+        'Full Stack Ruby on Rails & React Engineer',
+        'Fullstack Laravel & Vue.js Developer',
+        'Full Stack Java & React Engineer',
+        'Full-Stack Go & TypeScript Developer',
+        'Full Stack Django & React Developer',
+        'Senior Full Stack Cloud Developer',
+        'Fullstack Web Application Engineer',
+        'Associate Full Stack Developer',
+        'Full Stack Ecommerce Developer',
+        'Full-Stack Fintech Engineer',
+        'Full Stack SaaS Engineer',
+        'Lead MERN Stack Engineer',
+        'MEAN Stack Web Developer',
+        'Fullstack Engineer (Remote)',
+        'Full Stack Software Developer (MENA)',
+        'مطور فول ستاك',
+        'مطور ويب شامل (Full Stack)',
+        'مهندس برمجيات فول ستاك',
+        'مطور شامل (MERN Stack)',
+        'Full-Stack Engineer II',
+        'Full Stack Founding Developer',
+      ];
+
+      expect(genuineFullstack40).toHaveLength(40);
+      for (const title of genuineFullstack40) {
+        const res = classifier.classify({
+          title,
+          description:
+            'Design and build end-to-end product features across web UI, backend APIs, and relational databases.',
+        });
+        expect(res.primarySpecialization, `Expected "${title}" to be FULLSTACK`).toBe(
+          Specialization.FULLSTACK,
+        );
+      }
+
+      // Dual frontend + backend above threshold -> FULLSTACK
+      const dualSignal = classifier.classify({
+        title: 'Software Engineer',
+        skills: ['React', 'Next.js', 'TypeScript', 'Node.js', 'PostgreSQL', 'Express'],
+        description:
+          'Build interactive React and Next.js TypeScript user interfaces while architecting scalable Node.js, Express, and PostgreSQL backend APIs.',
+      });
+      expect(dualSignal.primarySpecialization).toBe(Specialization.FULLSTACK);
+
+      // No signal cases -> must stay null, never BACKEND and never FULLSTACK
+      const noSignalCases = [
+        {
+          title: 'QA Engineer',
+          description:
+            'Collaborate across agile product squads to review upcoming releases, coordinate acceptance milestones, and improve shipping cadence.',
+        },
+        {
+          title: 'Quality Assurance Specialist',
+          description:
+            'Review software release checklists, partner with engineering leads on staging readiness, and verify sprint tickets.',
+        },
+        {
+          title: 'Software Engineer',
+          description:
+            'Join our cross-functional product squad to deliver high-impact customer features and collaborate across timezones.',
+        },
+        {
+          title: 'Technical Product Support Specialist',
+          description:
+            'Work with engineering squads to triage incoming platform questions and document product workflows.',
+        },
+      ];
+
+      for (const item of noSignalCases) {
+        const res = classifier.classify(item);
+        expect(res.primarySpecialization).toBeNull();
+        expect(res.primarySpecialization).not.toBe(Specialization.BACKEND);
+        expect(res.primarySpecialization).not.toBe(Specialization.FULLSTACK);
+        expect(res.isExcluded).toBe(false);
       }
     });
   });
