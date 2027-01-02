@@ -17,22 +17,76 @@ const AI_ANTI_SIGNALS: readonly string[] =
   SPECIALIZATION_TAXONOMY_RULES.find((rule) => rule.spec === Specialization.AI_ENGINEER)
     ?.antiSignals ?? [];
 
-function extractRoleTextForAiVeto(description: string): string {
-  const roleHeadingMatch = ROLE_SECTION_HEADING_RE.exec(description);
-  const companyHeadingMatch = COMPANY_SECTION_HEADING_RE.exec(description);
+const EXPLICIT_FULLSTACK_TOKEN_RE =
+  /\b(?:fullstack|full-stack|full\s+stack|mern|mean(?:\s+stack)?)\b|(?:فول\s+ستاك|مطور\s+شامل)/i;
+const EXCLUSIVE_FRONTEND_SIGNAL_RE =
+  /\b(?:frontend|front-end|front\s+end|react|vue|angular|svelte|next\.js|nuxt|html|css|tailwind|lovable|ui\s+developer|web\s+designer)\b|(?:واجهات\s+أمامية|فرونت\s*اند|رياكت)/i;
+const UNHEADED_COMPANY_BLURB_RE =
+  /\b(?:is\s+an?\s+[^.]{1,100}\b(?:company|startup|platform|leader|consultancy)|we\s+are\s+an?\s+|our\s+company|founded\s+in|headquartered\s+in|about\s+us|who\s+we\s+are)\b|(?:شركة\s+(?:رائدة|تقنية|متخصصة))/i;
 
-  if (roleHeadingMatch && companyHeadingMatch) {
-    if (companyHeadingMatch.index < roleHeadingMatch.index) {
-      return description.slice(roleHeadingMatch.index);
+const DESCRIPTION_THRESHOLD = 16;
+const COMPANY_SECTION_WEIGHT = 0.25;
+const UNHEADED_SPLIT_CHARS = 300;
+
+export interface SplitDescriptionSections {
+  roleText: string;
+  companyText: string;
+}
+
+/**
+ * Splits a description into role responsibilities vs company blurb sections.
+ * Returns companyText = '' when no recognizable company section or blurb prefix exists.
+ */
+export function splitRoleAndCompanySections(description: string): SplitDescriptionSections {
+  if (!description) {
+    return { roleText: '', companyText: '' };
+  }
+
+  const companyMatch = COMPANY_SECTION_HEADING_RE.exec(description);
+  const roleMatch = ROLE_SECTION_HEADING_RE.exec(description);
+
+  if (companyMatch && roleMatch) {
+    if (companyMatch.index < roleMatch.index) {
+      return {
+        companyText: description.slice(0, roleMatch.index),
+        roleText: description.slice(roleMatch.index),
+      };
     }
-    return description.slice(0, companyHeadingMatch.index);
+    return {
+      roleText: description.slice(0, companyMatch.index),
+      companyText: description.slice(companyMatch.index),
+    };
   }
 
-  if (companyHeadingMatch) {
-    return description.slice(0, companyHeadingMatch.index);
+  if (companyMatch) {
+    return {
+      roleText: description.slice(0, companyMatch.index),
+      companyText: description.slice(companyMatch.index),
+    };
   }
 
-  return description;
+  if (roleMatch && roleMatch.index > 0) {
+    return {
+      companyText: description.slice(0, roleMatch.index),
+      roleText: description.slice(roleMatch.index),
+    };
+  }
+
+  if (description.length > UNHEADED_SPLIT_CHARS) {
+    const prefix = description.slice(0, UNHEADED_SPLIT_CHARS + 40);
+    if (UNHEADED_COMPANY_BLURB_RE.test(prefix)) {
+      const sentenceBoundary = description.lastIndexOf('.', UNHEADED_SPLIT_CHARS + 40);
+      const newlineBoundary = description.lastIndexOf('\n', UNHEADED_SPLIT_CHARS + 40);
+      const boundary = Math.max(sentenceBoundary, newlineBoundary);
+      const splitIndex = boundary >= 150 ? boundary + 1 : UNHEADED_SPLIT_CHARS;
+      return {
+        companyText: description.slice(0, splitIndex),
+        roleText: description.slice(splitIndex),
+      };
+    }
+  }
+
+  return { roleText: description, companyText: '' };
 }
 
 function sentenceContainsAiAntiSignal(sentence: string): boolean {
@@ -48,7 +102,7 @@ function isAiAllowedByTitleVeto(title: string, description: string): boolean {
     return false;
   }
 
-  const roleText = extractRoleTextForAiVeto(description);
+  const { roleText } = splitRoleAndCompanySections(description);
   if (!roleText.trim()) {
     return false;
   }
@@ -80,35 +134,69 @@ export class ContextualDescriptionStage implements IClassificationStage {
     }
 
     const rawSorted = Array.from(scores.entries()).sort((a, b) => b[1] - a[1]);
-    if (rawSorted[0][1] < 16) {
+    if (rawSorted[0][1] < DESCRIPTION_THRESHOLD) {
       return null;
     }
 
+    const { roleText } = splitRoleAndCompanySections(description);
+    const hasExplicitFullstack = EXPLICIT_FULLSTACK_TOKEN_RE.test(
+      `${context.title} ${roleText} ${skillsText}`,
+    );
+    const frontendScore = scores.get(Specialization.FRONTEND) ?? 0;
+    const backendScore = scores.get(Specialization.BACKEND) ?? 0;
+    const frontendRule = SPECIALIZATION_TAXONOMY_RULES.find(
+      (r) => r.spec === Specialization.FRONTEND,
+    );
+    const backendRule = SPECIALIZATION_TAXONOMY_RULES.find(
+      (r) => r.spec === Specialization.BACKEND,
+    );
+    const hasFrontendInRole =
+      EXCLUSIVE_FRONTEND_SIGNAL_RE.test(roleText) &&
+      Boolean(
+        frontendRule &&
+        (frontendRule.titleRegex.test(roleText) || frontendRule.skillsRegex?.test(roleText)),
+      );
+    const hasBackendInRole = Boolean(
+      backendRule &&
+      (backendRule.titleRegex.test(roleText) || backendRule.skillsRegex?.test(roleText)),
+    );
+    const hasDualFrontendBackend =
+      hasFrontendInRole &&
+      hasBackendInRole &&
+      frontendScore >= DESCRIPTION_THRESHOLD &&
+      backendScore >= DESCRIPTION_THRESHOLD;
+
     let sortedSpecs = rawSorted;
-    let aiVetoFired = false;
 
     if (
       scores.has(Specialization.AI_ENGINEER) &&
       !isAiAllowedByTitleVeto(context.title, description)
     ) {
-      aiVetoFired = true;
-      sortedSpecs = rawSorted.filter(([spec]) => spec !== Specialization.AI_ENGINEER);
-      if (sortedSpecs.length === 0) {
-        return null;
-      }
+      sortedSpecs = sortedSpecs.filter(([spec]) => spec !== Specialization.AI_ENGINEER);
     }
 
-    const minThreshold = aiVetoFired && sortedSpecs[0][1] < 16 ? 1 : 16;
-    if (sortedSpecs[0][1] < minThreshold) {
+    if (!hasExplicitFullstack && !hasDualFrontendBackend) {
+      sortedSpecs = sortedSpecs.filter(([spec]) => spec !== Specialization.FULLSTACK);
+    }
+
+    if (sortedSpecs.length === 0 || sortedSpecs[0][1] < DESCRIPTION_THRESHOLD) {
       return null;
     }
 
-    const primarySpecialization = sortedSpecs[0][0];
+    let primarySpecialization = sortedSpecs[0][0];
     let secondarySpecialization: Specialization | null = null;
+
+    if (
+      hasDualFrontendBackend &&
+      (primarySpecialization === Specialization.FRONTEND ||
+        primarySpecialization === Specialization.BACKEND)
+    ) {
+      primarySpecialization = Specialization.FULLSTACK;
+    }
 
     if (sortedSpecs.length > 1) {
       const second = sortedSpecs[1];
-      if (second[1] >= 16) {
+      if (second[1] >= DESCRIPTION_THRESHOLD) {
         const nonBackendPrimaries: Specialization[] = [
           Specialization.DATA,
           Specialization.AI_ENGINEER,
@@ -122,7 +210,10 @@ export class ContextualDescriptionStage implements IClassificationStage {
             .slice(1)
             .find(
               ([spec, score]) =>
-                spec !== Specialization.FRONTEND && spec !== Specialization.BACKEND && score >= 16,
+                spec !== Specialization.FRONTEND &&
+                spec !== Specialization.BACKEND &&
+                spec !== Specialization.FULLSTACK &&
+                score >= DESCRIPTION_THRESHOLD,
             );
           secondarySpecialization = distinct ? distinct[0] : null;
         } else if (
@@ -133,10 +224,12 @@ export class ContextualDescriptionStage implements IClassificationStage {
             .slice(1)
             .find(
               ([spec, score]) =>
-                spec !== Specialization.BACKEND && spec !== primarySpecialization && score >= 16,
+                spec !== Specialization.BACKEND &&
+                spec !== primarySpecialization &&
+                score >= DESCRIPTION_THRESHOLD,
             );
           secondarySpecialization = distinct ? distinct[0] : null;
-        } else {
+        } else if (second[0] !== primarySpecialization) {
           secondarySpecialization = second[0];
         }
       }
@@ -153,35 +246,45 @@ export class ContextualDescriptionStage implements IClassificationStage {
   }
 
   /**
-   * Scores job description and skills against specialization rules.
+   * Scores job description (role block 1.0x, company block 0.25x) and skills against specialization rules.
    */
   public scoreDescription(
     description: string,
     skillsText: string = '',
   ): Map<Specialization, number> {
     const scores = new Map<Specialization, number>();
+    const { roleText, companyText } = splitRoleAndCompanySections(description);
+
+    const scoreTextSegment = (
+      segment: string,
+      rule: (typeof SPECIALIZATION_TAXONOMY_RULES)[number],
+    ): number => {
+      if (!segment) return 0;
+      const bounded = segment.slice(0, 1500);
+      let segmentScore = 0;
+      if (rule.skillsRegex) {
+        const descSkillMatches = (bounded.match(new RegExp(rule.skillsRegex.source, 'gi')) || [])
+          .length;
+        segmentScore += descSkillMatches * rule.weight;
+      }
+      const descTitleMatches = (bounded.match(new RegExp(rule.titleRegex.source, 'gi')) || [])
+        .length;
+      segmentScore += descTitleMatches * rule.weight;
+      return segmentScore;
+    };
 
     for (const rule of SPECIALIZATION_TAXONOMY_RULES) {
       let score = 0;
-      if (rule.skillsRegex) {
-        // Explicit skills array carries 3x priority over incidental description keywords
-        const skillMatches = skillsText
-          ? (skillsText.match(new RegExp(rule.skillsRegex.source, 'gi')) || []).length
-          : 0;
+      if (rule.skillsRegex && skillsText) {
+        const skillMatches = (skillsText.match(new RegExp(rule.skillsRegex.source, 'gi')) || [])
+          .length;
         score += skillMatches * rule.weight * 3;
-
-        // Description skill occurrences
-        const descSkillMatches = (
-          description.slice(0, 1500).match(new RegExp(rule.skillsRegex.source, 'gi')) || []
-        ).length;
-        score += descSkillMatches * rule.weight;
       }
 
-      // Title / role matches in description
-      const descTitleMatches = (
-        description.slice(0, 1500).match(new RegExp(rule.titleRegex.source, 'gi')) || []
-      ).length;
-      score += descTitleMatches * rule.weight;
+      score += scoreTextSegment(roleText, rule);
+      if (companyText) {
+        score += scoreTextSegment(companyText, rule) * COMPANY_SECTION_WEIGHT;
+      }
 
       if (score > 0) {
         scores.set(rule.spec, score);

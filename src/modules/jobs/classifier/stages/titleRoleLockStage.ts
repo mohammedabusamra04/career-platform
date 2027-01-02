@@ -234,7 +234,15 @@ export class TitleRoleLockStage implements IClassificationStage {
       }
     }
 
-    const primarySpecialization = sortedSpecs[0][0];
+    let primarySpecialization = sortedSpecs[0][0];
+    if (
+      (primarySpecialization === Specialization.FRONTEND ||
+        primarySpecialization === Specialization.BACKEND) &&
+      (scores.get(Specialization.FRONTEND) ?? 0) >= 60 &&
+      (scores.get(Specialization.BACKEND) ?? 0) >= 60
+    ) {
+      primarySpecialization = Specialization.FULLSTACK;
+    }
     let secondarySpecialization: Specialization | null = null;
 
     const nonBackendPrimaries: Specialization[] = [

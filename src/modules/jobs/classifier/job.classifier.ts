@@ -40,7 +40,11 @@ import {
 } from './stages/contextualDescriptionStage.js';
 import { GeminiFallbackStage, geminiFallbackStage } from './stages/geminiFallbackStage.js';
 import { TAXONOMY_TOKEN_MAP, SPECIALIZATION_TAXONOMY_RULES } from './specializationTaxonomy.js';
-import { hasExplicitTechTitleSignal, isGrayZoneTitle } from './classificationTaxonomy.config.js';
+import {
+  hasExplicitDomainQualifier,
+  hasExplicitTechTitleSignal,
+  isGrayZoneTitle,
+} from './classificationTaxonomy.config.js';
 import logger from '../../../shared/utils/logger.js';
 
 export {
@@ -161,14 +165,22 @@ export class DeterministicJobClassifier {
     let classificationMethod: ClassificationMethod = 'DEFAULT';
     let matchedTokens: string[] | undefined;
 
+    const cleanDescription = (context.description || '').trim();
+    const isShortStubWithoutDomainQualifier =
+      cleanDescription.length < 120 && !hasExplicitDomainQualifier(cleanTitle);
+
     // Check for dynamic title conflict between domain qualifiers and shared roles
     const titleConflict = this.titleStage.detectTitleConflict(cleanTitle);
     const hasDescOrSkills = Boolean(
-      (context.description && context.description.trim().length > 0) ||
-      (context.skills && context.skills.length > 0),
+      cleanDescription.length > 0 || (context.skills && context.skills.length > 0),
     );
 
-    if (titleConflict.hasConflict && titleConflict.competingSpecialization && hasDescOrSkills) {
+    if (
+      !isShortStubWithoutDomainQualifier &&
+      titleConflict.hasConflict &&
+      titleConflict.competingSpecialization &&
+      hasDescOrSkills
+    ) {
       const competingSpec = titleConflict.competingSpecialization;
       const sharedSpec = titleConflict.sharedRoleSpecialization || Specialization.DEVOPS;
 
@@ -192,7 +204,7 @@ export class DeterministicJobClassifier {
       confidence = 0.95;
       classificationMethod = 'RULE_TITLE';
       matchedTokens = [cleanTitle];
-    } else {
+    } else if (!isShortStubWithoutDomainQualifier) {
       // Stage 2: Title Role Lock
       const titleResult = this.titleStage.execute(context);
 
@@ -228,6 +240,22 @@ export class DeterministicJobClassifier {
           exclusionReason: 'Default-Deny: missing explicit software signal in title',
         };
       }
+    } else if (!hasExplicitTechTitleSignal(cleanTitle) && !isGrayZoneTitle(cleanTitle)) {
+      const remoteResult = this.resolveRemoteScope(job);
+      return {
+        primarySpecialization: null,
+        secondarySpecialization: null,
+        remoteScope: remoteResult.scope,
+        country: remoteResult.country ?? job.country ?? null,
+        remoteScopeEvidence: remoteResult.evidence,
+        remoteConfidence: remoteResult.confidence,
+        experienceLevel: this.resolveExperienceLevel(job),
+        workType: this.resolveWorkType(job),
+        confidence: 0,
+        classificationMethod: 'DEFAULT',
+        isExcluded: true,
+        exclusionReason: 'Default-Deny: missing explicit software signal in title',
+      };
     }
 
     // Guard against non-backend primary roles leaking BACKEND as secondary
