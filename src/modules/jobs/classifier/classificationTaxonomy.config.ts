@@ -1,4 +1,4 @@
-import type { ExclusionRule } from './classificationTypes.js';
+import type { ExclusionRule, ExtendedExclusionEntry } from './classificationTypes.js';
 import { Specialization } from '../../../shared/types/domain.types.js';
 import { TAXONOMY_TOKEN_MAP } from './specializationTaxonomy.js';
 import { normalizeArabicText } from '../../preferences/stackAlias.config.js';
@@ -216,3 +216,136 @@ export function isGrayZoneTitle(title: string): boolean {
   }
   return GRAY_ZONE_TITLE_PATTERNS.some((re) => re.test(clean));
 }
+
+const DEVOPS_SRE_RE = /\b(?:devops|sre|site\s+reliability)\b/i;
+const DEVOPS_SYSADMIN_RE = /\b(?:devops|sre|site\s+reliability|sysadmin)\b/i;
+const SOFTWARE_SUPPORT_QUALIFIER_RE =
+  /\b(?:backend|back-end|back\s+end|platform|apis?|sre|devops)\b/i;
+export const EXPLICIT_SOFTWARE_ENGINEERING_ROLE_RE =
+  /\b(?:frontend|front-end|front\s+end|backend|back-end|back\s+end|fullstack|full-stack|full\s+stack|software|data|mobile|devops|platform|security|qa\s+automation)\s+(?:engineer|developer|programmer|architect)\b/i;
+export const NON_SOFTWARE_ROLE_NOUN_RE =
+  /\b(?:manager|lead|director|vp|vice\s+president|representative|account\s+executive|executive|specialist|coordinator|consultant|sdr|bdr|sales\s+engineer(?:ing)?|customer\s+support\s+(?:specialist|engineer|agent|rep))\b/i;
+
+/** TASK-79.1: Extended non-software exclusion table covering 15 domain classes. */
+export const EXTENDED_NON_SOFTWARE_EXCLUSION_TABLE: readonly ExtendedExclusionEntry[] = [
+  {
+    term: 'health safety environment',
+    class: 'hse_safety',
+    reason: 'HSE / occupational safety role',
+    pattern: /\b(?:health[\s,&-]+safety[\s,&-]+environment|hse|safety\s+officer)\b/i,
+  },
+  {
+    term: 'safety engineer',
+    class: 'hse_safety',
+    reason: 'Occupational safety engineering role',
+    pattern: /\bsafety\s+engineer\b/i,
+    allowIfTitleMatches: /\b(?:ai\s+safety|trust\s+and\s+safety|software|security)\b/i,
+  },
+  {
+    term: 'civil / structural / mechanical / electrical',
+    class: 'civil_structural_mechanical_electrical',
+    reason: 'Civil, structural, mechanical, electrical, or industrial engineering role',
+    pattern:
+      /\b(?:resident\s+engineer|site\s+engineer|civil\s+works|structural|civil\s+engineer(?:ing)?|mechanical\s+(?:design\s+)?engineer(?:ing)?|electrical\s+engineer(?:ing)?|bms|scada|elv)\b/i,
+  },
+  {
+    term: 'ai trainer / data annotation',
+    class: 'data_annotation_ai_training',
+    reason: 'AI data annotation / trainer gig',
+    pattern: /\b(?:ai\s+trainer|ai\s+training|data\s+annotator|annotation\s+specialist)\b/i,
+  },
+  {
+    term: 'teaching / instructing',
+    class: 'teaching_instructing',
+    reason: 'Teaching, coding school, or instructor role',
+    pattern: /\b(?:coding\s+school|instructor|trainer|tutor|lecturer)\b/i,
+  },
+  {
+    term: 'helpdesk / desktop support',
+    class: 'helpdesk_desktop_sysadmin',
+    reason: 'IT helpdesk, desktop support, or IT support role',
+    pattern: /\b(?:help\s*desk|desktop\s+support|it\s+support|support\s+analyst)\b/i,
+    allowIfTitleMatches: DEVOPS_SRE_RE,
+  },
+  {
+    term: 'system administrator',
+    class: 'helpdesk_desktop_sysadmin',
+    reason: 'System administrator without DevOps/SRE/SysAdmin qualifier',
+    pattern: /\bsystems?\s+administrator\b/i,
+    allowIfTitleMatches: DEVOPS_SYSADMIN_RE,
+  },
+  {
+    term: 'commercial',
+    class: 'commercial',
+    reason: 'Commercial sales, partner, or account role',
+    pattern:
+      /\b(?:insurance\s+partner|client\s+partner|account\s+executive|business\s+development|account\s+manager|sales)\b/i,
+    allowIfTitleMatches: EXPLICIT_SOFTWARE_ENGINEERING_ROLE_RE,
+  },
+  {
+    term: 'games publishing',
+    class: 'games_publishing',
+    reason: 'Games publishing / community management role',
+    pattern: /\b(?:game\s+scout|producer|publishing|community\s+manager)\b/i,
+    allowIfTitleMatches: new RegExp(
+      `${EXPLICIT_SOFTWARE_ENGINEERING_ROLE_RE.source}|\\bproducer\\s+tools\\b`,
+      'i',
+    ),
+  },
+  {
+    term: 'functional consulting',
+    class: 'functional_consulting',
+    reason: 'ERP / CRM functional or implementation consultant role',
+    pattern:
+      /\b(?:erpnext\s+consultant|salesforce\s+consultant|functional\s+consultant|implementation\s+consultant)\b/i,
+  },
+  {
+    term: 'marketing',
+    class: 'marketing',
+    reason: 'Marketing, SEO, or copywriting role',
+    pattern: /\b(?:seo|content\s+marketing|growth\s+marketer|copywriter)\b/i,
+    allowIfTitleMatches: EXPLICIT_SOFTWARE_ENGINEERING_ROLE_RE,
+  },
+  {
+    term: 'non-software qa',
+    class: 'non_software_qa',
+    reason: 'Pharmaceutical, lab, SOP, compounding, or physical device QA role',
+    pattern:
+      /\b(?:pharma(?:ceutical)?\s+qa|pharma|lab\s+qa|sops?|batch\s+records?|compounding|device\s+testers?|tester-supply)\b/i,
+  },
+  {
+    term: 'physical security',
+    class: 'physical_security',
+    reason: 'Physical / facility / retail loss-prevention security role',
+    pattern: /\b(?:loss\s+prevention|security\s+guard|facility\s+security|store\s+security)\b/i,
+    allowIfTitleMatches: EXPLICIT_SOFTWARE_ENGINEERING_ROLE_RE,
+  },
+  {
+    term: 'non-engineering research',
+    class: 'non_engineering_research',
+    reason: 'Non-engineering domain, market, or research analyst role',
+    pattern: /\b(?:domain\s+researcher|market\s+researcher|research\s+analyst)\b/i,
+    allowIfTitleMatches: /\b(?:ml|machine\s+learning|ai\s+research|security\s+research)\b/i,
+  },
+  {
+    term: 'enablement / training leads',
+    class: 'enablement_training_leads',
+    reason: 'Organizational knowledge enablement or L&D lead role',
+    pattern: /\b(?:knowledge\s+enablement|learning\s+(?:&|and)\s+development|enablement\s+lead)\b/i,
+    allowIfTitleMatches: /\b(?:developer\s+enablement|platform\s+engineer)\b/i,
+  },
+  {
+    term: 'hardware design',
+    class: 'hardware_design',
+    reason: 'PCB, RF, signal integrity, hardware design, or embedded firmware role',
+    pattern:
+      /\b(?:pcb|signal\s+integrity|rf\s+engineer(?:ing)?|hardware\s+design|embedded\s+software\s+engineer)\b/i,
+  },
+  {
+    term: 'vendor support',
+    class: 'vendor_support',
+    reason: 'Vendor support / customer success role without software qualifier',
+    pattern: /\b(?:support\s+engineer|success\s+engineer|customer\s+support)\b/i,
+    allowIfTitleMatches: SOFTWARE_SUPPORT_QUALIFIER_RE,
+  },
+];
